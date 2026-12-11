@@ -243,7 +243,7 @@ const fs = require('fs');
   const detectionCsvPromise=page.waitForEvent('download');
   await page.locator('#exportDetectionsCsv').click();
   const detectionCsv=await detectionCsvPromise,detectionCsvPath=await detectionCsv.path(),detectionCsvText=fs.readFileSync(detectionCsvPath,'utf8');
-  if (detectionCsv.suggestedFilename()!=='frame-detections.csv' || !detectionCsvText.includes('timestamp_seconds,frame_width,frame_height,class,confidence,xmin_percent,ymin_percent,xmax_percent,ymax_percent') || !detectionCsvText.includes('"15","640","360","person","0.91","10","20","25","75"') || !detectionCsvText.includes('"15","640","360","sports ball","0.82","45","40","48","45"')) throw new Error('Detection CSV export did not preserve each timestamped detection and its bounding box coordinates');
+  if (detectionCsv.suggestedFilename()!=='frame-detections.csv' || !detectionCsvText.includes('"timestamp_seconds","frame_width","frame_height","class","confidence","xmin_percent","ymin_percent","xmax_percent","ymax_percent"') || !detectionCsvText.includes('"15","640","360","person","0.91","10","20","25","75"') || !detectionCsvText.includes('"15","640","360","sports ball","0.82","45","40","48","45"')) throw new Error('Detection CSV export did not preserve each timestamped detection and its bounding box coordinates');
   await page.evaluate(() => clearFrameSamples());
   if (!(await page.locator('#exportDetections').isDisabled())) throw new Error('Detection export remained enabled after the sampled frames were cleared');
   if (!(await page.locator('#exportDetectionsCsv').isDisabled())) throw new Error('Detection CSV export remained enabled after the sampled frames were cleared');
