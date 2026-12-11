@@ -100,6 +100,8 @@ const fs = require('fs');
   if (!reviewed.developmentPlans[0].reviews || reviewed.developmentPlans[0].reviews.length !== 1 || reviewed.developmentPlans[0].reviews[0].progress !== 50 || !reviewed.developmentPlans[0].reviews[0].notes.includes('scanned before most receiving actions')) throw new Error('Structured development review history was not saved');
   if (await page.locator('#developmentPlans summary').filter({hasText:'Review history (1)'}).count() !== 1) throw new Error('Development plan review history was not rendered');
   if (!reviewed.training[0].reviewedAt) throw new Error('Training review timestamp was not saved');
+  await page.locator('[data-page="players"]').click();
+  await page.locator('#developmentPlans').waitFor({state:'visible'});
   const idpReportPromise=page.waitForEvent('download');
   await page.locator('#developmentPlans').getByRole('button',{name:'Export report'}).click();
   const idpReport=await idpReportPromise,idpReportPath=await idpReport.path(),idpReportHtml=fs.readFileSync(idpReportPath,'utf8');
