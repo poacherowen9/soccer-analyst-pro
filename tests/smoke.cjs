@@ -1070,7 +1070,7 @@ const fs = require('fs');
     const event=db.events[db.events.length-1],candidate=window.splBallPassCandidates[0];
     window.splBallPassCandidates.push({id:'qa-pass-reject',ballTrackId:'B2',fromSeconds:20,toSeconds:21,travelPercent:10,durationSeconds:1,team:'ours',fromPlayerId:'p1',toPlayerId:'p2',reviewStatus:'coach-review-required'});
     renderBallPassCandidates();
-    const rejectCard=[...document.querySelectorAll('#ballPassCandidateRows article')].find(x=>x.innerText.includes('20 to 21'));
+    const rejectCard=document.querySelectorAll('#ballPassCandidateRows article')[1];
     rejectCard?.querySelectorAll('button')[3]?.click();
     return {corrected,confirmed:candidate.reviewStatus==='confirmed',eventCount:db.events.length-before,eventType:event?.type,passer:event?.player,receiver:event?.assist,source:event?.source,period:event?.period,phase:event?.phase,zone:event?.zone,rejected:window.splBallPassCandidates[1].reviewStatus==='rejected',reviewActions:db.passReviews.map(x=>x.action)};
   });
