@@ -169,3 +169,34 @@ GitHub Pages does not provide a private server-side AI model. Do not quietly dep
 - Provide realistic player rotations and avoid impossible team-number combinations.
 - Ensure every animation step matches the drill's written organization and coaching instructions.
 - Keep generated sessions editable, label assumptions and include a coach review step before use.
+
+## 9. Updated implementation decision: first detector and tracking baseline
+
+Reviewed 2026-12-11 against current public project documentation.
+
+### Candidate pipeline
+
+- **Detection candidate:** RF-DETR, beginning with a soccer-trained checkpoint for player, goalkeeper, referee and ball classes. The RF-DETR project is described as Apache-2.0/open source, and a current football tracking example uses RF-DETR for detections. The exact checkpoint and its redistribution terms must still be checked independently before bundling weights.
+- **Tracking baseline:** ByteTrack. It is a practical tracking-by-detection baseline and is explicitly paired with RF-DETR in the current Roboflow player-tracking workflow. A later comparison should include BoT-SORT / camera-motion compensation on moving broadcast footage.
+- **Team assignment:** aggregate shirt-colour evidence over each track; preserve an unknown label when confidence is weak.
+- **Pitch mapping:** defer metric distance and formation claims until a validated calibration is available. The first version may show image-space boxes and IDs without pretending those are pitch coordinates.
+
+### Important deployment distinction
+
+The current public Roboflow workflow describes RF-DETR plus ByteTrack, but its deployment choices include a Serverless Cloud API or inference on the user's own hardware. A free workflow/template is not proof that a cloud inference endpoint has unlimited free usage. Soccer Performance Lab will not depend on an unapproved paid endpoint or a hidden API key.
+
+A promising independent reference is Fut Traffic, a local football-analysis project using RF-DETR and a custom tracker on a single panoramic camera. Its repository identifies an Apache-2.0 code license and reports benchmarked detection/tracking results, while also documenting limitations around occlusion and identity continuity. It is a research reference, not a drop-in browser module, and its results should not be generalized to arbitrary broadcast angles.
+
+### First implementation sequence
+
+1. Browser-readable frame extraction from local/direct video (implemented as a temporary in-memory sampler; no automatic detections yet).
+2. Add a model adapter boundary so detector output is standardized as a detection object containing class, confidence, x, y, width, height, timestamp and sourceFrame.
+3. Validate an exact soccer checkpoint, model license, file size, ONNX export/runtime compatibility and inference speed before shipping it.
+4. Run frame-level detections on sampled frames, render bounding boxes and confidence, and let the coach inspect false positives.
+5. Add ByteTrack only after detection outputs are stable; evaluate track IDs on consecutive frames.
+6. Add pitch calibration and coordinate projection only after keypoint quality is measured.
+7. Keep automatic tactical interpretation disabled until track coverage and calibration pass explicit thresholds.
+
+### Current hard blocker
+
+No match video has been supplied for end-to-end validation. The app can now sample frames from a readable local/direct video, but browser cross-origin restrictions can block remote direct URLs and embedded YouTube/Hudl/Veo/Spiideo players are not treated as readable frame sources. The next detector stage must be benchmarked on a permitted sample clip before it is represented as functional.
