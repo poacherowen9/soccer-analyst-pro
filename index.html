@@ -1149,21 +1149,27 @@ function renderProfessionalLibrary(){
  grid.innerHTML=rows.length?rows.map(x=>'<article class="session"><div class="row" style="justify-content:space-between"><span class="pill">'+esc(x.level)+'</span><span class="muted">'+x.duration+' min · Adult adaptation</span></div><h4 style="margin-top:9px">'+esc(x.title)+'</h4><p class="muted">'+esc(x.source)+'</p><p><b>Outcome:</b> '+esc(x.objective)+'</p><p><b>Adaptation:</b> '+esc(x.adaptation)+'</p><div class="session-meta">'+x.tags.map(t=>'<span class="pill">'+esc(t)+'</span>').join('')+'</div><div class="actions"><button class="btn primary" data-pro-adapt="'+x.id+'">Adapt this concept</button><a class="btn" href="'+(x.url||'https://www.fifatrainingcentre.com/en/practice/elite.php')+'" target="_blank" rel="noopener">Original source ↗</a></div></article>').join(''):'<div class="empty">No professional concepts match these filters.</div>';
  grid.querySelectorAll('[data-pro-adapt]').forEach(btn=>btn.onclick=()=>adaptProfessionalSession(btn.dataset.proAdapt));
 }
-function adaptProfessionalSession(id){
- const item=professionalSessionIdeas.find(x=>x.id===id);if(!item)return;
- $('sbTitle').value=item.title+' • Adult adaptation';$('sbOutcome').value=item.objective;$('sbFocus').value=item.focus;$('sbAge').value='Adult / senior';$('sbDuration').value=String(item.duration);$('sbIntensity').value='Moderate';$('sbMatchDay').value='development';$('sbSpace').value='half';
- generateSmartSession();
- generatedTraining.inspiration={title:item.title,source:item.source,level:item.level,adaptation:item.adaptation,coach:item.coach,url:item.url||'https://www.fifatrainingcentre.com/en/practice/elite.php',practiceStages:professionalPracticeDesigns[item.id]||null};
+let activeProfessionalSessionId=null;
+function applyProfessionalSessionAdaptation(){
+ const item=professionalSessionIdeas.find(x=>x.id===activeProfessionalSessionId);if(!item||!generatedTraining)return;
+ generatedTraining.inspiration={id:item.id,title:item.title,source:item.source,level:item.level,adaptation:item.adaptation,coach:item.coach,url:item.url||'https://www.fifatrainingcentre.com/en/practice/elite.php',practiceStages:professionalPracticeDesigns[item.id]||null};
  generatedTraining.title=item.title+' • Adult adaptation';generatedTraining.objective=item.objective;
  if(generatedTraining.inspiration.practiceStages){
   const availablePlayers=generatedTraining.players,squadAdjustment=availablePlayers<=8?'run one compact group and reduce the format to available numbers, rotating roles frequently.':availablePlayers<=14?'keep one group active and use a neutral or rotating player to preserve the key overload.':availablePlayers<=22?'use balanced groups or rolling substitutions while preserving the intended tactical relationships.':'duplicate the practice in parallel grids or stations so waiting time stays low.';
   generatedTraining.drills=generatedTraining.drills.map((drill,index)=>{const stage=generatedTraining.inspiration.practiceStages[index];return stage?{...drill,title:stage[0],objective:item.objective,teamSetup:stage[1]+' Squad adjustment: '+squadAdjustment,rules:stage[2],coach:stage[3],successCriteria:stage[3],progressionDetail:index<3?'Progress to the next source-informed stage when players can execute the key behaviour consistently.':'Remove constraints and assess transfer in the game-like practice.'}:drill});
-  generatedTraining.plan=generatedTraining.drills.map((d,i)=>(i+1)+'. '+d.title+' ('+d.minutes+' min)\n'+d.objective+'\nOrganization: '+d.teamSetup+'. Area: '+d.area+'.\nRules: '+d.rules+'\nProgression: '+d.progressionDetail+'\nRegression: '+d.regression).join('\n\n');
-  generatedTraining.review=generatedTraining.drills.map(d=>d.title+': '+d.coach+' Success: '+d.successCriteria).join('\\n');
  }
+ generatedTraining.plan=generatedTraining.drills.map((d,i)=>(i+1)+'. '+d.title+' ('+d.minutes+' min)\\n'+d.objective+'\\nOrganization: '+d.teamSetup+'. Area: '+d.area+'.\\nRules: '+d.rules+'\\nProgression: '+d.progressionDetail+'\\nRegression: '+d.regression).join('\\n\\n');
+ generatedTraining.review=generatedTraining.drills.map(d=>d.title+': '+d.coach+' Success: '+d.successCriteria).join('\\n');
  generatedTraining.review+='\\n\\nProfessional inspiration: '+item.source+'. Independently written adaptation, not the original club session plan.\\nAdaptation: '+item.adaptation+'\\nKey coaching emphasis: '+item.coach;
  generatedTraining.setup+='\\nSource concept: '+item.source+'. Level: '+item.level+'. Adult adaptation; adjust to squad and context.';
- renderGeneratedSession();$('generatedSession').scrollIntoView({behavior:'smooth',block:'start'});
+ renderGeneratedSession();
+}
+function adaptProfessionalSession(id){
+ const item=professionalSessionIdeas.find(x=>x.id===id);if(!item)return;
+ activeProfessionalSessionId=id;
+ $('sbTitle').value=item.title+' • Adult adaptation';$('sbOutcome').value=item.objective;$('sbFocus').value=item.focus;$('sbAge').value='Adult / senior';$('sbDuration').value=String(item.duration);$('sbIntensity').value='Moderate';$('sbMatchDay').value='development';$('sbSpace').value='half';
+ generateSmartSession();
+ $('generatedSession').scrollIntoView({behavior:'smooth',block:'start'});
 }
 $('proLibrarySearch').oninput=renderProfessionalLibrary;$('proLibraryTheme').onchange=renderProfessionalLibrary;renderProfessionalLibrary();
 function generateSmartSession(){
@@ -1193,22 +1199,40 @@ function generateSmartSession(){
   return {...d,id:uid(),minutes:mins[i],players,keepers,area:areaForDrill,equipment,teamSetup:group,groupPlan,keeperRole,ageNote,intensity,workRest,progressionDetail:progression,regression,successCriteria:success,coachQuestions:['What did you see before the action?','Where was the space or pressure?','What other option was available?'],steps:d.steps.map(st=>({...st,pts:st.pts.map(p=>p.slice())}))};
  });
  generatedTraining={id:uid(),title,team:'Both',date:new Date().toISOString().slice(0,10),duration,category:'Tactical',objective:outcome,setup:'Squad: '+players+' players, including '+keepers+' goalkeepers. Age: '+age+'. Match-week: '+context+'. Space: '+area+'. Equipment: '+equipment+'. Intensity: '+intensity+'. '+groupPlan,plan:drills.map((d,i)=>(i+1)+'. '+d.title+' ('+d.minutes+' min)\n'+d.objective+'\nOrganization: '+d.teamSetup+'. Area: '+d.area+'.\nRules: '+d.rules+'\nProgression: '+d.progressionDetail+'\nRegression: '+d.regression).join('\n\n'),review:drills.map(d=>d.title+': '+d.coach+' Success: '+d.successCriteria).join('\n')+'\n\n'+ageNote+' '+contextNote,drills,focus,players,keepers,age,context,contextNote,groupPlan,workRest};
- walkStep=0;walkDrillIndex=0;window.generatedTraining=generatedTraining;renderGeneratedSession();$('saveGeneratedSession').disabled=false;
+ walkStep=0;walkDrillIndex=0;window.generatedTraining=generatedTraining;
+ if(activeProfessionalSessionId)applyProfessionalSessionAdaptation();else renderGeneratedSession();
+ $('saveGeneratedSession').disabled=false;
 }
+.practice-stage-grid{display:grid;grid-template-columns:minmax(180px,.9fr) minmax(220px,1.1fr);gap:12px;align-items:center}.practice-diagram{min-width:0}.inspiration-stage{padding:12px}.practice-diagram .muted{display:block;margin-top:4px}@media(max-width:680px){.practice-stage-grid{grid-template-columns:1fr}}
 function renderDrillPitch(drill,step){
 const s=drill.steps[step],pts=s.pts;
 let lines=pts.slice(1).map((p,i)=>{let a=pts[i];return '<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+p[0]+'" y2="'+p[1]+'" stroke="#dff6e8" stroke-width="1.3" stroke-dasharray="3 2" opacity=".7"/>'}).join('');
 let markers=pts.map((p,i)=>'<g><circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.8" fill="'+(p[2]==='X'?'#ffd15b':p[2]==='Y'?'#f8a3a3':'#fff')+'" stroke="#163c2b" stroke-width="1.2"/><text x="'+p[0]+'" y="'+(p[1]+1.2)+'" text-anchor="middle" font-size="3.6" font-weight="bold" fill="#173b2a">'+p[2]+'</text></g>').join('');
 return '<svg viewBox="0 0 100 100" role="img" aria-label="'+esc(drill.title)+' walkthrough step '+(step+1)+'" style="width:100%;max-height:250px;background:#24794c;border-radius:8px"><rect x="4" y="4" width="92" height="92" fill="none" stroke="#ffffffaa" stroke-width=".8"/><path d="M50 4V96 M4 50H96" stroke="#ffffff77" stroke-width=".6" fill="none"/><circle cx="50" cy="50" r="13" fill="none" stroke="#ffffff77" stroke-width=".6"/>'+lines+markers+'</svg>';
 }
+function professionalPracticeDiagram(stage,index){
+ const words=(stage.join(' ')||'').toLowerCase();
+ let type='possession',label='SUPPORT & ANGLES',home=[[20,28],[20,50],[20,72],[42,30],[42,50],[42,70]],away=[[67,28],[67,50],[67,72],[84,38],[84,62]],ball=[48,50],arrows=[];
+ if(/corner|set-piece|corner kick/.test(words)){type='corner transition';label='FIRST CONTACT → OUTLET';home=[[14,15],[20,35],[20,65],[38,25],[38,75],[52,50]];away=[[11,48],[28,50],[42,45],[57,35],[70,50]];ball=[8,8];arrows=[[8,8,38,25],[38,25,64,30],[20,65,45,78]]}
+ else if(/goalkeeper|distribution|keeper/.test(words)){type='goalkeeper build';label='GK AS AN OUTLET';home=[[12,50],[29,25],[29,50],[29,75],[52,30],[52,70]];away=[[48,15],[48,50],[48,85],[72,30],[72,70]];ball=[12,50];arrows=[[12,50,29,25],[29,25,52,30],[29,50,52,70]]}
+ else if(/high press|build-up|build up|pressing line/.test(words)){type='build through pressure';label='CREATE THE FREE PLAYER';home=[[12,50],[27,25],[27,50],[27,75],[48,30],[48,70]];away=[[43,15],[43,50],[43,85],[66,30],[66,70]];ball=[27,50];arrows=[[12,50,27,25],[27,25,48,30],[48,30,72,50]]}
+ else if(/wide|overlap|cross|cutback|final third/.test(words)){type='wide overload';label='OVERLOAD WIDE, ARRIVE CENTRAL';home=[[20,25],[42,18],[58,28],[75,18],[78,50],[62,72]];away=[[43,42],[60,48],[78,38],[85,65],[55,85]];ball=[75,18];arrows=[[58,28,75,18],[75,18,82,50],[62,72,82,50]]}
+ else if(/central|2-2-2|4-4-2|4-3-3|compact block|deny/.test(words)){type='compact central block';label='SCREEN CENTRAL LANES';home=[[20,25],[20,50],[20,75],[40,25],[40,50],[40,75]];away=[[58,15],[58,35],[58,65],[58,85],[80,35],[80,65]];ball=[80,50];arrows=[[80,50,58,35],[80,50,58,65]]}
+ else if(/run|behind|offside|depth/.test(words)){type='runs beyond';label='TIME THE RUN BEHIND';home=[[18,50],[35,35],[35,65],[52,50]];away=[[62,25],[62,50],[62,75],[82,35],[82,65]];ball=[35,35];arrows=[[35,35,75,25],[52,50,86,65]]}
+ else if(/counter|transition|turnover|regain/.test(words)){type='transition';label='WIN IT, PLAY FORWARD';home=[[20,30],[20,70],[38,25],[38,50],[38,75],[58,50]];away=[[55,20],[55,80],[72,30],[72,70],[86,50]];ball=[38,50];arrows=[[38,50,58,50],[58,50,82,30],[38,25,65,15]]}
+ else if(/passing|receiv|third player|combination|possession/.test(words)){type='passing triangle';label='PASS, MOVE, SUPPORT';home=[[25,25],[25,75],[55,50],[75,25],[75,75]];away=[[45,20],[45,80],[65,18],[65,82]];ball=[25,25];arrows=[[25,25,55,50],[55,50,75,25],[75,25,75,75]]}
+ const dots=(arr,color,prefix)=>arr.map((p,i)=>'<g><circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.2" fill="'+color+'" stroke="#fff" stroke-width="1"/><text x="'+p[0]+'" y="'+(p[1]+1.2)+'" text-anchor="middle" font-size="3" font-weight="bold" fill="#173b2a">'+(prefix+(i+1))+'</text></g>').join('');
+ const paths=arrows.map(a=>'<path d="M'+a[0]+' '+a[1]+' L'+a[2]+' '+a[3]+'" stroke="#fff4b5" stroke-width="1.5" stroke-dasharray="2 1.5" fill="none" marker-end="url(#pArrow)"/>').join('');
+ return '<div class="practice-diagram"><div class="row" style="justify-content:space-between;gap:8px"><b>'+esc(type)+'</b><span class="muted">Concept layout</span></div><svg viewBox="0 0 100 100" role="img" aria-label="'+esc(stage[0]+' '+type+' practice diagram')+'" style="width:100%;max-height:205px;background:#24794c;border-radius:8px;margin-top:6px"><defs><marker id="pArrow" markerWidth="5" markerHeight="5" refX="3" refY="2" orient="auto"><path d="M0 0 L4 2 L0 4" fill="#fff4b5"/></marker></defs><rect x="4" y="4" width="92" height="92" fill="none" stroke="#ffffffaa" stroke-width=".8"/><path d="M50 4V96 M4 50H96" stroke="#ffffff55" stroke-width=".6" fill="none"/><circle cx="50" cy="50" r="12" fill="none" stroke="#ffffff55" stroke-width=".6"/>'+paths+dots(home,'#f8f8f8','A')+dots(away,'#f2a4a4','D')+'<circle cx="'+ball[0]+'" cy="'+ball[1]+'" r="2.2" fill="#fff" stroke="#1a2b20" stroke-width=".8"/><text x="50" y="99" text-anchor="middle" font-size="3.4" fill="#fff">'+esc(label)+'</text></svg><span class="muted" style="font-size:11px">White = attacking / building team · red = opposition · ball and arrows show the intended picture.</span></div>';
+}
 function renderInspirationSequence(inspiration){
  if(!inspiration)return '';
  const stages=inspiration.practiceStages;
  if(Array.isArray(stages)&&stages.length){
-  return '<div class="card inspiration-sequence" style="margin-top:12px"><h3 class="title">Source-informed practice sequence</h3><p class="hint">Independently written adult adaptation based on the published concept. These are not the source club’s original session cards or diagrams.</p>'+stages.map((stage,i)=>'<article class="session" style="margin:9px 0"><b>Stage '+(i+1)+': '+esc(stage[0])+'</b><p><b>Organization:</b> '+esc(stage[1])+'</p><p><b>Task rule:</b> '+esc(stage[2])+'</p><p><b>Coaching emphasis:</b> '+esc(stage[3])+'</p></article>').join('')+'</div>';
+  return '<div class="card inspiration-sequence" style="margin-top:12px"><h3 class="title">Source-informed practice sequence</h3><p class="hint">Independently written adult adaptation based on the published concept. Diagrams are original conceptual layouts, not source-club diagrams.</p>'+stages.map((stage,i)=>'<article class="session inspiration-stage" style="margin:9px 0"><b>Stage '+(i+1)+': '+esc(stage[0])+'</b><div class="practice-stage-grid">'+professionalPracticeDiagram(stage,i)+'<div><p><b>Organization:</b> '+esc(stage[1])+'</p><p><b>Task rule:</b> '+esc(stage[2])+'</p><p><b>Coaching emphasis:</b> '+esc(stage[3])+'</p></div></div></article>').join('')+'</div>';
  }
  if(!inspiration.adaptation)return '';
- const fallback=String(inspiration.adaptation).split(/;\s*|\s+then\s+/i).map(x=>x.trim()).filter(Boolean);
+ const fallback=String(inspiration.adaptation).split(/;\\s*|\\s+then\\s+/i).map(x=>x.trim()).filter(Boolean);
  return fallback.length?'<div class="card inspiration-sequence" style="margin-top:12px"><h3 class="title">Source-informed practice sequence</h3><p class="hint">Independently written adaptation stages, not the original session plan.</p><ol>'+fallback.map((stage,i)=>'<li style="margin:8px 0"><b>Stage '+(i+1)+':</b> '+esc(stage)+'</li>').join('')+'</ol></div>':'';
 }
 function renderGeneratedSession(){
@@ -1224,7 +1248,7 @@ function renderGeneratedSession(){
  $('walkPlay').onclick=()=>{if(walkTimer)clearInterval(walkTimer);walkTimer=setInterval(()=>{walkStep=(walkStep+1)%d.steps.length;renderGeneratedSession()},1800)};
  $('printGenerated').onclick=()=>{document.body.classList.add('print-session');window.addEventListener('afterprint',()=>document.body.classList.remove('print-session'),{once:true});window.print()};
 }
-$('generateSession').onclick=generateSmartSession;
+$('generateSession').onclick=()=>{activeProfessionalSessionId=null;generateSmartSession()};
 $('saveGeneratedSession').onclick=()=>{if(!generatedTraining)return;db.training.unshift({...generatedTraining,createdAt:new Date().toISOString()});save();renderTraining();$('saveGeneratedSession').disabled=true;alert('Generated session saved to your training library.')};
 
 function reviewDevelopmentSession(sessionId){
