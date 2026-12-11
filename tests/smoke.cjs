@@ -163,8 +163,8 @@ const fs = require('fs');
   const contestedPossessionQa=await page.evaluate(()=>{
     const make=(homeX,awayX)=>({ball:{x:.5,y:.5},players:[{id:'h',side:'ours',x:homeX,y:.5},{id:'a',side:'opp',x:awayX,y:.5}]});
     const contested=window.splEstimateBallProximityPossession(make(.51,.52));
-    const clear=window.splEstimateBallProximityPossession(make(.51,.8));
-    const tooFar=window.splEstimateBallProximityPossession(make(.1,.9));
+    const clear=window.splEstimateBallProximityPossession(make(50,54));
+    const tooFar=window.splEstimateBallProximityPossession(make(10,90));
     return{contested:contested.status,separation:contested.separationMeters,clear:clear.status,team:clear.team,tooFar:tooFar.status};
   });
   if(contestedPossessionQa.contested!=='contested-near-ball'||contestedPossessionQa.separation>=.75||contestedPossessionQa.clear!=='estimated'||contestedPossessionQa.team!=='ours'||contestedPossessionQa.tooFar!=='no-player-close')throw new Error('Ball-proximity possession estimates did not reject contested or distant frames: '+JSON.stringify(contestedPossessionQa));
@@ -594,12 +594,13 @@ const fs = require('fs');
   await page.locator('#sbFocus').selectOption('pressing');
   await page.locator('#sbAge').selectOption('U16-U19');
   await page.locator('#generateSession').click();
-  await page.locator('#walkDrill').waitFor();
-  if (await page.locator('#walkDrill option').count() !== 4) throw new Error('Smart session builder did not create four progressive practices');
+  await page.locator('#generatedSession [data-drill]').first().waitFor();
+  if (await page.locator('#generatedSession [data-drill]').count() !== 4) throw new Error('Smart session builder did not create four progressive practices');
   const generated = await page.evaluate(() => window.generatedTraining);
-  if (!generated || generated.players !== 15 || generated.keepers !== 1 || generated.drills.reduce((sum,d)=>sum+d.minutes,0) !== 75) {
-    throw new Error('Generated session did not preserve player requirements or requested duration: '+JSON.stringify(generated));
+  if (!generated || generated.players !== 15 || generated.keepers !== 1 || generated.drills.reduce((sum,d)=>sum+d.minutes,0) !== 75 || !generated.contextNote || !generated.objective || generated.drills.some(d=>!d.progressionDetail||!d.regression||!d.successCriteria||!d.keeperRole||!d.workRest)) {
+    throw new Error('Generated session did not preserve squad requirements, duration or detailed coaching content: '+JSON.stringify(generated));
   }
+  if (await page.locator('#generatedSession').getByText('Goalkeeper involvement').count() !== 1 || await page.locator('#generatedSession').getByText('Success looks like').count() !== 1) throw new Error('Coaching detail cards were not rendered');
   await page.locator('#walkNext').click();
   if (!(await page.locator('#walkStepLabel').textContent()).includes('Step 2')) throw new Error('Animated drill walkthrough did not advance to the next step');
   page.once('dialog', dialog => dialog.accept());
