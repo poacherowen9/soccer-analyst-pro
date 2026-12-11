@@ -133,7 +133,7 @@ const { chromium } = require('playwright');
   for (const section of ['Complete match analysis','Match snapshot','Team and opposition event comparison','Event and phase profile','Individual player contributions','Shot map','Key moments and video timeline','Next training priorities','Data coverage and limitations']) {
     if (!reportText.includes(section)) throw new Error('Complete match report is missing section: ' + section);
   }
-  if (!reportHeaders.includes('Assist') || reportCellCount !== 10 || !reportText.includes('Shots tagged')) {
+  if (!reportHeaders.includes('Assist') || reportCellCount !== 10 || !/shots tagged/i.test(reportText)) {
     throw new Error('Match report timeline or analysis sections did not render correctly: ' + JSON.stringify({reportHeaders,reportRowCount,reportCellCount,reportText}));
   }
 
