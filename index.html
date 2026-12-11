@@ -1209,6 +1209,7 @@ function adaptProfessionalSession(id){
 }
 $('proLibrarySearch').oninput=renderProfessionalLibrary;$('proLibraryTheme').onchange=renderProfessionalLibrary;renderProfessionalLibrary();
 function generateSmartSession(){
+ const preservedDiagramEdits=generatedTraining?.inspiration?.id===activeProfessionalSessionId?generatedTraining.inspiration.diagramEdits||{}:{};
  const players=Number($('sbPlayers').value),keepers=Number($('sbKeepers').value),duration=Number($('sbDuration').value),age=$('sbAge').value,focus=$('sbFocus').value;
  if(!Number.isInteger(players)||players<4||players>40)return alert('Enter between 4 and 40 available players.');
  if(!Number.isInteger(keepers)||keepers<0||keepers>Math.min(4,players))return alert('Check the goalkeeper count.');
@@ -1235,6 +1236,7 @@ function generateSmartSession(){
   return {...d,id:uid(),minutes:mins[i],players,keepers,area:areaForDrill,equipment,teamSetup:group,groupPlan,keeperRole,ageNote,intensity,workRest,progressionDetail:progression,regression,successCriteria:success,coachQuestions:['What did you see before the action?','Where was the space or pressure?','What other option was available?'],steps:d.steps.map(st=>({...st,pts:st.pts.map(p=>p.slice())}))};
  });
  generatedTraining={id:uid(),title,team:'Both',date:new Date().toISOString().slice(0,10),duration,category:'Tactical',objective:outcome,setup:'Squad: '+players+' players, including '+keepers+' goalkeepers. Age: '+age+'. Match-week: '+context+'. Space: '+area+'. Equipment: '+equipment+'. Intensity: '+intensity+'. '+groupPlan,plan:drills.map((d,i)=>(i+1)+'. '+d.title+' ('+d.minutes+' min)\n'+d.objective+'\nOrganization: '+d.teamSetup+'. Area: '+d.area+'.\nRules: '+d.rules+'\nProgression: '+d.progressionDetail+'\nRegression: '+d.regression).join('\n\n'),review:drills.map(d=>d.title+': '+d.coach+' Success: '+d.successCriteria).join('\n')+'\n\n'+ageNote+' '+contextNote,drills,focus,players,keepers,age,context,contextNote,groupPlan,workRest};
+ if(activeProfessionalSessionId&&Object.keys(preservedDiagramEdits).length)generatedTraining.inspiration={diagramEdits:preservedDiagramEdits};
  walkStep=0;walkDrillIndex=0;window.generatedTraining=generatedTraining;
  if(activeProfessionalSessionId)applyProfessionalSessionAdaptation();else renderGeneratedSession();
  $('saveGeneratedSession').disabled=false;
