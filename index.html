@@ -328,6 +328,7 @@ async function estimateCameraMotionShifts(frames){
  }
  return shifts;
 }
+function compatibleTrackletRole(trackRole,detectionRole){const generic=new Set(['','person','unknown','generic','null']);const a=String(trackRole||'').trim().toLowerCase(),b=String(detectionRole||'').trim().toLowerCase();return generic.has(a)||generic.has(b)||a===b}
 async function associateFrameDetections(){
  if(!window.splDetectionComplete)return alert('Run frame detection before associating tracklets.');
  const frames=window.splSampledFrames||[],maxGapSeconds=4,tracks=[];
@@ -345,14 +346,15 @@ async function associateFrameDetections(){
  const update=(track,d,frameIndex,sec)=>{
   const next=d.box||{},old=center(track.lastBox),now=center(next),dt=Math.max(.001,sec-track.lastSec),camera=cameraShiftBetween(track.lastFrameIndex,frameIndex);
   track.velocity={x:(now.x-old.x-camera.dx)/dt,y:(now.y-old.y-camera.dy)/dt};
+  if(!track.role||track.role==='person')track.role=d.role||track.role||'person';
   track.lastBox=next;track.lastSec=sec;track.lastFrameIndex=frameIndex;
-  track.observations.push({frameIndex,timestampSeconds:sec,confidence:Number(d.score)||0,boxPercent:{...next}});
+  track.observations.push({frameIndex,timestampSeconds:sec,confidence:Number(d.score)||0,role:d.role||'person',boxPercent:{...next}});
   d.trackletId=track.id;
  };
  const match=(candidates,unmatchedTracks,persons,frame,frameIndex,usedDetections)=>{
   const costs=unmatchedTracks.map(track=>candidates.map(di=>{
    const d=persons[di],box=d.box||{},predicted=predict(track,frame.sec,frameIndex),overlap=iou(predicted,box),dist=distance(predicted,box);
-   return overlap>=.02||dist<=.08?dist*.65+(1-overlap)*.35:1e6;
+   return !compatibleTrackletRole(track.role,d.role)?1e6:(overlap>=.02||dist<=.08?dist*.65+(1-overlap)*.35:1e6);
   }));
   const assignment=minimumCostTrackAssignment(costs,.5),usedTracks=new Set();
   assignment.forEach((candidateIndex,trackIndex)=>{
@@ -375,7 +377,7 @@ async function associateFrameDetections(){
   const nextActive=validActive.slice();
   persons.forEach((d,di)=>{
    if(usedDetections.has(di)||!high.includes(di))return;
-   const id='T'+nextId++,track={id,lastBox:d.box||{},lastSec:frame.sec,lastFrameIndex:frameIndex,velocity:{x:0,y:0},observations:[{frameIndex,timestampSeconds:frame.sec,confidence:Number(d.score)||0,boxPercent:{...(d.box||{})}}]};
+   const id='T'+nextId++,track={id,lastBox:d.box||{},lastSec:frame.sec,lastFrameIndex:frameIndex,velocity:{x:0,y:0},role:d.role||'person',observations:[{frameIndex,timestampSeconds:frame.sec,confidence:Number(d.score)||0,role:d.role||'person',boxPercent:{...(d.box||{})}}]};
    d.trackletId=id;tracks.push(track);nextActive.push(track);
   });
   active=nextActive;
