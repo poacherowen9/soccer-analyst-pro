@@ -418,8 +418,11 @@ function updatePitchCalibrationPreview(){
 }
 function solvePitchHomography(points){
  if(!Array.isArray(points)||points.length!==4)throw new Error('Select exactly four pitch corners.');
+ if(points.some(p=>!p||!Number.isFinite(Number(p.x))||!Number.isFinite(Number(p.y))||p.x<0||p.x>100||p.y<0||p.y>100))throw new Error('Each pitch corner must be a finite point inside the frame.');
  const area=Math.abs(points.reduce((sum,p,i)=>{const q=points[(i+1)%4];return sum+p.x*q.y-q.x*p.y},0))/2;
  if(area<100)throw new Error('The four corners are too close together. Select the visible pitch boundary.');
+ const turns=points.map((p,i)=>{const q=points[(i+1)%4],r=points[(i+2)%4];return(q.x-p.x)*(r.y-q.y)-(q.y-p.y)*(r.x-q.x)});
+ if(turns.some(v=>Math.abs(v)<1e-4)||!(turns.every(v=>v>0)||turns.every(v=>v<0)))throw new Error('Corners must form a convex quadrilateral in top-left, top-right, bottom-right, bottom-left order. Check that the lines do not cross.');
  const targets=[[0,0],[100,0],[100,100],[0,100]],matrix=[],values=[];
  points.forEach((point,i)=>{const u=point.x,v=point.y,[x,y]=targets[i];matrix.push([u,v,1,0,0,0,-u*x,-v*x]);values.push(x);matrix.push([0,0,0,u,v,1,-u*y,-v*y]);values.push(y)});
  const a=matrix.map((row,i)=>[...row,values[i]]),n=8;
