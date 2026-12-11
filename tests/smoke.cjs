@@ -4,6 +4,8 @@ const { chromium } = require('playwright');
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  await page.route('https://www.youtube.com/iframe_api', route => route.fulfill({contentType:'application/javascript',body:`window.YT={Player:function(id,opts){let t=75;this.getCurrentTime=()=>t;this.seekTo=v=>{t=v};this.destroy=()=>{};setTimeout(()=>opts.events.onReady(),0)}};`}));
+  await page.route('https://player.vimeo.com/api/player.js', route => route.fulfill({contentType:'application/javascript',body:`window.Vimeo={Player:function(){let t=42,handlers={};this.on=(name,fn)=>{handlers[name]=fn;if(name==='loaded')setTimeout(fn,0)};this.getCurrentTime=()=>Promise.resolve(t);this.setCurrentTime=v=>{t=v;return Promise.resolve({seconds:t})};this.unload=()=>Promise.resolve();setTimeout(()=>handlers.timeupdate&&handlers.timeupdate({seconds:t}),0)}};`}));
   await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
   await page.locator('[data-page="players"]').click();
   await page.locator('#page-players button').click();
@@ -46,17 +48,25 @@ const { chromium } = require('playwright');
   const headers = await page.locator('#events th').allTextContents();
   if (!headers.includes('Assist') || !headers.includes('Match')) throw new Error('Event timeline headers are incomplete');
 
-  // Supported sharing links should load as embeds and clearly disclose timestamp limitations.
+  // Embedded YouTube and Vimeo players should expose timestamp capture and event tagging.
   await page.locator('#url').fill('https://youtu.be/dQw4w9WgXcQ');
   await page.locator('#loadUrl').click();
   await page.locator('#videoEmbed').waitFor({ state: 'visible' });
-  if (!(await page.locator('#videoEmbed').getAttribute('src')).includes('youtube-nocookie.com/embed/dQw4w9WgXcQ')) {
-    throw new Error('YouTube sharing URL was not converted to an embed URL');
+  if (!(await page.locator('#videoEmbed').getAttribute('src')).includes('youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1')) {
+    throw new Error('YouTube sharing URL was not converted to an API-enabled embed URL');
   }
-  if (!(await page.locator('#videoStatus').textContent()).toLowerCase().includes('timestamp-based event tagging is not available')) {
-    throw new Error('Embedded video timestamp limitation was not explained');
-  }
-  if (!(await page.locator('#saveEvent').isDisabled())) throw new Error('Timestamp event tagging should be disabled for embedded video');
+  await page.locator('#saveEvent').waitFor({state:'enabled'});
+  await page.locator('#capture').click();
+  await page.locator('#saveEvent').click();
+  let videoEvent = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).events.slice(-1)[0]);
+  if (videoEvent.sec !== 75) throw new Error('YouTube timestamp was not saved accurately: '+JSON.stringify(videoEvent));
+  await page.locator('#url').fill('https://vimeo.com/123456789');
+  await page.locator('#loadUrl').click();
+  await page.locator('#saveEvent').waitFor({state:'enabled'});
+  await page.locator('#capture').click();
+  await page.locator('#saveEvent').click();
+  videoEvent = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).events.slice(-1)[0]);
+  if (videoEvent.sec !== 42) throw new Error('Vimeo timestamp was not saved accurately: '+JSON.stringify(videoEvent));
 
   await page.locator('#url').fill('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing');
   await page.locator('#loadUrl').click();
