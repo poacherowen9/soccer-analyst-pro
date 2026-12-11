@@ -271,8 +271,14 @@ const { chromium } = require('playwright');
     throw new Error('Match report did not create a development plan with linked factual evidence: '+JSON.stringify(matchLinkedPlan));
   }
   await page.locator('[data-page="players"]').click();
-  const linkedPlanCard = page.locator('#developmentPlans').getByText('Scanning before receiving', {exact:false});
-  if (await linkedPlanCard.count() !== 1) throw new Error('Could not find the development plan rendered from match evidence.');
+  const linkedPlanCard = page.locator('#developmentPlans article.session').filter({hasText:'Scanning before receiving'});
+  try {
+    await linkedPlanCard.first().waitFor({state:'visible', timeout:5000});
+  } catch {
+    const diagnostics = await page.locator('#developmentPlans').evaluate(el => ({text:el.innerText, html:el.innerHTML.slice(0,2500), pageVisible:!document.querySelector('#page-players').classList.contains('hidden')}));
+    throw new Error('Could not find the development plan rendered from match evidence: '+JSON.stringify(diagnostics));
+  }
+  if (await linkedPlanCard.count() !== 1) throw new Error('Expected one match-linked development plan card, found '+await linkedPlanCard.count()+'.');
   page.once('dialog', dialog => dialog.accept());
   await page.evaluate(() => {
     const plan = JSON.parse(localStorage.getItem('spl-workspace-v1')).developmentPlans.find(p => p.focus === 'Scanning before receiving');
