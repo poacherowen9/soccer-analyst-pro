@@ -761,7 +761,7 @@ const fs = require('fs');
     const all=db.events.filter(e=>e.matchId===matchId&&e.team==='Our team'&&/^(pass|successful pass)$/i.test(String(e.type||'').trim()));
     return {attempts:all.length,accuracy:Math.round(all.filter(e=>e.outcome==='Successful').length/all.length*100)+'%',before:before.length};
   },{matchId:reportMatchValue,playerId:qaMatchdayPlayer});
-  if(await page.locator('#etype option[value="Pass"]').count()!==1) throw new Error('General Pass event type is missing from event tagging');
+  if(!(await page.locator('#etype option').evaluateAll(options=>options.some(o=>o.textContent.trim()==='Pass')))) throw new Error('General Pass event type is missing from event tagging');
   await page.locator('#makeReport').click();
   const matchReportText = await page.locator('#report').innerText();
   if (!matchReportText.includes('Pressing trigger on backward pass') || !matchReportText.includes('No. 10 receives between lines') || !matchReportText.includes('Near-post corner screen')) throw new Error('Match report did not include linked opposition intelligence details');
