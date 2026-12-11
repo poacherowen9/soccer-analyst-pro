@@ -612,6 +612,23 @@ const fs = require('fs');
   if (!savedGenerated || savedGenerated.players !== 15 || savedGenerated.drills.length !== 4) throw new Error('Generated session did not save complete drill data to the training library');
 
 
+  const professionalLibraryCount=await page.locator('#proLibraryGrid article.session').count();
+  if(professionalLibraryCount!==11)throw new Error('Professional inspiration library did not render all 11 curated concepts: '+professionalLibraryCount);
+  await page.locator('#proLibraryTheme').selectOption('transition');
+  if(await page.locator('#proLibraryGrid article.session').count()!==1||!(await page.locator('#proLibraryGrid').innerText()).includes('Spain U-23 WNT'))throw new Error('Professional library phase filter did not isolate the defensive-transition concept');
+  await page.locator('#proLibraryTheme').selectOption('all');
+  await page.locator('#proLibrarySearch').fill('Borussia');
+  if(await page.locator('#proLibraryGrid article.session').count()!==1)throw new Error('Professional library search did not find the Borussia Dortmund source');
+  await page.locator('#proLibrarySearch').fill('');
+  await page.locator('#proLibraryGrid [data-pro-adapt="bvb-style"]').click();
+  const adaptedProfessional=await page.evaluate(()=>window.generatedTraining);
+  if(!adaptedProfessional||adaptedProfessional.age!=='Adult / senior'||adaptedProfessional.focus!=='pressing'||adaptedProfessional.inspiration?.source!=='Borussia Dortmund • FIFA Training Centre feature'||adaptedProfessional.drills.reduce((sum,d)=>sum+d.minutes,0)!==90)throw new Error('Professional concept did not create a complete adult session adaptation: '+JSON.stringify(adaptedProfessional));
+  if(await page.locator('#generatedSession').getByText('Professional inspiration:').count()!==1||await page.locator('#generatedSession').getByText('independently written adult adaptation').count()!==1)throw new Error('Adapted session did not display source provenance and adaptation notice');
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#saveGeneratedSession').click();
+  const savedProfessional=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')).training.find(x=>x.inspiration?.source==='Borussia Dortmund • FIFA Training Centre feature'));
+  if(!savedProfessional||savedProfessional.age!=='Adult / senior'||!savedProfessional.inspiration.url)throw new Error('Saved professional adaptation lost its source metadata or adult squad settings');
+
   // Opposition intelligence reports capture phases, tendencies, key players and evidence, and remain editable.
   await page.locator('[data-page="opposition"]').click();
   await page.locator('#oppName').fill('QA Opponent');
