@@ -1221,10 +1221,13 @@ const fs = require('fs');
       requestVideoFrameCallback(callback){setTimeout(()=>callback(0,{presentedFrames:1}),0);return 1},
       cancelVideoFrameCallback(){}
     });
-    const fallback=await waitForDecodedVideoFrame({readyState:2});
-    return {presented,fallback,invalidTimes:buildFrameSampleTimes(90,0,40,40,20).length,validTimes:buildFrameSampleTimes(90,2,40,0,8)};
+    const fallback=await waitForDecodedVideoFrame({readyState:2,seeking:false,currentTime:4},4);
+    let callbacks=0;
+    const staleThenCurrent=await waitForDecodedVideoFrame({readyState:2,currentTime:12,seeking:false,requestVideoFrameCallback(callback){callbacks++;const mediaTime=callbacks===1?11:12;setTimeout(()=>callback(0,{mediaTime}),0);return callbacks},cancelVideoFrameCallback(){}},12);
+    const staleOnly=await waitForDecodedVideoFrame({readyState:2,currentTime:12,seeking:false,requestVideoFrameCallback(callback){setTimeout(()=>callback(0,{mediaTime:3}),0);return 1},cancelVideoFrameCallback(){}},12);
+    return {presented,fallback,staleThenCurrent,staleOnly,callbacks,invalidTimes:buildFrameSampleTimes(90,0,40,40,20).length,validTimes:buildFrameSampleTimes(90,2,40,0,8)};
   });
-  if(!decodedFrameQa.presented||!decodedFrameQa.fallback||decodedFrameQa.invalidTimes!==0||decodedFrameQa.validTimes.length!==5)throw new Error('Decoded-frame readiness or video sample-window validation failed: '+JSON.stringify(decodedFrameQa));
+  if(!decodedFrameQa.presented||!decodedFrameQa.fallback||!decodedFrameQa.staleThenCurrent||decodedFrameQa.staleOnly||decodedFrameQa.callbacks!==2||decodedFrameQa.invalidTimes!==0||decodedFrameQa.validTimes.length!==5)throw new Error('Decoded-frame readiness or video sample-window validation failed: '+JSON.stringify(decodedFrameQa));
 
   // Confidence-aware player association should recover a low-confidence middle frame without spawning a duplicate track.
   await page.locator('[data-page="video"]').click();
