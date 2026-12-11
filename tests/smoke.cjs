@@ -1316,6 +1316,14 @@ const fs = require('fs');
   });
   if(!coachPassReviewQa.corrected||!coachPassReviewQa.confirmed||coachPassReviewQa.eventCount!==1||coachPassReviewQa.eventType!=='Pass'||coachPassReviewQa.passer!=='qa-passer'||coachPassReviewQa.receiver!=='qa-receiver'||coachPassReviewQa.source!=='coach-confirmed-ball-pass'||coachPassReviewQa.period!=='2nd half'||coachPassReviewQa.phase!=='Attacking transition'||coachPassReviewQa.zone!=='Wide left'||!coachPassReviewQa.rejected||!coachPassReviewQa.reviewActions.includes('rejected'))throw new Error('Coach pass correction, confirmation, or rejection workflow failed: '+JSON.stringify(coachPassReviewQa));
 
+  const associationAmbiguityQa=await page.evaluate(()=>{
+    const close=trackletAssociationAmbiguity([[.20,.24],[.22,.21]],0,0);
+    const clear=trackletAssociationAmbiguity([[.10,.42],[.44,.11]],0,0);
+    const flags=trackletReviewFlags({associationEvidenceCount:3,associationAmbiguityCount:1,largestGapSeconds:1,meanDetectionConfidence:.9,meanAssociationCost:.2,maxRelativeCenterDistance:.4,maxBoxScaleRatio:1.2,detectorRoleConsistent:true,identityOverlapTracklets:[],relinkCandidates:[]});
+    return{close,clear,flags};
+  });
+  if(!associationAmbiguityQa.close.ambiguous||associationAmbiguityQa.clear.ambiguous||!associationAmbiguityQa.flags.some(flag=>flag.includes('ambiguous one-to-one association')))throw new Error('Player association ambiguity diagnostics failed: '+JSON.stringify(associationAmbiguityQa));
+
   const roleAwareAssociationQa=await page.evaluate(async()=>{const box={xmin:30,ymin:10,xmax:42,ymax:40},image='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';window.splDetectionComplete=true;window.splSampledFrames=[{sec:0,image,detections:[{label:'person',role:'goalkeeper',score:.95,box}]},{sec:1,image,detections:[{label:'person',role:'referee',score:.95,box}]}];await associateFrameDetections();return window.splDetectionTracks.map(t=>({role:t.role,observations:t.observations.length}))});
   if(roleAwareAssociationQa.length!==2||roleAwareAssociationQa.some(t=>t.observations!==1)||roleAwareAssociationQa.map(t=>t.role).sort().join(',')!=='goalkeeper,referee')throw new Error('Role-aware association merged incompatible goalkeeper and referee detections: '+JSON.stringify(roleAwareAssociationQa));
 
