@@ -1037,6 +1037,22 @@ const fs = require('fs');
   });
   if(ballTraceQa.tracks.length!==3||ballTraceQa.tracks.filter(t=>t.count===3).length!==1||!ballTraceQa.gapBreak||!ballTraceQa.ids[0][0]) throw new Error('Conservative ball tracing failed to link short-gap movement or break a long observation gap: '+JSON.stringify(ballTraceQa));
 
+  const passCandidateQa=await page.evaluate(()=>{
+    const ball=[{id:'B1',observations:[
+      {frameIndex:0,timestampSeconds:0,confidence:.92,box:{xmin:14,ymin:48,xmax:16,ymax:52},ambiguous:false},
+      {frameIndex:1,timestampSeconds:1,confidence:.9,box:{xmin:49,ymin:48,xmax:51,ymax:52},ambiguous:false}
+    ]}];
+    const players=[
+      {id:'T1',observations:[{frameIndex:0,boxPercent:{xmin:10,ymin:40,xmax:20,ymax:60}}]},
+      {id:'T2',observations:[{frameIndex:1,boxPercent:{xmin:47,ymin:40,xmax:57,ymax:60}}]}
+    ];
+    const assignments={T1:'p1',T2:'p2'},teams={T1:'ours',T2:'ours'};
+    const positive=findBallPassCandidates(ball,players,assignments,teams);
+    const opponent=findBallPassCandidates(ball,players,assignments,{T1:'ours',T2:'opp'});
+    const tooLong=findBallPassCandidates([{id:'B2',observations:[{...ball[0].observations[0]},{...ball[0].observations[1],timestampSeconds:4}]}],players,assignments,teams);
+    return {positive,opponentCount:opponent.length,tooLongCount:tooLong.length};
+  });
+  if(passCandidateQa.positive.length!==1||passCandidateQa.positive[0].status!=='coach-review-required'||passCandidateQa.opponentCount!==0||passCandidateQa.tooLongCount!==0)throw new Error('Conservative pass candidate logic failed same-team proximity, review status, opponent exclusion, or time-gap guard: '+JSON.stringify(passCandidateQa));
   const ballReviewQa=await page.evaluate(()=>{const image='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';window.splSampledFrames=[{sec:0,image,detections:[]},{sec:1,image,detections:[]},{sec:2,image,detections:[]},{sec:8,image,detections:[]}];window.splBallTracklets=buildBallTracklets([{sec:0,detections:[{label:'sports ball',score:.91,box:{xmin:10,ymin:48,xmax:12,ymax:51}}]},{sec:1,detections:[{label:'sports ball',score:.88,box:{xmin:16,ymin:48,xmax:18,ymax:51}}]},{sec:2,detections:[{label:'sports ball',score:.9,box:{xmin:24,ymin:48,xmax:26,ymax:51}}]},{sec:8,detections:[{label:'sports ball',score:.93,box:{xmin:30,ymin:48,xmax:32,ymax:51}}]}],4);renderBallTrackReview();return {visible:getComputedStyle(document.querySelector('#ballTrackReview')).display!=='none',cards:document.querySelectorAll('#ballTrackReviewRows article.session').length,samples:document.querySelectorAll('#ballTrackReviewRows img').length,seekButtons:document.querySelectorAll('#ballTrackReviewRows button').length,text:document.querySelector('#ballTrackReviewRows').innerText}});
   if(!ballReviewQa.visible||ballReviewQa.cards!==2||ballReviewQa.samples!==4||ballReviewQa.seekButtons!==4||!ballReviewQa.text.includes('single observation only'))throw new Error('Coach ball-track review panel did not render provisional tracks, frame samples, seek controls, or review flags: '+JSON.stringify(ballReviewQa));
   const ballOverlayQa=await page.locator('#ballTrackReviewRows [aria-label="Detected ball bounding box"]').count();
