@@ -7,7 +7,7 @@ A free, browser-based football coaching workspace for match review, tactical pla
 ## Main workflows
 
 - **Video analysis:** organize match sources, tag match events, sample frames from browser-readable video, run experimental on-device person/ball detection, export detections as JSON or CSV, and import provider tracking data. Tracking CSV can optionally include `possession_team` (`home`/`ours` or `away`/`opponent`) to separate estimated shapes with and without possession.
-- **Tactical board:** build and save formations, move your players and opponents, draw passes, runs, arrows, defensive lines and press triggers, create animated sequences, and export SVG diagrams.
+- **Tactical board:** build and save formations, move your players and opponents, draw passes, runs, arrows, defensive lines, press triggers and translucent zones/overloads, create animated sequences, and export SVG diagrams.
 - **Opposition scouting:** record in-possession and out-of-possession shapes, build-up, pressing triggers, defensive block, transitions, key players, strengths, weaknesses, set pieces, game plans and video evidence. Export a standalone scouting report for printing or PDF. Report coverage indicates which sections contain entries; it does not score scouting accuracy.
 - **Matchday Centre:** prepare lineups and substitutes, record match events, capture half-time adjustments, review player ratings, and export a standalone matchday report for printing or PDF.
 - **Players and IDPs:** manage the roster, create four-corner individual development plans, compare player self-ratings with coach ratings, retain review history, build linked individual training sessions, and export a standalone coach-ready HTML report that can be printed or saved as PDF.
