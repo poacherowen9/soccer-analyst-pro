@@ -197,6 +197,7 @@ A promising independent reference is Fut Traffic, a local football-analysis proj
 6. Only after a real soccer checkpoint's provenance, training-data rights, license, size, ONNX contract and browser performance are verified should a soccer-specific model be considered.
 7. Add temporal tracking (ByteTrack or an appropriate browser-compatible alternative) only after detections are reliable on consecutive frames. Evaluate IDF1/HOTA, fragmentation and ID switches before describing IDs as player identities.
 8. Add team classification, pitch calibration and tactical interpretation only after each preceding stage passes measurable thresholds.
+9. The tracking importer also accepts an optional `possession_team` field. When a frame contains exactly 11 players per side, the app estimates each team's line-based formation and groups it as in-possession or out-of-possession only when that explicit possession label is supplied. This is a geometric estimate from tracking coordinates, not video inference or a guarantee of tactical phase.
 
 References for the generic baseline:
 - Model card and Apache-2.0 license: https://huggingface.co/onnx-community/rfdetr_nano-ONNX
