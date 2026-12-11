@@ -119,8 +119,10 @@ function normalizeTrackingRows(rows){
   if(!Number.isFinite(timestamp)||timestamp<0||!playerId||!Number.isFinite(rawX)||!Number.isFinite(rawY))throw new Error('Invalid tracking row '+(i+1)+'. Required: timestamp, player_id, team, x, y.');
   const scale=Math.max(Math.abs(rawX),Math.abs(rawY))<=1?100:1,x=Math.max(0,Math.min(100,rawX*scale)),y=Math.max(0,Math.min(100,rawY*scale));
   const key=String(timestamp);if(!frames.has(key))frames.set(key,{timestamp,players:[],ball:null,possessionTeam:''});
-  const frame=frames.get(key);if(r.isBall||playerId.toLowerCase()==='ball'){if(!frame.ball)frame.ball={x,y};return}
+  const frame=frames.get(key);if(r.isBall||playerId.toLowerCase()==='ball'){if(frame.ball&&(Math.abs(frame.ball.x-x)>.001||Math.abs(frame.ball.y-y)>.001))throw new Error('Conflicting ball coordinates at timestamp '+timestamp+'. Keep one ball position per frame.');if(!frame.ball)frame.ball={x,y};return}
   const player={id:playerId,label:String(r.jersey??r.number??playerId),side:/opp|opponent|away|2/.test(team)?'opp':'ours',x,y};
+  const duplicate=frame.players.find(existing=>existing.id===player.id&&existing.side===player.side);
+  if(duplicate){if(Math.abs(duplicate.x-player.x)>.001||Math.abs(duplicate.y-player.y)>.001)throw new Error('Conflicting coordinates for player '+playerId+' at timestamp '+timestamp+'. Each player should have one position per frame.');return}
   const possessionTeam=/opp|opponent|away|2/.test(rawPossession)?'opp':/ours|our|home|1/.test(rawPossession)?'ours':'';
   if(possessionTeam&&frame.possessionTeam&&frame.possessionTeam!==possessionTeam)throw new Error('Conflicting possession_team values at timestamp '+timestamp+'. Use one possession team per frame.');
   if(possessionTeam){frame.possessionTeam=possessionTeam;frame.possessionSource='explicit'}frame.players.push(player);
