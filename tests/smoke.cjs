@@ -183,7 +183,7 @@ const fs = require('fs');
     analyzeTrackingData();
     return result;
   });
-  if(!estimatedShapeQa.includes('Estimated in possession')||!estimatedShapeQa.includes('Estimated out of possession')||!estimatedShapeQa.includes('4-3-3')||!estimatedShapeQa.includes('4-4-2')) throw new Error('Tracking formation analysis did not separate estimated in-possession and out-of-possession shapes: '+estimatedShapeQa);
+  if(!estimatedShapeQa.includes('Estimated in possession')||!estimatedShapeQa.includes('Estimated out of possession')||!estimatedShapeQa.includes('4-3-3')||!estimatedShapeQa.includes('4-4-2')||!estimatedShapeQa.includes('Tracking data coverage')||!estimatedShapeQa.includes('Ball positions: 2/2 frames')) throw new Error('Tracking formation analysis or data-coverage diagnostics were incomplete: '+estimatedShapeQa);
   await page.locator('#analyzeTracking').click();
   const trackingReport = await page.locator('#trackingAnalysis').innerText();
   if (!trackingReport.includes('Tracking movement analysis') || !trackingReport.includes('Our team') || !trackingReport.includes('p1')) {
