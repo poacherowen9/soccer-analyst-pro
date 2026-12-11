@@ -158,6 +158,13 @@ const fs = require('fs');
   });
   const phaseShapeRows=(await page.locator('#trackingAnalysis table').first().locator('tr').allTextContents()).map(row=>row.replace(/\s+/g,' ').trim());
   if (!phaseShapeRows.includes('Our team In possession 4-2-3-1 1') || !phaseShapeRows.includes('Our team Out of possession 4-2-3-1 1') || !phaseShapeRows.includes('Opponent In possession 4-4-2 1') || !phaseShapeRows.includes('Opponent Out of possession 4-4-2 1')) throw new Error('Tracking analysis did not separate each team\'s estimated formation by supplied possession phase: '+phaseShapeRows.join(' | '));
+  await page.locator('[data-page="video"]').click();
+  await page.locator('#trackingToSequence').click();
+  const importedSequence=await page.evaluate(()=>tacticalSteps.map(step=>({phase:step.phase,timestamp:step.trackingTimestamp,markers:step.markers.length,first:step.markers[0]})));
+  if (importedSequence.length!==2 || importedSequence[0].phase!=='In possession' || importedSequence[1].phase!=='Out of possession' || importedSequence[0].markers!==22 || importedSequence[0].first.id!=='ours:home-0') throw new Error('Tracking frames did not become a correctly labelled, identity-linked Tactical Sequence: '+JSON.stringify(importedSequence));
+  await page.locator('#sequenceNext').click();
+  if (!(await page.locator('#sequenceStatus').textContent()).includes('Step 2 of 2')) throw new Error('Tracking-derived Tactical Sequence could not advance to the next frame');
+  await page.locator('#sequencePrev').click();
 
 
   // Tactical presets must include the expanded shape library and respect the selected attacking direction.
@@ -493,6 +500,15 @@ const fs = require('fs');
   await page.locator('#exportBoard').click();
   const pressExport=await pressExportPromise,pressExportPath=await pressExport.path(),pressExportSvg=fs.readFileSync(pressExportPath,'utf8');
   if (!pressExportSvg.includes('stroke="#ff6b6b"') || !pressExportSvg.includes('stroke-dasharray="4 2"') || !pressExportSvg.includes('marker-end="url(#arrow)"')) throw new Error('Press-trigger arrow styling was not preserved in the exported SVG');
+  if (await page.locator('[data-draw="zone"]').count() !== 1) throw new Error('Tactical zone / overload drawing tool is missing');
+  await page.locator('[data-draw="zone"]').click();
+  await page.locator('#pitch').click({position:{x:pitchBox.width*0.24,y:pitchBox.height*0.28}});
+  await page.locator('#pitch').click({position:{x:pitchBox.width*0.66,y:pitchBox.height*0.48}});
+  if (await page.locator('#lineSvg rect[data-mode="zone"]').count() !== 1) throw new Error('Tactical zone was not rendered as a translucent pitch area');
+  const zoneExportPromise=page.waitForEvent('download');
+  await page.locator('#exportBoard').click();
+  const zoneExport=await zoneExportPromise,zoneExportPath=await zoneExport.path(),zoneExportSvg=fs.readFileSync(zoneExportPath,'utf8');
+  if (!zoneExportSvg.includes('<rect data-mode="zone"') || !zoneExportSvg.includes('fill-opacity=".18"')) throw new Error('Tactical zone was not preserved in the exported SVG');
   await page.locator('#boards button').filter({hasText:'Copy'}).first().click();
   let savedBoards = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).boards);
   if (savedBoards.length !== 2 || savedBoards[0].title !== 'QA Pressing Shape copy') throw new Error('Saved board copy did not persist');
