@@ -1,0 +1,68 @@
+# Browser-side video detection baseline
+
+## Selected baseline
+
+Soccer Performance Lab now includes an optional browser-side object detector using:
+
+- Model: `onnx-community/rfdetr_nano-ONNX`
+- Model card license metadata: Apache-2.0
+- Runtime: Hugging Face Transformers.js with ONNX Runtime in the browser
+- Preferred backend: WebGPU with the 4-bit FP16 ONNX file (about 19 MB)
+- Fallback backend: CPU/WASM with the 4-bit ONNX file (about 25 MB)
+- Classes used by the app: `person` and `sports ball`
+
+The model's COCO label configuration includes `person` and `sports ball`. The model is a general COCO detector, not a football-specific player detector.
+
+Sources:
+- https://huggingface.co/onnx-community/rfdetr_nano-ONNX
+- https://huggingface.co/onnx-community/rfdetr_nano-ONNX/tree/main/onnx
+- https://huggingface.co/onnx-community/rfdetr_nano-ONNX/blob/main/config.json
+- https://huggingface.co/docs/transformers.js/en/tutorials/vanilla-js
+- https://huggingface.co/docs/transformers.js/guides/dtypes
+
+## Current implementation
+
+1. The existing browser-readable video sampler extracts temporary frames.
+2. The user explicitly loads the detector. Transformers.js and the quantized ONNX model are downloaded from public CDNs/model hosting and cached by the browser.
+3. Each sampled frame is passed to the local object-detection pipeline.
+4. Only `person` and `sports ball` detections are retained.
+5. Bounding boxes, confidence values, per-frame person counts and ball counts are rendered in the frame gallery.
+
+Video frames are not sent to an inference server. There is no paid API key, account, cloud inference endpoint or subscription. Model and runtime downloads require an internet connection on first use.
+
+## Important limitations
+
+This baseline does **not** yet provide:
+
+- Persistent player tracking across time.
+- Player identity, jersey-number recognition or player re-identification.
+- Team assignment or reliable referee/goalkeeper classification.
+- Soccer-specific detection accuracy.
+- Pitch calibration or conversion from screen coordinates to real pitch coordinates.
+- Reliable in-possession/out-of-possession formation recognition.
+- Full-match, 90-minute automated analysis.
+
+COCO's `person` class can include players, officials, coaches and spectators. The generic detector may miss small or distant players and the ball. The current detections are frame-level observations, not player tracks. Coaches should verify results before drawing tactical conclusions.
+
+## Why a generic baseline was selected
+
+A permissively licensed, browser-ready ONNX model with a small quantized file was preferable to adopting a football checkpoint with unclear or restrictive rights. Research found examples of soccer-specific model cards whose licensing or training provenance requires additional review, and gated or non-commercial checkpoints that do not fit the project's requirements. The following were not adopted:
+
+- Checkpoints with non-commercial-only terms.
+- Checkpoints whose model-card license conflicts with or does not clarify the base model's license.
+- Gated weights requiring additional access approval.
+- Cloud inference workflows that may introduce usage charges.
+
+The RF-DETR Nano model is therefore a transparent technical baseline, not a claim that the soccer-specific detector problem is solved.
+
+## Next validation stages
+
+1. Test with match footage that the user or rights holder is authorized to analyze.
+2. Measure person and ball precision/recall on representative broadcast and tactical-camera frames.
+3. Add temporal association only after detection quality is measured; compare ByteTrack and BoT-SORT, with camera-motion compensation where appropriate.
+4. Keep uncertain identities unknown rather than forcing player names.
+5. Add kit-colour clustering only as a tentative team-assignment cue.
+6. Implement pitch calibration/homography before calculating pitch coordinates or interpreting formation lines.
+7. Prefer authorized provider tracking exports when available for reliable full-match analysis.
+
+The user currently has no match footage available for end-to-end validation. No claim of accurate full-match player tracking or automatic formation recognition is made until real, authorized footage can be tested.
