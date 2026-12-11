@@ -43,6 +43,7 @@ const { chromium } = require('playwright');
   await page.locator('#page-tactics').waitFor({state:'visible'});
   if (await page.locator('#pitch .marker').count() !== 3) throw new Error('Imported tracking frame was not rendered on the tactical board');
 
+  await page.locator('[data-page="video"]').click();
   const playerValue = await page.locator('#eplayer option').nth(1).getAttribute('value');
   await page.locator('#eplayer').selectOption(playerValue);
   const matchValue = await page.locator('#eMatch option').nth(1).getAttribute('value');
