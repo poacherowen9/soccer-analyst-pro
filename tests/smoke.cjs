@@ -143,11 +143,12 @@ const { chromium } = require('playwright');
   if (!(await page.locator('#videoEmbed').getAttribute('src')).includes('drive.google.com/file/d/1AbCdEfGhIjKlMnOp/preview')) {
     throw new Error('Google Drive sharing URL was not converted to a preview URL');
   }
-  await page.locator('#url').fill('https://www.hudl.com/video/2/123456/abcdef');
+  await page.locator('#url').fill('https://fan.hudl.com/usa/mo/springfield/organization/4347/organization-team/watch?b=sample');
   await page.locator('#loadUrl').click();
-  if (!(await page.locator('#videoEmbed').getAttribute('src')).includes('hudl.com/video/2/123456/abcdef') ||
-      !(await page.locator('#videoStatus').textContent()).includes('Hudl link recognized')) {
-    throw new Error('Hudl sharing URL was not recognized');
+  if (!(await page.locator('#videoEmbed').getAttribute('src')).includes('fan.hudl.com/usa/mo/springfield/organization/4347/organization-team/watch') ||
+      !(await page.locator('#videoStatus').textContent()).includes('Hudl link recognized') ||
+      !(await page.locator('#sampleFrames').isDisabled())) {
+    throw new Error('Hudl Fan broadcast URL was not safely recognized as an external-only source');
   }
   await page.locator('#url').fill('https://app.veo.co/matches/example-match-id/');
   await page.locator('#loadUrl').click();
