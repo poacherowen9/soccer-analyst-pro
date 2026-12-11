@@ -635,7 +635,7 @@ const fs = require('fs');
   if(await page.locator('#generatedSession .print-coach-plan .print-stage').count()!==4||!printablePlan.includes('COACH COPY')||!printablePlan.includes('Organization & numbers')||!printablePlan.includes('Coaching points')||!printablePlan.includes('Success criteria')||!printablePlan.includes('Coach review & reflection'))throw new Error('Printable coach plan is missing one or more of its four fully detailed practice stages or review sections');
   const professionalNoticeText=await page.locator('#generatedSession').innerText();if(!professionalNoticeText.includes('Professional inspiration:')||!professionalNoticeText.includes('independently written adult adaptation')||!professionalNoticeText.includes('conceptual coaching aid'))throw new Error('Adapted session did not display source provenance, adaptation notice and conceptual diagram disclaimer');
   if(await page.locator('#generatedSession .inspiration-sequence').count()!==1||await page.locator('#generatedSession .inspiration-sequence article.session').count()!==4||adaptedProfessional.drills[0].title!=='6v6 compact 2-2-2'||!adaptedProfessional.drills[0].rules.includes('central target')||!adaptedProfessional.drills[0].teamSetup.includes('Squad adjustment:'))throw new Error('Adapted session did not replace generic drills or scale organization to the available squad');
-  const practiceDiagramTypes=await page.locator('#generatedSession .practice-diagram').evaluateAll(nodes=>nodes.map(node=>node.dataset.diagramType));
+  const practiceDiagramTypes=await page.locator('#generatedSession .inspiration-sequence .practice-diagram').evaluateAll(nodes=>nodes.map(node=>node.dataset.diagramType));
   const expectedPracticeDiagramTypes=['6v6 • 2-2-2 block','8v8 • 2-4-2 block','4-4-2 vs 4-3-3','11v11 • 4-4-2 transfer'];
   if(practiceDiagramTypes.length!==4||expectedPracticeDiagramTypes.some((type,index)=>practiceDiagramTypes[index]!==type))throw new Error('Professional practice sequence did not render its four formation-specific tactical diagrams: '+JSON.stringify(practiceDiagramTypes));
   const diagramEditQa=await page.evaluate(()=>{
@@ -662,7 +662,7 @@ const fs = require('fs');
   await page.locator('#generateSession').click();
   const regeneratedProfessional=await page.evaluate(()=>window.generatedTraining);
   if(regeneratedProfessional.inspiration?.id!=='nec-u19-central-denial'||regeneratedProfessional.players!==18||regeneratedProfessional.duration!==75||regeneratedProfessional.drills.reduce((sum,d)=>sum+d.minutes,0)!==75||regeneratedProfessional.drills[0].title!=='6v6 compact 2-2-2')throw new Error('Regenerating after squad or duration edits discarded the professional adaptation or failed to recalculate the session');
-  const regeneratedDiagramTypes=await page.locator('#generatedSession .practice-diagram').evaluateAll(nodes=>nodes.map(node=>node.dataset.diagramType));
+  const regeneratedDiagramTypes=await page.locator('#generatedSession .inspiration-sequence .practice-diagram').evaluateAll(nodes=>nodes.map(node=>node.dataset.diagramType));
   if(regeneratedDiagramTypes.length!==4||expectedPracticeDiagramTypes.some((type,index)=>regeneratedDiagramTypes[index]!==type)||await page.locator('#clearProfessionalInspiration').count()!==1)throw new Error('Regenerated source adaptation lost its formation-specific diagrams or standard-planner escape action: '+JSON.stringify(regeneratedDiagramTypes));
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#saveGeneratedSession').click();
