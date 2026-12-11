@@ -614,6 +614,8 @@ const fs = require('fs');
 
   const professionalLibraryCount=await page.locator('#proLibraryGrid article.session').count();
   if(professionalLibraryCount!==21)throw new Error('Professional inspiration library did not render all 21 curated concepts: '+professionalLibraryCount);
+  const practiceDesignCoverage=await page.evaluate(()=>({count:Object.keys(professionalPracticeDesigns).length,missing:professionalSessionIdeas.filter(item=>!Array.isArray(professionalPracticeDesigns[item.id])||professionalPracticeDesigns[item.id].length!==4||professionalPracticeDesigns[item.id].some(stage=>!Array.isArray(stage)||stage.length!==4||stage.some(value=>!String(value).trim()))).map(item=>item.id)}));
+  if(practiceDesignCoverage.count!==21||practiceDesignCoverage.missing.length)throw new Error('Every professional concept must have four complete source-specific practices: '+JSON.stringify(practiceDesignCoverage));
   await page.locator('#proLibraryTheme').selectOption('transition');
   if(await page.locator('#proLibraryGrid article.session').count()!==6||!(await page.locator('#proLibraryGrid').innerText()).includes('Spain U23 Women'))throw new Error('Professional library transition filter did not show the six sourced transition concepts');
   await page.locator('#proLibraryTheme').selectOption('all');
