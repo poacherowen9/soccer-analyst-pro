@@ -630,6 +630,7 @@ const fs = require('fs');
   const adaptedProfessional=await page.evaluate(()=>window.generatedTraining);
   if(!adaptedProfessional||adaptedProfessional.age!=='Adult / senior'||adaptedProfessional.focus!=='pressing'||adaptedProfessional.inspiration?.source!=='Borussia Dortmund • FIFA Training Centre feature'||adaptedProfessional.drills.reduce((sum,d)=>sum+d.minutes,0)!==90)throw new Error('Professional concept did not create a complete adult session adaptation: '+JSON.stringify(adaptedProfessional));
   if(await page.locator('#generatedSession').getByText('Professional inspiration:').count()!==1||await page.locator('#generatedSession').getByText('independently written adult adaptation').count()!==1)throw new Error('Adapted session did not display source provenance and adaptation notice');
+  if(await page.locator('#generatedSession .inspiration-sequence').count()!==1||await page.locator('#generatedSession .inspiration-sequence li').count()<2||!(await page.locator('#generatedSession .inspiration-sequence').innerText()).includes('Stage 2'))throw new Error('Adapted session did not display its source-informed staged practice sequence');
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#saveGeneratedSession').click();
   const savedProfessional=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')).training.find(x=>x.inspiration?.source==='Borussia Dortmund • FIFA Training Centre feature'));
