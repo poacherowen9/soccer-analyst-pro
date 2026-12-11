@@ -132,3 +132,40 @@ Implementation principles:
 8. If views cannot be synchronized or calibrated reliably, analyze them independently and label the limitation.
 
 The product should gracefully scale from one usable angle to many. More cameras can improve coverage, but multi-view analysis is only trustworthy when synchronization, calibration and identity association are validated. The multi-view datasets above are research benchmarks, not proof that arbitrary Hudl/Veo/Spiideo links expose multiple readable streams to a browser.
+
+
+## 8. AI-assisted training session builder
+
+The existing Training Planner should grow an optional session-generation workflow. Treat it as a coaching assistant that produces editable plans, not an authority that replaces coach judgment.
+
+### Coach inputs
+- Number of available players, with goalkeeper count and optional position groups.
+- Age band, level and intended team (men's, women's, youth or mixed).
+- Total session duration and optional minutes available for each block.
+- Main coaching focus and secondary focus (for example pressing triggers, counter-pressing, playing through pressure, final-third combinations, finishing, defensive compactness).
+- Pitch dimensions / available space, surface and equipment.
+- Desired intensity, session context (matchday-relative where relevant) and constraints such as limited goals or no goalkeepers.
+
+### Generated session structure
+- Session title, objective and measurable learning outcomes.
+- Warm-up / activation, technical-tactical practice, progression, conditioned game and cool-down / reflection, with timings that add up to the requested duration.
+- For every activity: player numbers, organization, area dimensions, equipment, rules, scoring, rotations, progressions/regressions, rest intervals and coaching interventions.
+- Player-number adaptations (including odd numbers, spare players, neutral players and goalkeeper availability).
+- Coaching points, common errors, questions to ask, success criteria and links between each activity and the session focus.
+- Safety / workload notes and age-appropriate complexity.
+- Editable and saveable session plan; coach can regenerate or modify an individual drill without losing the rest of the session.
+
+### Visual demonstration
+Preferred first implementation: a browser-native animated tactical walkthrough generated from structured drill data. Use a pitch diagram, player/goal/ball markers, movement and pass paths, numbered steps, a timeline, play/pause, step forward/back, speed control and a written organization panel. This is repeatable, lightweight, free to host, and can be generated consistently for every drill. It should show player numbers, dimensions, starting positions, movement, passing sequences, rotations and progressions rather than a decorative animation.
+
+Optional real-video library: attach licensed, public-domain, openly licensed or coach-provided demonstration clips with clear attribution and usage terms. Do not scrape video platforms or assume a YouTube/Hudl/Veo link can be embedded, downloaded or analyzed. Where a clip is unavailable, the animated walkthrough remains the dependable default.
+
+### AI and hosting constraints
+GitHub Pages does not provide a private server-side AI model. Do not quietly depend on a paid API or expose an API key in browser code. A first usable version can combine structured drill templates, coach rules and player-number adaptations, clearly labelled as a guided session generator rather than pretending a language model is running. A true generative model can be considered later only if a suitable free, browser-runnable model and license are validated for acceptable speed, memory use and output quality. Alternatively, an external AI service would require the user to opt in and supply/configure access, which conflicts with the current no-cost/no-manual-setup preference.
+
+### Validation
+- Verify player counts, goalkeeper counts, field dimensions and equipment constraints for each drill.
+- Verify that block timings sum exactly to the requested session duration.
+- Provide realistic player rotations and avoid impossible team-number combinations.
+- Ensure every animation step matches the drill's written organization and coaching instructions.
+- Keep generated sessions editable, label assumptions and include a coach review step before use.
