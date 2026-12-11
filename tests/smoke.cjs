@@ -123,12 +123,13 @@ const fs = require('fs');
   await page.locator('#matches').getByText('QA Opponent').waitFor();
 
   await page.locator('[data-page="video"]').click();
-  const trackingCsv = 'timestamp,player_id,team,x,y,jersey\n0,p1,home,0.5,0.85,1\n0,p2,home,0.35,0.65,2\n0,p3,away,0.7,0.3,9\n10,p1,home,0.52,0.84,1';
+  const trackingCsv = 'timestamp,player_id,team,x,y,jersey,possession_team\n0,p1,home,0.5,0.85,1,home\n0,p2,home,0.35,0.65,2,home\n0,p3,away,0.7,0.3,9,home\n10,p1,home,0.52,0.84,1,away';
   await page.locator('#trackingFile').setInputFiles({name:'tracking.csv',mimeType:'text/csv',buffer:Buffer.from(trackingCsv)});
   await page.locator('#importTracking').click();
   await page.waitForFunction(() => document.querySelector('#trackingStatus').textContent.includes('Imported'));
   const importedFrames = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).trackingFrames);
   if (!importedFrames || importedFrames.length !== 2 || importedFrames[0].players.length !== 3) throw new Error('Tracking CSV import did not group positions into timestamp frames: '+JSON.stringify(importedFrames));
+  if (importedFrames[0].possessionTeam!=='ours' || importedFrames[1].possessionTeam!=='opp') throw new Error('Optional possession_team values were not normalized into frame possession labels');
   await page.locator('#analyzeTracking').click();
   const trackingReport = await page.locator('#trackingAnalysis').innerText();
   if (!trackingReport.includes('Tracking movement analysis') || !trackingReport.includes('Our team') || !trackingReport.includes('p1')) {
@@ -138,6 +139,18 @@ const fs = require('fs');
   await page.locator('#applyTrackingFrame').click();
   await page.locator('#page-tactics').waitFor({state:'visible'});
   if (await page.locator('#pitch .marker').count() !== 3) throw new Error('Imported tracking frame was not rendered on the tactical board');
+  await page.evaluate(() => {
+    const ours=positions('4-2-3-1').map(([x,y],i)=>({id:'home-'+i,label:i===0?'GK':String(i),side:'ours',x,y}));
+    const opp=positions('4-4-2').map(([x,y],i)=>({id:'away-'+i,label:i===0?'GK':'O'+i,side:'opp',x,y:100-y}));
+    db.trackingFrames=[
+      {timestamp:0,possessionTeam:'ours',players:[...ours,...opp]},
+      {timestamp:10,possessionTeam:'opp',players:[...ours,...opp]}
+    ];
+    analyzeTrackingData();
+  });
+  const phaseShapeRows=(await page.locator('#trackingAnalysis table').first().locator('tr').allTextContents()).map(row=>row.replace(/\s+/g,' ').trim());
+  if (!phaseShapeRows.includes('Our team In possession 4-2-3-1 1') || !phaseShapeRows.includes('Our team Out of possession 4-2-3-1 1') || !phaseShapeRows.includes('Opponent In possession 4-4-2 1') || !phaseShapeRows.includes('Opponent Out of possession 4-4-2 1')) throw new Error('Tracking analysis did not separate each team\'s estimated formation by supplied possession phase: '+phaseShapeRows.join(' | '));
+
 
   // Tactical presets must include the expanded shape library and respect the selected attacking direction.
   await page.locator('#formation').selectOption('3-4-3');
