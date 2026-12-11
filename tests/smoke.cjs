@@ -189,6 +189,7 @@ const fs = require('fs');
   if(metricaFrames.length!==3||metricaFrames[0].players.length!==4||metricaFrames[0].players.filter(p=>p.side==='ours').length!==2||metricaFrames[0].players.filter(p=>p.side==='opp').length!==2||!metricaFrames[0].ball||metricaFrames[0].ball.x!==50||metricaFrames[0].timestamp!==0.04) throw new Error('Metrica raw tracking parser did not merge both teams, sample timestamps and ball coordinates: '+JSON.stringify(metricaFrames.slice(0,1)));
   await page.locator('#trackingFrameSelect').selectOption('0');
   await page.locator('#applyTrackingFrame').click();
+  await page.locator('#pitchView').selectOption('full');
   if(await page.locator('#pitch .marker').count()!==4||await page.locator('#pitch .ball-marker').count()!==1) throw new Error('Metrica tracking frame did not render both teams and the ball on the Tactical Pad');
   await page.locator('[data-page="video"]').click();
   await page.locator('#trackingToSequence').click();
