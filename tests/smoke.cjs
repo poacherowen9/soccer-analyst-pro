@@ -58,6 +58,24 @@ const { chromium } = require('playwright');
   }
   if (!(await page.locator('#saveEvent').isDisabled())) throw new Error('Timestamp event tagging should be disabled for embedded video');
 
+  await page.locator('#url').fill('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing');
+  await page.locator('#loadUrl').click();
+  if (!(await page.locator('#videoEmbed').getAttribute('src')).includes('drive.google.com/file/d/1AbCdEfGhIjKlMnOp/preview')) {
+    throw new Error('Google Drive sharing URL was not converted to a preview URL');
+  }
+  await page.locator('#url').fill('https://www.hudl.com/video/2/123456/abcdef');
+  await page.locator('#loadUrl').click();
+  if (!(await page.locator('#videoEmbed').getAttribute('src')).includes('hudl.com/video/2/123456/abcdef') ||
+      !(await page.locator('#videoStatus').textContent()).includes('Hudl link recognized')) {
+    throw new Error('Hudl sharing URL was not recognized');
+  }
+  await page.locator('#url').fill('https://app.veo.co/matches/example-match-id/');
+  await page.locator('#loadUrl').click();
+  if (!(await page.locator('#videoEmbed').getAttribute('src')).includes('app.veo.co/matches/example-match-id') ||
+      !(await page.locator('#videoStatus').textContent()).includes('Veo link recognized')) {
+    throw new Error('Veo sharing URL was not recognized');
+  }
+
   await page.locator('[data-page="training"]').click();
   await page.locator('#addSession').click();
   await page.locator('#tsTitle').fill('QA Training Session');
