@@ -258,6 +258,16 @@ const { chromium } = require('playwright');
   if (!reportHeaders.includes('Assist') || reportCellCount !== 10 || !/shots tagged/i.test(reportText) || !reportText.includes('QA attacking transition')) {
     throw new Error('Match report timeline or analysis sections did not render correctly: ' + JSON.stringify({reportHeaders,reportRowCount,reportCellCount,reportText}));
   }
+  const contributionTable = page.locator('#report table').filter({has:page.locator('th', {hasText:'Development plan'})});
+  await contributionTable.getByRole('button', {name:'Create plan'}).click();
+  await page.locator('#mpFocus').fill('Scanning before receiving');
+  await page.locator('#mpTarget').fill('Scan before receiving in 8 of 10 observed opportunities');
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#modalSave').click();
+  const matchLinkedPlan = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).developmentPlans.find(p => p.focus === 'Scanning before receiving'));
+  if (!matchLinkedPlan || matchLinkedPlan.matchId !== reportMatchValue || !matchLinkedPlan.baseline.includes('QA event note') || !matchLinkedPlan.target.includes('8 of 10')) {
+    throw new Error('Match report did not create a development plan with linked factual evidence: '+JSON.stringify(matchLinkedPlan));
+  }
 
   await page.reload({ waitUntil: 'networkidle' });
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
