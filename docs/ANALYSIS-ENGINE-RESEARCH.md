@@ -187,15 +187,21 @@ The current public Roboflow workflow describes RF-DETR plus ByteTrack, but its d
 
 A promising independent reference is Fut Traffic, a local football-analysis project using RF-DETR and a custom tracker on a single panoramic camera. Its repository identifies an Apache-2.0 code license and reports benchmarked detection/tracking results, while also documenting limitations around occlusion and identity continuity. It is a research reference, not a drop-in browser module, and its results should not be generalized to arbitrary broadcast angles.
 
-### First implementation sequence
+### Current implementation baseline
 
-1. Browser-readable frame extraction from local/direct video (implemented as a temporary in-memory sampler; no automatic detections yet).
-2. Add a model adapter boundary so detector output is standardized as a detection object containing class, confidence, x, y, width, height, timestamp and sourceFrame.
-3. Validate an exact soccer checkpoint, model license, file size, ONNX export/runtime compatibility and inference speed before shipping it.
-4. Run frame-level detections on sampled frames, render bounding boxes and confidence, and let the coach inspect false positives.
-5. Add ByteTrack only after detection outputs are stable; evaluate track IDs on consecutive frames.
-6. Add pitch calibration and coordinate projection only after keypoint quality is measured.
-7. Keep automatic tactical interpretation disabled until track coverage and calibration pass explicit thresholds.
+1. **Browser-readable frame extraction is implemented.** The sampler can extract a capped set of frames (up to 40) from a browser-readable local video or direct media URL. Frames are downscaled and kept temporarily in browser memory.
+2. **Generic person and ball detection is implemented experimentally.** The Video Analysis page can load the Apache-2.0 `onnx-community/rfdetr_nano-ONNX` COCO model through Transformers.js 3.8.1. It prefers WebGPU with a WASM/CPU fallback and uses the quantized `q4f16` (~19 MB) or `q4` (~25 MB) model variant. The model is downloaded and cached by the browser on first use; no hosted inference API is used.
+3. The current detector retains only COCO `person` and `sports ball` results and draws bounding boxes on the sampled-frame gallery. It runs independently on each sampled frame. It does not assign team colours, jersey numbers, persistent player IDs, or tracking trajectories.
+4. **Automated browser tests use a mocked detector pipeline.** They verify filtering and rendering of person/ball boxes, but they do not validate live model downloads, actual inference accuracy, WebGPU compatibility across devices, or performance on real match footage.
+5. Next, benchmark the generic detector on a permitted match clip and measure recall for distant players and ball visibility. Do not claim soccer-specific detection based on COCO classes.
+6. Only after a real soccer checkpoint's provenance, training-data rights, license, size, ONNX contract and browser performance are verified should a soccer-specific model be considered.
+7. Add temporal tracking (ByteTrack or an appropriate browser-compatible alternative) only after detections are reliable on consecutive frames. Evaluate IDF1/HOTA, fragmentation and ID switches before describing IDs as player identities.
+8. Add team classification, pitch calibration and tactical interpretation only after each preceding stage passes measurable thresholds.
+
+References for the generic baseline:
+- Model card and Apache-2.0 license: https://huggingface.co/onnx-community/rfdetr_nano-ONNX
+- Quantized model files and sizes: https://huggingface.co/onnx-community/rfdetr_nano-ONNX/tree/main/onnx
+- Transformers.js runtime: https://huggingface.co/docs/transformers.js/index
 
 ### Current hard blocker
 
