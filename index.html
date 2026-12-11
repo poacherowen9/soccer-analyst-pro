@@ -434,22 +434,28 @@ function exportCalibratedVideoTracking(){
  const calibration=window.splPitchCalibration,frames=window.splSampledFrames||[],shifts=window.splDetectionCameraShifts||[];
  if(!calibration||shifts.length!==frames.length){$('pitchCalibrationStatus').textContent='Save a calibration after running tracklet association.';return}
  const rows=[['timestamp','player_id','team','x','y','jersey','source_tracklet_id','detection_confidence','team_assignment_source']];
- let skippedTeam=0,outside=0;
+ let skippedTeam=0,outside=0,ballRows=0,playerRows=0;
  frames.forEach((frame,frameIndex)=>{
   const correction=cameraCorrectionToCalibrationFrame(frameIndex,calibration.frameIndex);
   (frame.detections||[]).forEach(d=>{
+   if(d.label==='sports ball'){
+    const box=d.box;if(!box){outside++;return}
+    const ballPoint=mapImagePointToPitch({x:(Number(box.xmin)+Number(box.xmax))/2+correction.dx,y:(Number(box.ymin)+Number(box.ymax))/2+correction.dy},calibration.homography);
+    if(!ballPoint||ballPoint.x< -2||ballPoint.x>102||ballPoint.y< -2||ballPoint.y>102){outside++;return}
+    rows.push([frame.sec,'ball','ball',(Math.max(0,Math.min(100,ballPoint.x))/100).toFixed(5),(Math.max(0,Math.min(100,ballPoint.y))/100).toFixed(5),'','ball',Number(d.score)||0,'detector']);ballRows++;return;
+   }
    if(d.label!=='person'||!d.trackletId)return;
    const side=window.splTrackletTeams[d.trackletId];if(side!=='ours'&&side!=='opp'){skippedTeam++;return}
    const box=d.box;if(!box){outside++;return}
    const imagePoint={x:(Number(box.xmin)+Number(box.xmax))/2+correction.dx,y:Number(box.ymax)+correction.dy};
    const pitchPoint=mapImagePointToPitch(imagePoint,calibration.homography);if(!pitchPoint||pitchPoint.x< -2||pitchPoint.x>102||pitchPoint.y< -2||pitchPoint.y>102){outside++;return}
    const clampedX=Math.max(0,Math.min(100,pitchPoint.x)),clampedY=Math.max(0,Math.min(100,pitchPoint.y)),playerId=window.splTrackletAssignments[d.trackletId],player=db.players.find(p=>p.id===playerId);
-   rows.push([frame.sec,player?.name||d.trackletId,side==='ours'?'home':'away',(clampedX/100).toFixed(5),(clampedY/100).toFixed(5),player?.number||'',d.trackletId,Number(d.score)||0,window.splTrackletTeamSources[d.trackletId]||'']);
+   rows.push([frame.sec,player?.name||d.trackletId,side==='ours'?'home':'away',(clampedX/100).toFixed(5),(clampedY/100).toFixed(5),player?.number||'',d.trackletId,Number(d.score)||0,window.splTrackletTeamSources[d.trackletId]||'']);playerRows++;
   });
  });
  if(rows.length===1){$('pitchCalibrationStatus').textContent='No exportable player positions. Assign each tracklet to our team or opponent, then try again.';return}
  csv(rows,'video-tracking-data.csv');
- $('pitchCalibrationStatus').textContent='Exported '+(rows.length-1)+' calibrated player positions across '+new Set(rows.slice(1).map(row=>row[0])).size+' timestamps. Skipped '+skippedTeam+' unclassified and '+outside+' out-of-pitch positions. Import this CSV in the tracking-data analyzer; fragmented tracklets remain separate player IDs unless you manually identify them.';
+ $('pitchCalibrationStatus').textContent='Exported '+playerRows+' calibrated player positions and '+ballRows+' ball positions across '+new Set(rows.slice(1).map(row=>row[0])).size+' timestamps. Skipped '+skippedTeam+' unclassified and '+outside+' out-of-pitch detections. Import this CSV in the tracking-data analyzer; fragmented tracklets remain separate player IDs unless you manually identify them.';
 }
 $('pitchCalibrationOverlay').addEventListener('click',event=>{
  const svg=$('pitchCalibrationOverlay'),rect=svg.getBoundingClientRect();if(!rect.width||!rect.height)return;
