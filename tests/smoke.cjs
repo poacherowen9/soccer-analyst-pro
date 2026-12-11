@@ -391,8 +391,8 @@ const fs = require('fs');
   });
   await page.locator('#suggestKitTeams').click();
   await page.waitForFunction(()=>document.querySelector('#kitColorStatus').textContent.startsWith('Kit-colour suggestions:'));
-  const kitColourQa=await page.evaluate(()=>({teams:{...window.splTrackletTeams},sources:{...window.splTrackletTeamSources},status:document.querySelector('#kitColorStatus').textContent}));
-  if(kitColourQa.teams.T1!=='ours'||kitColourQa.teams.T2!=='opp'||kitColourQa.teams.T3!=='opp'||kitColourQa.sources.T1!=='kit-colour-suggestion'||kitColourQa.sources.T3!=='coach') throw new Error('Kit-colour classifier did not separate synthetic blue/red shirts or preserve a coach-entered team label: '+JSON.stringify(kitColourQa));
+  const kitColourQa=await page.evaluate(()=>({teams:{...window.splTrackletTeams},sources:{...window.splTrackletTeamSources},status:document.querySelector('#kitColorStatus').textContent,review:document.querySelector('#trackletReviewRows').innerText}));
+  if(kitColourQa.teams.T1!=='ours'||kitColourQa.teams.T2!=='opp'||kitColourQa.teams.T3!=='opp'||kitColourQa.sources.T1!=='kit-colour-suggestion'||kitColourQa.sources.T3!=='coach'||!kitColourQa.review.includes('kit-colour suggestion')||!kitColourQa.review.includes('coach label')) throw new Error('Kit-colour classifier did not separate synthetic blue/red shirts or preserve a coach-entered team label: '+JSON.stringify(kitColourQa));
 
   await page.evaluate(() => {
     const image=window.splSampledFrames[0].image;
