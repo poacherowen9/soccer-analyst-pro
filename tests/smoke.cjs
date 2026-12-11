@@ -369,6 +369,29 @@ const fs = require('fs');
   await page.locator('#exportDetectionsCsv').click();
   const detectionCsv=await detectionCsvPromise,detectionCsvPath=await detectionCsv.path(),detectionCsvText=fs.readFileSync(detectionCsvPath,'utf8');
   if (detectionCsv.suggestedFilename()!=='frame-detections.csv' || !detectionCsvText.includes('"timestamp_seconds","frame_width","frame_height","class","confidence","xmin_percent","ymin_percent","xmax_percent","ymax_percent","tracklet_id"') || !detectionCsvText.includes('"15","640","360","person","0.91","10","20","25","75",""') || !detectionCsvText.includes('"15","640","360","sports ball","0.82","45","40","48","45",""')) throw new Error('Detection CSV export did not preserve each timestamped detection and its bounding box coordinates');
+  const kitColourQa=await page.evaluate(async()=>{
+    const canvas=document.createElement('canvas');canvas.width=100;canvas.height=100;const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#777777';ctx.fillRect(0,0,100,100);
+    ctx.fillStyle='#1e40af';ctx.fillRect(10,20,30,50);
+    ctx.fillStyle='#dc2626';ctx.fillRect(60,20,30,50);
+    const image=canvas.toDataURL('image/png');
+    window.splSampledFrames=[{sec:0,image,width:100,height:100,detections:[
+      {label:'person',score:.9,trackletId:'T1',box:{xmin:5,ymin:5,xmax:45,ymax:95}},
+      {label:'person',score:.9,trackletId:'T2',box:{xmin:55,ymin:5,xmax:95,ymax:95}},
+      {label:'person',score:.9,trackletId:'T3',box:{xmin:5,ymin:5,xmax:45,ymax:95}}
+    ]}];
+    window.splDetectionTracks=[
+      {id:'T1',observations:[{frameIndex:0,boxPercent:{xmin:5,ymin:5,xmax:45,ymax:95}}]},
+      {id:'T2',observations:[{frameIndex:0,boxPercent:{xmin:55,ymin:5,xmax:95,ymax:95}}]},
+      {id:'T3',observations:[{frameIndex:0,boxPercent:{xmin:5,ymin:5,xmax:45,ymax:95}}]}
+    ];
+    window.splTrackletTeams={T3:'opp'};window.splTrackletTeamSources={T3:'coach'};window.splTrackletAssignments={};
+    document.querySelector('#ourKitColor').value='#1e40af';document.querySelector('#opponentKitColor').value='#dc2626';
+    await suggestTrackletTeamsByKitColor();
+    return {teams:{...window.splTrackletTeams},sources:{...window.splTrackletTeamSources},status:document.querySelector('#kitColorStatus').textContent};
+  });
+  if(kitColourQa.teams.T1!=='ours'||kitColourQa.teams.T2!=='opp'||kitColourQa.teams.T3!=='opp'||kitColourQa.sources.T1!=='kit-colour-suggestion'||kitColourQa.sources.T3!=='coach') throw new Error('Kit-colour classifier did not separate synthetic blue/red shirts or preserve a coach-entered team label: '+JSON.stringify(kitColourQa));
+
   await page.evaluate(() => {
     const image=window.splSampledFrames[0].image;
     window.splSampledFrames=[
