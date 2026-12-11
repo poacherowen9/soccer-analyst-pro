@@ -103,9 +103,9 @@ function parseMetricaTrackingCsv(text,sampleInterval=5){
  if(!/home|away/i.test(team))throw new Error('Could not identify Home or Away from the Metrica CSV header. Select the original RawTrackingData Home and Away files.');
  const playerCols=[];let ballCol=-1;for(let c=3;c<headers.length;c++){if(/^Player/i.test(headers[c]))playerCols.push({col:c,id:headers[c].replace(/^Player/i,'')});else if(/^Ball$/i.test(headers[c]))ballCol=c}
  if(!playerCols.length||ballCol<0)throw new Error('Metrica CSV headers must include Player columns and Ball coordinates.');
- const maxByPeriod=new Map();for(let i=3;i<lines.length;i++){let r=row(lines[i]),p=Number(r[0]),t=Number(r[2]);if(Number.isFinite(p)&&Number.isFinite(t))maxByPeriod.set(p,Math.max(maxByPeriod.get(p)||0,t))}
- const offsets=new Map();let offset=0;[...maxByPeriod.keys()].sort((a,b)=>a-b).forEach(p=>{offsets.set(p,offset);offset+=maxByPeriod.get(p)});
- const output=[];let lastBucket=-1;for(let i=3;i<lines.length;i++){let r=row(lines[i]),period=Number(r[0]),time=Number(r[2]);if(!Number.isFinite(period)||!Number.isFinite(time))continue;let timestamp=(offsets.get(period)||0)+time,bucket=period+':'+Math.floor(time/sampleInterval);if(bucket===lastBucket)continue;lastBucket=bucket;
+ const minByPeriod=new Map(),maxByPeriod=new Map();for(let i=3;i<lines.length;i++){let r=row(lines[i]),p=Number(r[0]),t=Number(r[2]);if(Number.isFinite(p)&&Number.isFinite(t)){minByPeriod.set(p,Math.min(minByPeriod.has(p)?minByPeriod.get(p):Infinity,t));maxByPeriod.set(p,Math.max(maxByPeriod.get(p)||0,t))}}
+ const offsets=new Map();let previousEnd=0;[...maxByPeriod.keys()].sort((a,b)=>a-b).forEach(p=>{let offset=minByPeriod.get(p)<=previousEnd?previousEnd:0;offsets.set(p,offset);previousEnd=Math.max(previousEnd,offset+maxByPeriod.get(p))});
+ const output=[];let lastBucket=-1;for(let i=3;i<lines.length;i++){let r=row(lines[i]),period=Number(r[0]),time=Number(r[2]);if(!Number.isFinite(period)||!Number.isFinite(time))continue;let periodOffset=offsets.get(period)||0,timestamp=periodOffset+time,bucket=periodOffset>0?period+':'+Math.floor(time/sampleInterval):Math.floor(timestamp/sampleInterval);if(bucket===lastBucket)continue;lastBucket=bucket;
   playerCols.forEach(p=>{let x=Number(r[p.col]),y=Number(r[p.col+1]);if(Number.isFinite(x)&&Number.isFinite(y))output.push({timestamp,player_id:p.id,team,x,y,jersey:p.id})});
   let bx=Number(r[ballCol]),by=Number(r[ballCol+1]);if(Number.isFinite(bx)&&Number.isFinite(by))output.push({timestamp,player_id:'ball',team:'ball',x:bx,y:by,isBall:true});
  }return output;
