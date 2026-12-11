@@ -1187,8 +1187,8 @@ function renderProfessionalLibrary(){
 let activeProfessionalSessionId=null;
 function applyProfessionalSessionAdaptation(){
  const item=professionalSessionIdeas.find(x=>x.id===activeProfessionalSessionId);if(!item||!generatedTraining)return;
- const savedDiagramEdits=generatedTraining.inspiration?.diagramEdits||{};
- generatedTraining.inspiration={id:item.id,title:item.title,source:item.source,level:item.level,adaptation:item.adaptation,coach:item.coach,url:item.url||'https://www.fifatrainingcentre.com/en/practice/elite.php',practiceStages:professionalPracticeDesigns[item.id]||null,diagramEdits:savedDiagramEdits};
+ const savedDiagramEdits=generatedTraining.inspiration?.diagramEdits||{},savedArrowEdits=generatedTraining.inspiration?.arrowEdits||{};
+ generatedTraining.inspiration={id:item.id,title:item.title,source:item.source,level:item.level,adaptation:item.adaptation,coach:item.coach,url:item.url||'https://www.fifatrainingcentre.com/en/practice/elite.php',practiceStages:professionalPracticeDesigns[item.id]||null,diagramEdits:savedDiagramEdits,arrowEdits:savedArrowEdits};
  generatedTraining.title=item.title+' • Adult adaptation';generatedTraining.objective=item.objective;
  if(generatedTraining.inspiration.practiceStages){
   const availablePlayers=generatedTraining.players,squadAdjustment=availablePlayers<=8?'run one compact group and reduce the format to available numbers, rotating roles frequently.':availablePlayers<=14?'keep one group active and use a neutral or rotating player to preserve the key overload.':availablePlayers<=22?'use balanced groups or rolling substitutions while preserving the intended tactical relationships.':'duplicate the practice in parallel grids or stations so waiting time stays low.';
@@ -1209,7 +1209,7 @@ function adaptProfessionalSession(id){
 }
 $('proLibrarySearch').oninput=renderProfessionalLibrary;$('proLibraryTheme').onchange=renderProfessionalLibrary;renderProfessionalLibrary();
 function generateSmartSession(){
- const preservedDiagramEdits=generatedTraining?.inspiration?.id===activeProfessionalSessionId?generatedTraining.inspiration.diagramEdits||{}:{};
+ const preservedDiagramEdits=generatedTraining?.inspiration?.id===activeProfessionalSessionId?generatedTraining.inspiration.diagramEdits||{}:{},preservedArrowEdits=generatedTraining?.inspiration?.id===activeProfessionalSessionId?generatedTraining.inspiration.arrowEdits||{}:{};
  const players=Number($('sbPlayers').value),keepers=Number($('sbKeepers').value),duration=Number($('sbDuration').value),age=$('sbAge').value,focus=$('sbFocus').value;
  if(!Number.isInteger(players)||players<4||players>40)return alert('Enter between 4 and 40 available players.');
  if(!Number.isInteger(keepers)||keepers<0||keepers>Math.min(4,players))return alert('Check the goalkeeper count.');
@@ -1236,7 +1236,7 @@ function generateSmartSession(){
   return {...d,id:uid(),minutes:mins[i],players,keepers,area:areaForDrill,equipment,teamSetup:group,groupPlan,keeperRole,ageNote,intensity,workRest,progressionDetail:progression,regression,successCriteria:success,coachQuestions:['What did you see before the action?','Where was the space or pressure?','What other option was available?'],steps:d.steps.map(st=>({...st,pts:st.pts.map(p=>p.slice())}))};
  });
  generatedTraining={id:uid(),title,team:'Both',date:new Date().toISOString().slice(0,10),duration,category:'Tactical',objective:outcome,setup:'Squad: '+players+' players, including '+keepers+' goalkeepers. Age: '+age+'. Match-week: '+context+'. Space: '+area+'. Equipment: '+equipment+'. Intensity: '+intensity+'. '+groupPlan,plan:drills.map((d,i)=>(i+1)+'. '+d.title+' ('+d.minutes+' min)\n'+d.objective+'\nOrganization: '+d.teamSetup+'. Area: '+d.area+'.\nRules: '+d.rules+'\nProgression: '+d.progressionDetail+'\nRegression: '+d.regression).join('\n\n'),review:drills.map(d=>d.title+': '+d.coach+' Success: '+d.successCriteria).join('\n')+'\n\n'+ageNote+' '+contextNote,drills,focus,players,keepers,age,context,contextNote,groupPlan,workRest};
- if(activeProfessionalSessionId&&Object.keys(preservedDiagramEdits).length)generatedTraining.inspiration={diagramEdits:preservedDiagramEdits};
+ if(activeProfessionalSessionId&&(Object.keys(preservedDiagramEdits).length||Object.keys(preservedArrowEdits).length))generatedTraining.inspiration={diagramEdits:preservedDiagramEdits,arrowEdits:preservedArrowEdits};
  walkStep=0;walkDrillIndex=0;window.generatedTraining=generatedTraining;
  if(activeProfessionalSessionId)applyProfessionalSessionAdaptation();else renderGeneratedSession();
  $('saveGeneratedSession').disabled=false;
@@ -1262,11 +1262,12 @@ function professionalPracticeDiagram(stage,index,inspiration,diagramId){
  else if(/run|behind|offside|depth/.test(words)){type='runs beyond';label='TIME THE RUN BEHIND';home=[[18,50],[35,35],[35,65],[52,50]];away=[[62,25],[62,50],[62,75],[82,35],[82,65]];ball=[35,35];arrows=[[35,35,75,25],[52,50,86,65]]}
  else if(/counter|transition|turnover|regain/.test(words)){type='transition';label='WIN IT, PLAY FORWARD';home=[[20,30],[20,70],[38,25],[38,50],[38,75],[58,50]];away=[[55,20],[55,80],[72,30],[72,70],[86,50]];ball=[38,50];arrows=[[38,50,58,50],[58,50,82,30],[38,25,65,15]]}
  else if(/passing|receiv|third player|combination|possession/.test(words)){type='passing triangle';label='PASS, MOVE, SUPPORT';home=[[25,25],[25,75],[55,50],[75,25],[75,75]];away=[[45,20],[45,80],[65,18],[65,82]];ball=[25,25];arrows=[[25,25,55,50],[55,50,75,25],[75,25,75,75]]}
- const markerId='pArrow'+(diagramId||index),edits=inspiration?.diagramEdits?.[index]||{};
+ const markerId='pArrow'+(diagramId||index),edits=inspiration?.diagramEdits?.[index]||{},arrowEdits=inspiration?.arrowEdits?.[index]||{},editableArrows=arrows.map((a,i)=>arrowEdits[i]||a);
  const dots=(arr,color,prefix,team)=>arr.map((p,i)=>{const point=edits[team]?.[i]||p;return '<g><circle data-player-team="'+team+'" data-player-index="'+i+'" cx="'+point[0]+'" cy="'+point[1]+'" r="3.1" fill="'+color+'" stroke="#fff" stroke-width="1"/><text data-player-team="'+team+'" data-player-index="'+i+'" x="'+point[0]+'" y="'+(point[1]+1.2)+'" text-anchor="middle" font-size="3" font-weight="bold" fill="#173b2a">'+(prefix+(i+1))+'</text></g>'}).join('');
- const paths=arrows.map(a=>'<path d="M'+a[0]+' '+a[1]+' L'+a[2]+' '+a[3]+'" stroke="#fff4b5" stroke-width="1.4" stroke-dasharray="2 1.5" fill="none" marker-end="url(#'+markerId+')"/>').join('');
+ const paths=editableArrows.map((a,i)=>'<path data-arrow-path-index="'+i+'" data-x1="'+a[0]+'" data-y1="'+a[1]+'" data-x2="'+a[2]+'" data-y2="'+a[3]+'" d="M'+a[0]+' '+a[1]+' L'+a[2]+' '+a[3]+'" stroke="#fff4b5" stroke-width="1.4" stroke-dasharray="2 1.5" fill="none" marker-end="url(#'+markerId+')"/>').join('');
+ const arrowHandles=editableArrows.map((a,i)=>'<g class="arrow-handle"><circle data-arrow-index="'+i+'" data-arrow-endpoint="start" cx="'+a[0]+'" cy="'+a[1]+'" r="2.4" fill="#ffd15b" stroke="#173b2a" stroke-width=".7"/><circle data-arrow-index="'+i+'" data-arrow-endpoint="end" cx="'+a[2]+'" cy="'+a[3]+'" r="2.4" fill="#ffd15b" stroke="#173b2a" stroke-width=".7"/></g>').join('');
  const gk='<g><circle cx="'+homeGK[0]+'" cy="'+homeGK[1]+'" r="3.4" fill="#ffd15b" stroke="#173b2a" stroke-width="1"/><text x="'+homeGK[0]+'" y="'+(homeGK[1]+1.2)+'" text-anchor="middle" font-size="3" font-weight="bold" fill="#173b2a">GK</text><circle cx="'+awayGK[0]+'" cy="'+awayGK[1]+'" r="3.4" fill="#ffd15b" stroke="#173b2a" stroke-width="1"/><text x="'+awayGK[0]+'" y="'+(awayGK[1]+1.2)+'" text-anchor="middle" font-size="3" font-weight="bold" fill="#173b2a">GK</text></g>';
- return '<div class="practice-diagram" data-stage-index="'+index+'" data-diagram-type="'+esc(type)+'"><div class="row" style="justify-content:space-between;gap:8px"><b>'+esc(type)+'</b><div class="actions"><button class="btn diagram-edit-toggle" type="button" aria-pressed="false">Edit positions</button><button class="btn diagram-reset" type="button">Reset</button></div></div><svg viewBox="0 0 100 100" role="img" aria-label="'+esc(stage[0]+' '+type+' practice diagram')+'" style="width:100%;max-height:205px;background:#24794c;border-radius:8px;margin-top:6px"><defs><marker id="'+markerId+'" markerWidth="5" markerHeight="5" refX="3" refY="2" orient="auto"><path d="M0 0 L4 2 L0 4" fill="#fff4b5"/></marker></defs><rect x="4" y="4" width="92" height="92" fill="none" stroke="#ffffffaa" stroke-width=".8"/><path d="M50 4V96" stroke="#ffffff77" stroke-width=".7" fill="none"/><circle cx="50" cy="50" r="12" fill="none" stroke="#ffffff77" stroke-width=".6"/><rect x="4" y="34" width="12" height="32" fill="none" stroke="#ffffff77" stroke-width=".6"/><rect x="84" y="34" width="12" height="32" fill="none" stroke="#ffffff77" stroke-width=".6"/>'+paths+gk+dots(home,'#f8f8f8','A','home')+dots(away,'#f2a4a4','D','away')+'<circle cx="'+ball[0]+'" cy="'+ball[1]+'" r="2.2" fill="#fff" stroke="#1a2b20" stroke-width=".8"/><text x="50" y="99" text-anchor="middle" font-size="3.4" fill="#fff">'+esc(label)+'</text></svg><span class="muted" style="font-size:11px">White = team A · red = opposition · yellow = goalkeepers · ball and arrows show the intended picture.</span></div>';
+ return '<div class="practice-diagram" data-stage-index="'+index+'" data-diagram-type="'+esc(type)+'"><div class="row" style="justify-content:space-between;gap:8px"><b>'+esc(type)+'</b><div class="actions"><button class="btn diagram-edit-toggle" type="button" aria-pressed="false">Edit positions</button><button class="btn diagram-reset" type="button">Reset</button></div></div><svg viewBox="0 0 100 100" role="img" aria-label="'+esc(stage[0]+' '+type+' practice diagram')+'" style="width:100%;max-height:205px;background:#24794c;border-radius:8px;margin-top:6px"><defs><marker id="'+markerId+'" markerWidth="5" markerHeight="5" refX="3" refY="2" orient="auto"><path d="M0 0 L4 2 L0 4" fill="#fff4b5"/></marker></defs><rect x="4" y="4" width="92" height="92" fill="none" stroke="#ffffffaa" stroke-width=".8"/><path d="M50 4V96" stroke="#ffffff77" stroke-width=".7" fill="none"/><circle cx="50" cy="50" r="12" fill="none" stroke="#ffffff77" stroke-width=".6"/><rect x="4" y="34" width="12" height="32" fill="none" stroke="#ffffff77" stroke-width=".6"/><rect x="84" y="34" width="12" height="32" fill="none" stroke="#ffffff77" stroke-width=".6"/'>'+paths+arrowHandles+gk+dots(home,'#f8f8f8','A','home')+dots(away,'#f2a4a4','D','away')+'<circle cx="'+ball[0]+'" cy="'+ball[1]+'" r="2.2" fill="#fff" stroke="#1a2b20" stroke-width=".8"/><text x="50" y="99" text-anchor="middle" font-size="3.4" fill="#fff">'+esc(label)+'</text></svg><span class="muted" style="font-size:11px">White = team A · red = opposition · yellow = goalkeepers · ball and arrows show the intended picture.</span></div>';
 }
 function renderInspirationSequence(inspiration){
  if(!inspiration)return '';
@@ -1285,21 +1286,24 @@ function bindProfessionalDiagramEditors(){
   if(!svg||!toggle||!reset)return;
   let active=null;
   toggle.onclick=()=>{const enabled=toggle.getAttribute('aria-pressed')!=='true';toggle.setAttribute('aria-pressed',String(enabled));toggle.textContent=enabled?'Finish editing':'Edit positions';diagram.classList.toggle('is-editing',enabled);};
-  reset.onclick=()=>{if(generatedTraining?.inspiration?.diagramEdits)delete generatedTraining.inspiration.diagramEdits[stageIndex];renderGeneratedSession();};
+  reset.onclick=()=>{if(generatedTraining?.inspiration?.diagramEdits)delete generatedTraining.inspiration.diagramEdits[stageIndex];if(generatedTraining?.inspiration?.arrowEdits)delete generatedTraining.inspiration.arrowEdits[stageIndex];renderGeneratedSession();};
   svg.addEventListener('pointerdown',event=>{
    if(toggle.getAttribute('aria-pressed')!=='true')return;
-   const marker=event.target.closest('[data-player-team][data-player-index]');if(!marker)return;
-   active={team:marker.dataset.playerTeam,index:Number(marker.dataset.playerIndex)};
+   const marker=event.target.closest('[data-player-team][data-player-index]'),handle=event.target.closest('[data-arrow-index]');if(!marker&&!handle)return;
+   active=marker?{kind:'player',team:marker.dataset.playerTeam,index:Number(marker.dataset.playerIndex)}:{kind:'arrow',index:Number(handle.dataset.arrowIndex),endpoint:handle.dataset.arrowEndpoint};
    try{svg.setPointerCapture?.(event.pointerId)}catch(error){}event.preventDefault();
   });
   svg.addEventListener('pointermove',event=>{
    if(!active)return;
    const rect=svg.getBoundingClientRect(),x=Math.max(6,Math.min(94,(event.clientX-rect.left)/rect.width*100)),y=Math.max(6,Math.min(94,(event.clientY-rect.top)/rect.height*100));
-   svg.querySelectorAll('[data-player-team="'+active.team+'"][data-player-index="'+active.index+'"]').forEach(node=>{if(node.tagName.toLowerCase()==='circle'){node.setAttribute('cx',x.toFixed(1));node.setAttribute('cy',y.toFixed(1));}else{node.setAttribute('x',x.toFixed(1));node.setAttribute('y',(y+1.2).toFixed(1));}});
-   generatedTraining.inspiration.diagramEdits=generatedTraining.inspiration.diagramEdits||{};
-   generatedTraining.inspiration.diagramEdits[stageIndex]=generatedTraining.inspiration.diagramEdits[stageIndex]||{};
-   generatedTraining.inspiration.diagramEdits[stageIndex][active.team]=generatedTraining.inspiration.diagramEdits[stageIndex][active.team]||{};
-   generatedTraining.inspiration.diagramEdits[stageIndex][active.team][active.index]=[Number(x.toFixed(1)),Number(y.toFixed(1))];
+   if(active.kind==='player'){
+    svg.querySelectorAll('[data-player-team="'+active.team+'"][data-player-index="'+active.index+'"]').forEach(node=>{if(node.tagName.toLowerCase()==='circle'){node.setAttribute('cx',x.toFixed(1));node.setAttribute('cy',y.toFixed(1));}else{node.setAttribute('x',x.toFixed(1));node.setAttribute('y',(y+1.2).toFixed(1));}});
+    generatedTraining.inspiration.diagramEdits=generatedTraining.inspiration.diagramEdits||{};generatedTraining.inspiration.diagramEdits[stageIndex]=generatedTraining.inspiration.diagramEdits[stageIndex]||{};generatedTraining.inspiration.diagramEdits[stageIndex][active.team]=generatedTraining.inspiration.diagramEdits[stageIndex][active.team]||{};generatedTraining.inspiration.diagramEdits[stageIndex][active.team][active.index]=[Number(x.toFixed(1)),Number(y.toFixed(1))];
+   }else{
+    const path=svg.querySelector('[data-arrow-path-index="'+active.index+'"]');if(!path)return;const start=active.endpoint==='start',keyX=start?'x1':'x2',keyY=start?'y1':'y2';path.dataset[keyX]=x.toFixed(1);path.dataset[keyY]=y.toFixed(1);path.setAttribute('d','M'+path.dataset.x1+' '+path.dataset.y1+' L'+path.dataset.x2+' '+path.dataset.y2);
+    const point=svg.querySelector('[data-arrow-index="'+active.index+'"][data-arrow-endpoint="'+active.endpoint+'"]');if(point){point.setAttribute('cx',x.toFixed(1));point.setAttribute('cy',y.toFixed(1));}
+    generatedTraining.inspiration.arrowEdits=generatedTraining.inspiration.arrowEdits||{};generatedTraining.inspiration.arrowEdits[stageIndex]=generatedTraining.inspiration.arrowEdits[stageIndex]||{};generatedTraining.inspiration.arrowEdits[stageIndex][active.index]=[Number(path.dataset.x1),Number(path.dataset.y1),Number(path.dataset.x2),Number(path.dataset.y2)];
+   }
   });
   const finish=()=>{active=null;};svg.addEventListener('pointerup',finish);svg.addEventListener('pointercancel',finish);svg.addEventListener('lostpointercapture',finish);
  });
