@@ -6,7 +6,7 @@ A free, browser-based football coaching workspace for match review, tactical pla
 
 ## Main workflows
 
-- **Video analysis:** organize match sources, tag match events, sample frames from browser-readable video, and import provider tracking data.
+- **Video analysis:** organize match sources, tag match events, sample frames from browser-readable video, run experimental on-device person/ball detection, export detections as JSON or CSV, and import provider tracking data.
 - **Tactical board:** build and save formations, move your players and opponents, draw passes, runs, arrows, defensive lines and press triggers, create animated sequences, and export SVG diagrams.
 - **Opposition scouting:** record in-possession and out-of-possession shapes, build-up, pressing triggers, defensive block, transitions, key players, strengths, weaknesses, set pieces, game plans and video evidence. Report coverage indicates which sections contain entries; it does not score scouting accuracy.
 - **Matchday Centre:** prepare lineups and substitutes, record match events, capture half-time adjustments, and review player ratings.
@@ -21,7 +21,7 @@ The app can recognize several video-provider links, but recognizing a link does 
 
 Frame sampling is available for a local video file or a direct media URL only when the browser can read it. Browser security (including CORS), codec support, and provider permissions may prevent sampling. The app does not bypass logins, signed URLs, geo-restrictions, paywalls, or provider access controls.
 
-An experimental on-device detector can label generic COCO `person` and `sports ball` objects on sampled frames. It uses a quantized RF-DETR Nano ONNX model in the browser, with WebGPU or CPU/WASM fallback. It is not trained specifically for football and does not identify teams, jersey numbers, persistent player identities, or continuous player tracks. It does not infer formations from full-match footage. The tactical shape analyzer still works from markers a coach places on the board, while imported tracking data can be analyzed when supplied in the supported format. The detector's browser workflow is covered by mocked tests, but its real-world accuracy and speed have not yet been validated on a permitted match video.
+An experimental on-device detector can label generic COCO `person` and `sports ball` objects on sampled frames. It uses a quantized RF-DETR Nano ONNX model in the browser, with WebGPU or CPU/WASM fallback. It is not trained specifically for football and does not identify teams, jersey numbers, persistent player identities, or continuous player tracks. It does not infer formations from full-match footage. Detection results can be exported as compact JSON or CSV with timestamps, confidence scores and normalized bounding boxes; frame images are not embedded in those exports. The tactical shape analyzer still works from markers a coach places on the board, while imported tracking data can be analyzed when supplied in the supported format. The detector's browser workflow is covered by mocked tests, but its real-world accuracy and speed have not yet been validated on a permitted match video.
 
 ### Tracking data import
 
