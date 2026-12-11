@@ -1229,6 +1229,8 @@ const fs = require('fs');
   });
   if(!decodedFrameQa.presented||!decodedFrameQa.fallback||!decodedFrameQa.staleThenCurrent||decodedFrameQa.staleOnly||decodedFrameQa.callbacks!==2||decodedFrameQa.invalidTimes!==0||decodedFrameQa.validTimes.length!==5)throw new Error('Decoded-frame readiness or video sample-window validation failed: '+JSON.stringify(decodedFrameQa));
 
+  const frameLimitOptions=[...document.querySelectorAll('#frameSampleLimit option')].map(o=>o.value);
+  if(frameLimitOptions.join(',')!=='40,80,120'||document.querySelector('#frameSampleLimit').value!=='80')throw new Error('Video sampling density selector did not expose the expected 40/80/120 frame limits.');
   // Confidence-aware player association should recover a low-confidence middle frame without spawning a duplicate track.
   await page.locator('[data-page="video"]').click();
   const trackingQa=await page.evaluate(async()=>{
