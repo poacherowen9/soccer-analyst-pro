@@ -112,6 +112,25 @@ const { chromium } = require('playwright');
   await page.locator('#tsObjective').fill('Test objective');
   await page.locator('#modalSave').click();
   await page.locator('#trainingList').getByText('QA Training Session').waitFor();
+  await page.locator('#sbPlayers').fill('15');
+  await page.locator('#sbKeepers').fill('1');
+  await page.locator('#sbDuration').fill('75');
+  await page.locator('#sbFocus').selectOption('pressing');
+  await page.locator('#sbAge').selectOption('U16-U19');
+  await page.locator('#generateSession').click();
+  await page.locator('#walkDrill').waitFor();
+  if (await page.locator('#walkDrill option').count() !== 4) throw new Error('Smart session builder did not create four progressive practices');
+  const generated = await page.evaluate(() => window.generatedTraining);
+  if (!generated || generated.players !== 15 || generated.keepers !== 1 || generated.drills.reduce((sum,d)=>sum+d.minutes,0) !== 75) {
+    throw new Error('Generated session did not preserve player requirements or requested duration: '+JSON.stringify(generated));
+  }
+  await page.locator('#walkNext').click();
+  if (!(await page.locator('#walkStepLabel').textContent()).includes('Step 2')) throw new Error('Animated drill walkthrough did not advance to the next step');
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#saveGeneratedSession').click();
+  const savedGenerated = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).training.find(t=>t.drills&&t.focus==='pressing'));
+  if (!savedGenerated || savedGenerated.players !== 15 || savedGenerated.drills.length !== 4) throw new Error('Generated session did not save complete drill data to the training library');
+
 
   // Tactical board: formation changes, saves, and persists a complete lineup.
   await page.locator('[data-page="tactics"]').click();
