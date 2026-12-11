@@ -60,7 +60,6 @@ The player form is a separate static page at `player-idp.html`. It does not tran
 
 No paid API, hosted form service, subscription, or third-party storage is used. Coaches should share responses only with the people who need them and should avoid entering unnecessary sensitive personal or medical information.
 
-
 ## Additional source review
 
 ### Athletic Club / ACFC individual player development methodology
@@ -82,3 +81,26 @@ The club's public guide describes an initial coach assessment and player self-as
 Source: https://sierrasurfsoccerclub.net/wp-content/uploads/2025/05/compressed_SIERRA-SURF-SOCCER-CLUB-tryout-brochure-2025.pdf.pdf#page=8
 
 These additional sources reinforce the design principles above. They do not change the app's five-point scale or make the app an official template of any cited organization.
+
+
+## Further professional-club framework review
+
+### Columbus Crew Academy: documented professional academy IDP process
+
+Columbus Crew's official Academy page says each player receives a detailed Individual Development Plan, a goal-setting plan, individualized position-specific and unit training, weekly individual video and game feedback, a physical performance plan, and mental performance seminars. The club reports six IDP meetings per player each year, with parents included in two meetings. This is strong public evidence of an actual professional academy IDP process, but the page does not publish the club's internal form or rating rubric.
+
+Source: https://www.columbuscrew.com/academy/about
+
+### Premier League EPPP: four-corner development framework
+
+The Premier League's official explanation of the Elite Player Performance Plan says academy development is based on the FA Four Corner Model, addressing technical, psychological, physical and social development. It says every academy player has an individual plan tailored to their needs, and each club adapts the model to its own philosophy.
+
+Source: https://www.premierleague.com/en/news/2920464/elite-player-performance-plan-eppp-player-pathway
+
+### Design implications
+
+- Keep the current 1–5 coach/player ratings as a local rubric informed by U.S. Soccer's published 1–5 evaluation grid and the Salem City FC sample. Do not claim the 1–5 descriptors are Columbus Crew's or the Premier League's.
+- Retain distinct player and coach scores. Athletic Club's public example uses 1–4 and professional academy research describes other scales, so cross-program numerical equivalence should not be assumed.
+- Keep development goals connected to position-specific work, video/match evidence, training interventions and scheduled reviews. Columbus Crew's public process supports these elements.
+- Keep the four corners holistic. The current product uses technical, tactical, physical and psychosocial categories; the Premier League/FA model names technical, psychological, physical and social. Tactical skills are represented within the technical/tactical domain, and social/psychosocial content should remain visible in the assessment prompts.
+- Treat all public sources as evidence for principles and workflow, not permission to reproduce confidential internal forms.
