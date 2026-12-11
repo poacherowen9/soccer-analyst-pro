@@ -680,7 +680,8 @@ function mergeTrackletsAfterReview(earlierId,laterId){
 }
 function trackletReviewFlags(quality){
  const flags=[];
- if((quality.associationEvidenceCount||0)<2)flags.push('limited match evidence');\n if((quality.associationAmbiguityCount||0)>0)flags.push('ambiguous one-to-one association alternatives ('+quality.associationAmbiguityCount+')');
+ if((quality.associationEvidenceCount||0)<2)flags.push('limited match evidence');
+ if((quality.associationAmbiguityCount||0)>0)flags.push('ambiguous one-to-one association alternatives ('+quality.associationAmbiguityCount+')');
  if((quality.largestGapSeconds||0)>4)flags.push('long observation gap');
  if((quality.meanDetectionConfidence||0)<.25)flags.push('low mean detection confidence');
  if(quality.meanAssociationCost!==null&&quality.meanAssociationCost!==undefined&&quality.meanAssociationCost>.4)flags.push('high mean match cost');
