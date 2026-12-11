@@ -436,6 +436,8 @@ const fs = require('fs');
   await page.locator('#runFrameDetection').click();
   await page.waitForFunction(() => document.querySelector('#detectionStatus')?.textContent?.startsWith('Detection complete.'));
   if (await page.locator('#associateTracklets').isDisabled()) throw new Error('Short-gap tracklet association was not enabled after frame detection');
+  const trackletRoleEvidenceQa=await page.evaluate(()=>trackletQualitySummary({id:'QA-role',role:'goalkeeper',observations:[{timestampSeconds:0,confidence:.9,role:'goalkeeper'},{timestampSeconds:1,confidence:.8,role:'goalkeeper'},{timestampSeconds:2,confidence:.7,role:'goalkeeper'}]}));
+  if(trackletRoleEvidenceQa.detectedRole!=='goalkeeper'||!trackletRoleEvidenceQa.detectorRoleConsistent||trackletRoleEvidenceQa.detectedRoleCounts.goalkeeper!==3)throw new Error('Tracklet quality summary did not preserve detector role evidence: '+JSON.stringify(trackletRoleEvidenceQa));
   const roleCompatibilityQa=await page.evaluate(()=>({same:compatibleTrackletRole('goalkeeper','goalkeeper'),generic:compatibleTrackletRole('person','goalkeeper'),keeperVsRef:compatibleTrackletRole('goalkeeper','referee'),playerVsRef:compatibleTrackletRole('player','referee')}));
   if(!roleCompatibilityQa.same||!roleCompatibilityQa.generic||roleCompatibilityQa.keeperVsRef||roleCompatibilityQa.playerVsRef)throw new Error('Tracklet role compatibility allowed incompatible explicit roles to merge: '+JSON.stringify(roleCompatibilityQa));
   const optimalAssignment=await page.evaluate(()=>minimumCostTrackAssignment([[.1,.2],[.11,.9]],.5));
