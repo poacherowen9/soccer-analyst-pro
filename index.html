@@ -98,16 +98,18 @@ function renderTrackingFrames(){
  $('trackingSummary').textContent=frames.length?frames.length+' coordinate frames stored locally; '+explicit+' have explicit possession labels and '+estimated+' have cautious ball-proximity estimates. Estimates require both teams and a tracked player within 3 m of the ball. Select a frame and send it to the tactical board.':'No tracking frames imported yet.';
 }
 function parseMetricaTrackingCsv(text,sampleInterval=5){
- const lines=String(text).replace(/^\uFEFF/,'').split(/\r?\n/).filter(line=>line.trim()!=='');if(lines.length<4)throw new Error('Metrica raw tracking CSV needs three header rows and at least one data row.');
- const row=line=>line.split(',').map(v=>v.trim()),teamRow=row(lines[0]),headers=row(lines[2]),team=teamRow.slice(3).find(Boolean)||'';
+ const rows=parseCSV(String(text).replace(/^\uFEFF/,''));if(rows.length<4)throw new Error('Metrica raw tracking CSV needs three header rows and at least one data row.');
+ if(!Number.isFinite(Number(sampleInterval))||Number(sampleInterval)<=0)throw new Error('Metrica sample interval must be a positive number of seconds.');
+ const teamRow=rows[0],headers=rows[2],team=teamRow.slice(3).find(v=>String(v||'').trim())||'';
  if(!/home|away/i.test(team))throw new Error('Could not identify Home or Away from the Metrica CSV header. Select the original RawTrackingData Home and Away files.');
- const playerCols=[];let ballCol=-1;for(let c=3;c<headers.length;c++){if(/^Player/i.test(headers[c]))playerCols.push({col:c,id:headers[c].replace(/^Player/i,'')});else if(/^Ball$/i.test(headers[c]))ballCol=c}
+ const playerCols=[];let ballCol=-1;for(let c=3;c<headers.length;c++){if(/^Player/i.test(String(headers[c]||'').trim()))playerCols.push({col:c,id:String(headers[c]).replace(/^Player/i,'').trim()});else if(/^Ball$/i.test(String(headers[c]||'').trim()))ballCol=c}
  if(!playerCols.length||ballCol<0)throw new Error('Metrica CSV headers must include Player columns and Ball coordinates.');
- const minByPeriod=new Map(),maxByPeriod=new Map();for(let i=3;i<lines.length;i++){let r=row(lines[i]),p=Number(r[0]),t=Number(r[2]);if(Number.isFinite(p)&&Number.isFinite(t)){minByPeriod.set(p,Math.min(minByPeriod.has(p)?minByPeriod.get(p):Infinity,t));maxByPeriod.set(p,Math.max(maxByPeriod.get(p)||0,t))}}
- const offsets=new Map();let previousEnd=0;[...maxByPeriod.keys()].sort((a,b)=>a-b).forEach(p=>{let offset=minByPeriod.get(p)<=previousEnd?previousEnd:0;offsets.set(p,offset);previousEnd=Math.max(previousEnd,offset+maxByPeriod.get(p))});
- const output=[];let lastBucket=-1;for(let i=3;i<lines.length;i++){let r=row(lines[i]),period=Number(r[0]),time=Number(r[2]);if(!Number.isFinite(period)||!Number.isFinite(time))continue;let periodOffset=offsets.get(period)||0,timestamp=periodOffset+time,bucket=periodOffset>0?period+':'+Math.floor(time/sampleInterval):Math.floor(timestamp/sampleInterval);if(bucket===lastBucket)continue;lastBucket=bucket;
-  playerCols.forEach(p=>{let x=Number(r[p.col]),y=Number(r[p.col+1]);if(Number.isFinite(x)&&Number.isFinite(y))output.push({timestamp,player_id:p.id,team,x,y,jersey:p.id})});
-  let bx=Number(r[ballCol]),by=Number(r[ballCol+1]);if(Number.isFinite(bx)&&Number.isFinite(by))output.push({timestamp,player_id:'ball',team:'ball',x:bx,y:by,isBall:true});
+ const coordinate=value=>String(value??'').trim()===''?NaN:Number(value);
+ const minByPeriod=new Map(),maxByPeriod=new Map();for(let i=3;i<rows.length;i++){const r=rows[i],p=Number(r[0]),t=Number(r[2]);if(Number.isFinite(p)&&Number.isFinite(t)){minByPeriod.set(p,Math.min(minByPeriod.has(p)?minByPeriod.get(p):Infinity,t));maxByPeriod.set(p,Math.max(maxByPeriod.has(p)?maxByPeriod.get(p): -Infinity,t))}}
+ const offsets=new Map();let previousEnd=0;[...maxByPeriod.keys()].sort((a,b)=>a-b).forEach(p=>{const offset=minByPeriod.get(p)<=previousEnd?previousEnd:0;offsets.set(p,offset);previousEnd=Math.max(previousEnd,offset+maxByPeriod.get(p))});
+ const output=[];let lastBucket=null;for(let i=3;i<rows.length;i++){const r=rows[i],period=Number(r[0]),time=Number(r[2]);if(!Number.isFinite(period)||!Number.isFinite(time))continue;const periodOffset=offsets.get(period)||0,timestamp=periodOffset+time,bucket=periodOffset>0?period+':'+Math.floor(time/Number(sampleInterval)):Math.floor(timestamp/Number(sampleInterval));if(bucket===lastBucket)continue;lastBucket=bucket;
+  playerCols.forEach(p=>{const x=coordinate(r[p.col]),y=coordinate(r[p.col+1]);if(Number.isFinite(x)&&Number.isFinite(y))output.push({timestamp,player_id:p.id,team,x,y,jersey:p.id})});
+  const bx=coordinate(r[ballCol]),by=coordinate(r[ballCol+1]);if(Number.isFinite(bx)&&Number.isFinite(by))output.push({timestamp,player_id:'ball',team:'ball',x:bx,y:by,isBall:true});
  }return output;
 }
 function normalizeTrackingRows(rows){
