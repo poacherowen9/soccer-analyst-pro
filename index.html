@@ -1252,7 +1252,7 @@ function bindProfessionalDiagramEditors(){
    if(toggle.getAttribute('aria-pressed')!=='true')return;
    const marker=event.target.closest('[data-player-team][data-player-index]');if(!marker)return;
    active={team:marker.dataset.playerTeam,index:Number(marker.dataset.playerIndex)};
-   svg.setPointerCapture?.(event.pointerId);event.preventDefault();
+   try{svg.setPointerCapture?.(event.pointerId)}catch(error){}event.preventDefault();
   });
   svg.addEventListener('pointermove',event=>{
    if(!active)return;
