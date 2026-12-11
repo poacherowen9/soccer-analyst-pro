@@ -658,14 +658,21 @@ const fs = require('fs');
   });
   if(!arrowEditQa.stored||Math.abs(arrowEditQa.stored[0]-31)>1||Math.abs(arrowEditQa.stored[1]-44)>1||!arrowEditQa.path.includes('31.0 44.0'))throw new Error('Editable movement arrow did not save and redraw its endpoint: '+JSON.stringify(arrowEditQa));
 
+  const firstPractice=page.locator('#generatedSession .practice-diagram').first();
+  await firstPractice.locator('[data-roster-team="home"][data-roster-delta="1"]').click();
+  await firstPractice.locator('[data-roster-team="away"][data-roster-delta="1"]').click();
+  await page.locator('#generatedSession .practice-diagram').first().locator('[data-roster-team="away"][data-roster-delta="-1"]').click();
+  const rosterEdit=await page.evaluate(()=>({home:generatedTraining.inspiration.diagramRoster?.[0]?.home,away:generatedTraining.inspiration.diagramRoster?.[0]?.away,homeCount:document.querySelectorAll('#generatedSession .practice-diagram').item(0).querySelectorAll('[data-player-team="home"]').length}));
+  if(rosterEdit.home!==7||rosterEdit.away!==10||rosterEdit.homeCount!==14)throw new Error('Practice diagram player add/remove controls did not update and persist the selected squad counts: '+JSON.stringify(rosterEdit));
+
   await page.locator('#sbPlayers').fill('18');
   await page.locator('#sbDuration').fill('75');
   await page.locator('#generateSession').click();
-  const persistedDiagramEdit=await page.evaluate(()=>({saved:generatedTraining.inspiration.diagramEdits?.[0]?.home?.[0],rendered:document.querySelector('#generatedSession .practice-diagram svg [data-player-team="home"][data-player-index="0"]')?.getAttribute('cx'),arrow:generatedTraining.inspiration.arrowEdits?.[0]?.[0],arrowPath:document.querySelector('#generatedSession .practice-diagram svg [data-arrow-path-index="0"]')?.getAttribute('d')}));
-  if(!persistedDiagramEdit.saved||Math.abs(persistedDiagramEdit.saved[0]-35)>1||Math.abs(Number(persistedDiagramEdit.rendered)-35)>1||!persistedDiagramEdit.arrow||Math.abs(persistedDiagramEdit.arrow[0]-31)>1||!persistedDiagramEdit.arrowPath.includes('31 44'))throw new Error('Player or movement-arrow edits did not persist through session regeneration: '+JSON.stringify(persistedDiagramEdit));
+  const persistedDiagramEdit=await page.evaluate(()=>({saved:generatedTraining.inspiration.diagramEdits?.[0]?.home?.[0],rendered:document.querySelector('#generatedSession .practice-diagram svg [data-player-team="home"][data-player-index="0"]')?.getAttribute('cx'),arrow:generatedTraining.inspiration.arrowEdits?.[0]?.[0],arrowPath:document.querySelector('#generatedSession .practice-diagram svg [data-arrow-path-index="0"]')?.getAttribute('d'),roster:generatedTraining.inspiration.diagramRoster?.[0]?.home,renderedHomeCount:document.querySelector('#generatedSession .practice-diagram').querySelectorAll('[data-player-team="home"]').length}));
+  if(!persistedDiagramEdit.saved||Math.abs(persistedDiagramEdit.saved[0]-35)>1||Math.abs(Number(persistedDiagramEdit.rendered)-35)>1||!persistedDiagramEdit.arrow||Math.abs(persistedDiagramEdit.arrow[0]-31)>1||!persistedDiagramEdit.arrowPath.includes('31 44')||persistedDiagramEdit.roster!==7||persistedDiagramEdit.renderedHomeCount!==14)throw new Error('Player, movement-arrow or roster edits did not persist through session regeneration: '+JSON.stringify(persistedDiagramEdit));
   await page.locator('#generatedSession .practice-diagram').first().locator('.diagram-reset').click();
   const resetDiagram=await page.evaluate(()=>({saved:generatedTraining.inspiration.diagramEdits?.[0],arrowSaved:generatedTraining.inspiration.arrowEdits?.[0],x:document.querySelector('#generatedSession .practice-diagram svg [data-player-team="home"][data-player-index="0"]')?.getAttribute('cx')}));
-  if(resetDiagram.saved||resetDiagram.arrowSaved||Number(resetDiagram.x)!==22)throw new Error('Reset did not restore the original player and movement-arrow layout: '+JSON.stringify(resetDiagram));
+  if(resetDiagram.saved||resetDiagram.arrowSaved||generatedTraining.inspiration.diagramRoster?.[0]||Number(resetDiagram.x)!==22)throw new Error('Reset did not restore the original player, arrow and roster layout: '+JSON.stringify(resetDiagram));
 
   await page.locator('#sbPlayers').fill('18');
   await page.locator('#sbDuration').fill('75');
