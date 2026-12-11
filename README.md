@@ -68,3 +68,6 @@ GitHub Actions validates the application JavaScript, runs the browser workflow t
 - Use evidence supplied by coaches or authorized data exports. Do not invent player ratings, opponent tendencies, or video observations.
 - Make uncertainty and data limitations visible.
 - Keep player, team, and video data under the coach's control.
+
+
+Video sampling: the browser can extract up to 40 frames per run from a selected clip window. Use 1–4 second intervals on a focused segment for short-gap player tracking; whole-match overview samples remain sparse and are not suitable for continuous identity tracking.
