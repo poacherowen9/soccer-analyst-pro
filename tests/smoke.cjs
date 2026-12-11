@@ -143,6 +143,23 @@ const fs = require('fs');
   const importedFrames = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).trackingFrames);
   if (!importedFrames || importedFrames.length !== 2 || importedFrames[0].players.length !== 3) throw new Error('Tracking CSV import did not group positions into timestamp frames: '+JSON.stringify(importedFrames));
   if (importedFrames[0].possessionTeam!=='ours' || importedFrames[1].possessionTeam!=='opp') throw new Error('Optional possession_team values were not normalized into frame possession labels');
+  const possessionEstimateQa=await page.evaluate(()=>{
+    const rows=[
+      {timestamp:0,player_id:'home-near',team:'home',x:.5,y:.5},
+      {timestamp:0,player_id:'away-far',team:'away',x:.9,y:.9},
+      {timestamp:0,player_id:'ball',team:'ball',x:.51,y:.5,isBall:true},
+      {timestamp:1,player_id:'home-explicit',team:'home',x:.5,y:.5,possession_team:'away'},
+      {timestamp:1,player_id:'away-explicit',team:'away',x:.9,y:.9,possession_team:'away'},
+      {timestamp:1,player_id:'ball',team:'ball',x:.51,y:.5,isBall:true},
+      {timestamp:2,player_id:'home-far',team:'home',x:.1,y:.1},
+      {timestamp:2,player_id:'away-far2',team:'away',x:.9,y:.9},
+      {timestamp:2,player_id:'ball',team:'ball',x:.5,y:.5,isBall:true},
+      {timestamp:3,player_id:'home-only',team:'home',x:.5,y:.5},
+      {timestamp:3,player_id:'ball',team:'ball',x:.51,y:.5,isBall:true}
+    ];
+    return normalizeTrackingRows(rows).map(f=>({team:f.possessionTeam||'',source:f.possessionSource||''}));
+  });
+  if(possessionEstimateQa[0].team!=='ours'||possessionEstimateQa[0].source!=='ball-proximity-estimate'||possessionEstimateQa[1].team!=='opp'||possessionEstimateQa[1].source!=='explicit'||possessionEstimateQa[2].team||possessionEstimateQa[3].team) throw new Error('Tracking possession estimation did not preserve explicit labels, estimate only close ball control, and leave ambiguous frames unknown: '+JSON.stringify(possessionEstimateQa));
   await page.locator('#analyzeTracking').click();
   const trackingReport = await page.locator('#trackingAnalysis').innerText();
   if (!trackingReport.includes('Tracking movement analysis') || !trackingReport.includes('Our team') || !trackingReport.includes('p1')) {
