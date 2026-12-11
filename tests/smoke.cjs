@@ -1024,6 +1024,19 @@ const fs = require('fs');
   });
   if(trackingQa.trackCount!==1||trackingQa.observations!==3||new Set(trackingQa.ids).size!==1||trackingQa.quality.associationEvidenceCount!==2) throw new Error('Two-stage player tracking failed to recover a low-confidence detection or preserve match evidence across three frames: '+JSON.stringify(trackingQa));
 
+  const ballTraceQa=await page.evaluate(()=>{
+    const box=x=>({xmin:x,ymin:48,xmax:x+2,ymax:51});
+    const frames=[
+      {sec:0,detections:[{label:'sports ball',score:.91,box:box(10)}]},
+      {sec:1,detections:[{label:'sports ball',score:.88,box:box(16)},{label:'sports ball',score:.82,box:box(84)}]},
+      {sec:2,detections:[{label:'sports ball',score:.9,box:box(24)}]},
+      {sec:8,detections:[{label:'sports ball',score:.93,box:box(30)}]}
+    ];
+    const tracks=buildBallTracklets(frames,4);
+    return {tracks:tracks.map(t=>({id:t.id,count:t.observations.length,flags:t.reviewFlags})),ids:frames.map(f=>f.detections.map(d=>d.ballTrackId)),gapBreak:frames[3].detections[0].ballTrackId!==frames[2].detections[0].ballTrackId};
+  });
+  if(ballTraceQa.tracks.length!==3||ballTraceQa.tracks.filter(t=>t.count===3).length!==1||!ballTraceQa.gapBreak||!ballTraceQa.ids[0][0]) throw new Error('Conservative ball tracing failed to link short-gap movement or break a long observation gap: '+JSON.stringify(ballTraceQa));
+
   const roleAwareAssociationQa=await page.evaluate(async()=>{const box={xmin:30,ymin:10,xmax:42,ymax:40},image='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';window.splDetectionComplete=true;window.splSampledFrames=[{sec:0,image,detections:[{label:'person',role:'goalkeeper',score:.95,box}]},{sec:1,image,detections:[{label:'person',role:'referee',score:.95,box}]}];await associateFrameDetections();return window.splDetectionTracks.map(t=>({role:t.role,observations:t.observations.length}))});
   if(roleAwareAssociationQa.length!==2||roleAwareAssociationQa.some(t=>t.observations!==1)||roleAwareAssociationQa.map(t=>t.role).sort().join(',')!=='goalkeeper,referee')throw new Error('Role-aware association merged incompatible goalkeeper and referee detections: '+JSON.stringify(roleAwareAssociationQa));
 
