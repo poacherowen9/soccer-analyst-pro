@@ -1040,7 +1040,7 @@ function adaptProfessionalSession(id){
  generatedTraining.setup+='\\nSource concept: '+item.source+'. Level: '+item.level+'. Adult adaptation; adjust to squad and context.';
  renderGeneratedSession();$('generatedSession').scrollIntoView({behavior:'smooth',block:'start'});
 }
-$('proLibrarySearch').oninput=renderProfessionalLibrary;$('proLibraryTheme').onchange=renderProfessionalLibrary;
+$('proLibrarySearch').oninput=renderProfessionalLibrary;$('proLibraryTheme').onchange=renderProfessionalLibrary;renderProfessionalLibrary();
 function generateSmartSession(){
  const players=Number($('sbPlayers').value),keepers=Number($('sbKeepers').value),duration=Number($('sbDuration').value),age=$('sbAge').value,focus=$('sbFocus').value;
  if(!Number.isInteger(players)||players<4||players>40)return alert('Enter between 4 and 40 available players.');
