@@ -613,12 +613,17 @@ const fs = require('fs');
 
 
   const professionalLibraryCount=await page.locator('#proLibraryGrid article.session').count();
-  if(professionalLibraryCount!==11)throw new Error('Professional inspiration library did not render all 11 curated concepts: '+professionalLibraryCount);
+  if(professionalLibraryCount!==20)throw new Error('Professional inspiration library did not render all 20 curated concepts: '+professionalLibraryCount);
   await page.locator('#proLibraryTheme').selectOption('transition');
   if(await page.locator('#proLibraryGrid article.session').count()!==1||!(await page.locator('#proLibraryGrid').innerText()).includes('Spain U-23 WNT'))throw new Error('Professional library phase filter did not isolate the defensive-transition concept');
   await page.locator('#proLibraryTheme').selectOption('all');
   await page.locator('#proLibrarySearch').fill('Borussia');
   if(await page.locator('#proLibraryGrid article.session').count()!==1)throw new Error('Professional library search did not find the Borussia Dortmund source');
+  await page.locator('#proLibraryTheme').selectOption('pressing');
+  if(await page.locator('#proLibraryGrid article.session').count()!==1||!(await page.locator('#proLibraryGrid').innerText()).includes('NEC Nijmegen U19'))throw new Error('Expanded source library pressing filter failed');
+  await page.locator('#proLibraryTheme').selectOption('all');
+  await page.locator('#proLibrarySearch').fill('Schalke');
+  if(await page.locator('#proLibraryGrid article.session').count()!==3)throw new Error('Schalke source search should return the three goalkeeper/corner transition entries');
   await page.locator('#proLibrarySearch').fill('');
   await page.locator('#proLibraryGrid [data-pro-adapt="bvb-style"]').click();
   const adaptedProfessional=await page.evaluate(()=>window.generatedTraining);
