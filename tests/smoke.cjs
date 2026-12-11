@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   await page.route('https://player.vimeo.com/api/player.js', route => route.fulfill({contentType:'application/javascript',body:`window.Vimeo={Player:function(){let t=42,handlers={};this.on=(name,fn)=>{handlers[name]=fn;if(name==='loaded')setTimeout(fn,0)};this.getCurrentTime=()=>Promise.resolve(t);this.setCurrentTime=v=>{t=v;return Promise.resolve({seconds:t})};this.unload=()=>Promise.resolve();setTimeout(()=>handlers.timeupdate&&handlers.timeupdate({seconds:t}),0)}};`}));
   await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
   await page.locator('[data-page="players"]').click();
-  await page.locator('#page-players button').click();
+  await page.getByRole('button', { name: '＋ Add player' }).click();
   await page.locator('#pName').fill('QA Test Player');
   await page.locator('#pPos').fill('Midfielder');
   await page.locator('#modalSave').click();
