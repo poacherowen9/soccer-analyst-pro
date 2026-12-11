@@ -1000,6 +1000,9 @@ const fs = require('fs');
   });
   if(trackingQa.trackCount!==1||trackingQa.observations!==3||new Set(trackingQa.ids).size!==1) throw new Error('Two-stage player tracking failed to recover a low-confidence detection across three frames: '+JSON.stringify(trackingQa));
 
+  const roleAwareAssociationQa=await page.evaluate(async()=>{const box={xmin:30,ymin:10,xmax:42,ymax:40},image='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';window.splDetectionComplete=true;window.splSampledFrames=[{sec:0,image,detections:[{label:'person',role:'goalkeeper',score:.95,box}]},{sec:1,image,detections:[{label:'person',role:'referee',score:.95,box}]}];await associateFrameDetections();return window.splDetectionTracks.map(t=>({role:t.role,observations:t.observations.length}))});
+  if(roleAwareAssociationQa.length!==2||roleAwareAssociationQa.some(t=>t.observations!==1)||roleAwareAssociationQa.map(t=>t.role).sort().join(',')!=='goalkeeper,referee')throw new Error('Role-aware association merged incompatible goalkeeper and referee detections: '+JSON.stringify(roleAwareAssociationQa));
+
   await page.reload({ waitUntil: 'networkidle' });
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if (!saved.players.length || !saved.prospects.length || !saved.matches.length || !saved.events.length || !saved.training.length) {
