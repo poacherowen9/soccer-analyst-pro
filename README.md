@@ -17,7 +17,7 @@ A free, browser-based football coaching workspace for match review, tactical pla
 
 ## Video model licensing and dataset policy
 
-The current browser detector uses RF-DETR Nano ONNX. The project has selected the Apache-2.0 RF-DETR Nano-to-Large detection family to preserve the option of future commercial distribution without requiring the whole application to become AGPL. Required upstream licence and NOTICE information must be retained, and exact model/runtime revisions must be audited before a commercial release. YOLO26 and the previously reviewed YOLO26-derived football checkpoint are not approved for integration under the current project licensing approach.
+The current browser detector uses RF-DETR Nano ONNX pinned to model revision `eae21cee0687a91bcf9fa071605c48d7705d2d91` for reproducible downloads and export provenance. The project has selected the Apache-2.0 RF-DETR Nano-to-Large detection family to preserve the option of future commercial distribution without requiring the whole application to become AGPL. Required upstream licence and NOTICE information must be retained, and exact model/runtime revisions must be audited before a commercial release. YOLO26 and the previously reviewed YOLO26-derived football checkpoint are not approved for integration under the current project licensing approach.
 
 See [the detector licensing decision](docs/VIDEO-DETECTOR-LICENSING-DECISION.md) and [the football dataset register](docs/FOOTBALL-DATASET-REGISTER.md) for model boundaries, dataset screening, commercial-use safeguards, and evaluation requirements. The current detector is still generic COCO detection, not a football-specialized model.
 
