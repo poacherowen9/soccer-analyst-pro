@@ -104,6 +104,7 @@ const fs = require('fs');
   await page.locator('#developmentPlans').getByRole('button',{name:'Export report'}).click();
   const idpReport=await idpReportPromise,idpReportPath=await idpReport.path(),idpReportHtml=fs.readFileSync(idpReportPath,'utf8');
   if (idpReport.suggestedFilename()!=='idp-qa-test-player-report.html' || !idpReportHtml.includes('Individual Development Plan') || !idpReportHtml.includes('QA Test Player') || !idpReportHtml.includes('Scanning and awareness') || !idpReportHtml.includes('I try to scan before the pass arrives') || !idpReportHtml.includes('scanned before most receiving actions') || !idpReportHtml.includes('Training review history')) throw new Error('Printable IDP report did not preserve the player, ratings, reflection, and linked training review evidence');
+  if (!idpReportHtml.includes('player&#39;s age, maturity, role and competition context')) throw new Error('Printable IDP report did not safely render the coach interpretation note');
 
   await page.locator('[data-page="recruiting"]').click();
   await page.locator('#page-recruiting button').first().click();
