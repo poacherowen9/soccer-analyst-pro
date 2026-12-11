@@ -180,8 +180,8 @@ const fs = require('fs');
   const metricaAway=',,,Away,,Away,,\n,,,9,,10,,\nPeriod,Frame,Time [s],Player9,,Player10,,Ball,\n1,1,0.04,0.3,0.2,0.6,0.3,0.5,0.5\n1,2,5.04,0.31,0.21,0.61,0.31,0.55,0.52\n1,3,10.04,0.32,0.22,0.62,0.32,0.6,0.55\n2,1,2850.76,0.33,0.23,0.63,0.33,0.61,0.56\n2,2,2855.76,0.34,0.24,0.64,0.34,0.62,0.57\n';
   await page.locator('[data-page="video"]').click();
   await page.locator('#trackingFile').setInputFiles([
-    {name:'Sample_Game_1_RawTrackingData_Home_Team.csv',mimeType:'text/csv',buffer:Buffer.from(metricaHome)},
-    {name:'Sample_Game_1_RawTrackingData_Away_Team.csv',mimeType:'text/csv',buffer:Buffer.from(metricaAway)}
+    {name:'renamed-home-export.csv',mimeType:'text/csv',buffer:Buffer.from(metricaHome)},
+    {name:'renamed-away-export.csv',mimeType:'text/csv',buffer:Buffer.from(metricaAway)}
   ]);
   await page.locator('#importTracking').click();
   await page.waitForFunction(()=>document.querySelector('#trackingStatus').textContent.includes('Metrica frames'));
