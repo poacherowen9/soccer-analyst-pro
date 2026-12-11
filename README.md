@@ -123,3 +123,8 @@ The professional inspiration catalogue now includes 25 independently authored ad
 ## Practice delivery guides and review history
 
 Every generated practice now includes a five-part on-pitch coaching sequence: set the picture, brief the players, observe the first repetitions, coach the key detail, and challenge/transfer the behaviour. Each stage also presents focus-specific non-negotiable coaching points and a clear bridge into the next practice (or a reflection prompt after the final game). The delivery workspace tracks setup readiness and practice completion live, captures stage observations, and records attendance, actual duration, what went well, what needs improving and the next-session priority. Each saved delivery review is retained as a dated history entry on the saved session, so coaches can compare completion, attendance, session duration and reflection notes over repeated deliveries. No countdown timer or session clock is included.
+
+### Player tracking ambiguity review
+
+- Player association now checks the selected one-to-one match against plausible alternative detections for the same track and alternative tracks for the same detection. Close competing costs are recorded as ambiguous rather than treated as clean identity evidence.
+- Tracklet quality summaries count ambiguous associations and expose an ambiguity rate; coach review flags identify affected tracklets. This is a review safeguard, not a claim that the correct identity has been recovered. The matching remains provisional and should be checked against source footage, especially during crossings, crowded phases, occlusion, and camera movement.
