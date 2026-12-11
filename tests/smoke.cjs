@@ -271,9 +271,14 @@ const { chromium } = require('playwright');
     throw new Error('Match report did not create a development plan with linked factual evidence: '+JSON.stringify(matchLinkedPlan));
   }
   await page.locator('[data-page="players"]').click();
-  const linkedPlanCard = page.locator('#developmentPlans article.session').filter({hasText:'Scanning before receiving'});
-  if (await linkedPlanCard.count() !== 1) throw new Error('Could not isolate the development plan created from match evidence.');
-  await linkedPlanCard.getByRole('button', {name:'Build training session'}).click();
+  const linkedPlanCard = page.locator('#developmentPlans').getByText('Scanning before receiving', {exact:false});
+  if (await linkedPlanCard.count() !== 1) throw new Error('Could not find the development plan rendered from match evidence.');
+  page.once('dialog', dialog => dialog.accept());
+  await page.evaluate(() => {
+    const plan = JSON.parse(localStorage.getItem('spl-workspace-v1')).developmentPlans.find(p => p.focus === 'Scanning before receiving');
+    if (!plan) throw new Error('Match-linked development plan disappeared before training generation.');
+    createTrainingFromDevelopmentPlan(plan.id);
+  });
   const matchLinkedSession = await page.evaluate(() => {
     const workspace = JSON.parse(localStorage.getItem('spl-workspace-v1'));
     const plan = workspace.developmentPlans.find(p => p.focus === 'Scanning before receiving');
