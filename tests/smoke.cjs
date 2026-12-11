@@ -609,6 +609,7 @@ const fs = require('fs');
   await deliveryPanel.locator('[data-delivery-setup="readiness"]').check();
   await deliveryPanel.locator('[data-delivery-setup="equipment"]').check();
   await deliveryPanel.locator('[data-delivery-stage="0"]').check();
+  if(await deliveryPanel.locator('#deliveryProgressLabel').innerText()!=='33% complete')throw new Error('Live session delivery progress did not update from completed setup and practice checks');
   await deliveryPanel.locator('[data-delivery-observation="0"]').fill('Players reacted quickly to the pressing trigger and protected the central lane.');
   await deliveryPanel.locator('[data-delivery-field="attendance"]').fill('14');
   await deliveryPanel.locator('[data-delivery-field="actualMinutes"]').fill('78');
