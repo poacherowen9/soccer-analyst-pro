@@ -164,7 +164,7 @@ const fs = require('fs');
     db.trackingFrames=db.trackingFrames.map(frame=>({...frame,players:frame.players.map(player=>({...player,y:100-player.y}))}));
     analyzeTrackingData();
   });
-  const reverseDirectionRows=(await page.locator('#trackingAnalysis table').first().locator('tr').allTextContents()).map(row=>row.replace(/\\s+/g,' ').trim());
+  const reverseDirectionRows=(await page.locator('#trackingAnalysis table').first().locator('tr').allTextContents()).map(row=>row.replace(/\s+/g,' ').trim());
   if (!reverseDirectionRows.includes('Our team In possession 4-2-3-1 1') || !reverseDirectionRows.includes('Opponent In possession 4-4-2 1') || !(await page.locator('#trackingAnalysis').innerText()).includes('attacks toward the bottom')) throw new Error('Tracking formation estimates did not respect the selected coordinate attacking direction');
   await page.locator('[data-page="tactics"]').click();
 
