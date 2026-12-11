@@ -42,9 +42,21 @@ const { chromium } = require('playwright');
   await page.locator('#events').getByText('QA event note').waitFor();
   const taggedEvent = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).events.find(e => e.notes === 'QA event note'));
   if (!taggedEvent || taggedEvent.matchId !== matchValue) throw new Error('Event was not saved against the selected match: ' + JSON.stringify({expected:matchValue,actual:taggedEvent?.matchId,event:taggedEvent}));
-  if (taggedEvent.shotX !== 65 || taggedEvent.shotY !== 35 || taggedEvent.xg !== 0.22) throw new Error('Shot coordinates or xG were not saved correctly: ' + JSON.stringify(taggedEvent));
+  if (taggedEvent.x !== 65 || taggedEvent.y !== 35 || taggedEvent.xg !== 0.22) throw new Error('Shot coordinates or xG were not saved correctly: ' + JSON.stringify(taggedEvent));
   const headers = await page.locator('#events th').allTextContents();
   if (!headers.includes('Assist') || !headers.includes('Match')) throw new Error('Event timeline headers are incomplete');
+
+  // Supported sharing links should load as embeds and clearly disclose timestamp limitations.
+  await page.locator('#url').fill('https://youtu.be/dQw4w9WgXcQ');
+  await page.locator('#loadUrl').click();
+  await page.locator('#videoEmbed').waitFor({ state: 'visible' });
+  if (!(await page.locator('#videoEmbed').getAttribute('src')).includes('youtube-nocookie.com/embed/dQw4w9WgXcQ')) {
+    throw new Error('YouTube sharing URL was not converted to an embed URL');
+  }
+  if (!(await page.locator('#videoStatus').textContent()).includes('timestamp-based event tagging is not available')) {
+    throw new Error('Embedded video timestamp limitation was not explained');
+  }
+  if (!(await page.locator('#saveEvent').isDisabled())) throw new Error('Timestamp event tagging should be disabled for embedded video');
 
   await page.locator('[data-page="training"]').click();
   await page.locator('#addSession').click();
