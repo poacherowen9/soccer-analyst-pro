@@ -213,6 +213,21 @@ const fs = require('fs');
     throw new Error('Veo sharing URL was not recognized');
   }
 
+  // Browser-local detection pipeline renders only person and sports-ball classes and can be tested with a local adapter.
+  await page.evaluate(() => {
+    window.splSampledFrames = [{sec:15,image:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',width:640,height:360,detections:[]}];
+    window.splDetectionPipeline = async () => [
+      {label:'person',score:0.91,box:{xmin:10,ymin:20,xmax:25,ymax:75}},
+      {label:'sports ball',score:0.82,box:{xmin:45,ymin:40,xmax:48,ymax:45}},
+      {label:'car',score:0.99,box:{xmin:60,ymin:20,xmax:90,ymax:80}}
+    ];
+    document.getElementById('runFrameDetection').disabled = false;
+  });
+  await page.locator('#runFrameDetection').click();
+  await page.waitForFunction(() => document.getElementById('detectionResults').textContent.includes('1 person detections'));
+  const detectionSummary = await page.locator('#detectionResults').innerText();
+  if (!detectionSummary.includes('1 sports-ball detections') || await page.locator('#frameSampleGallery .detection-box').count() !== 2) throw new Error('Browser-local detection did not filter and render person and sports-ball boxes correctly');
+
   await page.locator('[data-page="training"]').click();
   // The earlier IDP workflow leaves a player-specific search active. Clear it so this independent session test checks the full library.
   await page.locator('#tSearch').fill('');
