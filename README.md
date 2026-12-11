@@ -80,3 +80,16 @@ Video sampling: the browser can extract up to 40 frames per run from a selected 
 
 
 Detection evidence coverage: the video detector reports how many sampled frames contained people and/or a ball, and records per-frame inference failures separately from frames where no target was detected. JSON exports include the same coverage summary and frame-level error details.
+
+## SoccerTrack v2 evaluation data
+
+The project now includes a streaming converter for the released SoccerTrack v2 GSR annotations. The source JSON files can be multi-gigabyte COCO-style objects, so do not open them in a text editor or load them into memory as one JSON object. Install the free `ijson` Python package, download a held-out test match from the official dataset, and convert one half at a time:
+
+```bash
+python -m pip install ijson
+python scripts/convert_soccertrack_gsr.py /path/to/128057_1st.json ./soccertrack-128057-first-half.csv --sample-seconds 5 --left-team ours
+```
+
+For benchmark-style evaluation, prefer the published held-out test matches 128057 (M7) and 132831 (M9). The `--left-team` option must be set separately for each half because the dataset's left/right sides describe pitch orientation and may swap at halftime. Import the generated CSV through Video analysis → Provider tracking-data import. The generated coordinates are normalized to the app's 0–1 pitch map. This validates the app's tracking-data analytics against annotated positions; it does **not** validate the computer-vision detector, because the CSV contains ground-truth annotations rather than detector predictions.
+
+Dataset attribution: SoccerTrack v2 by Atom Scott, Ikuma Uchida, Kento Kuroda, Yufi Kim, and Keisuke Fujii, licensed CC BY 4.0. Include the dataset link and licence link in any redistributed results or materials, and indicate modifications. Dataset access is through the official [Hugging Face dataset](https://huggingface.co/datasets/atomscott/soccertrack-v2); accept its access conditions before downloading. The full dataset is large, so download only the required held-out match files. Do not add dataset videos or annotations to this public application repository.
