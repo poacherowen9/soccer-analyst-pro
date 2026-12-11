@@ -360,7 +360,7 @@ const fs = require('fs');
   await page.evaluate(() => {
     window.splSampledFrames = [{sec:15,image:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',width:640,height:360,detections:[]}];
     window.splDetectionPipeline = async () => [
-      {label:'person',score:0.91,box:{xmin:10,ymin:20,xmax:25,ymax:75}},
+      {label:'goalkeeper',score:0.91,box:{xmin:10,ymin:20,xmax:25,ymax:75}},
       {label:'sports ball',score:0.82,box:{xmin:45,ymin:40,xmax:48,ymax:45}},
       {label:'car',score:0.99,box:{xmin:60,ymin:20,xmax:90,ymax:80}}
     ];
@@ -377,12 +377,12 @@ const fs = require('fs');
   const detectionExportPromise=page.waitForEvent('download');
   await page.locator('#exportDetections').click();
   const detectionExport=await detectionExportPromise,detectionExportPath=await detectionExport.path(),detectionExportData=JSON.parse(fs.readFileSync(detectionExportPath,'utf8'));
-  if (detectionExport.suggestedFilename()!=='frame-detections.json' || detectionExportData.model!=='onnx-community/rfdetr_nano-ONNX' || detectionExportData.frames.length!==1 || detectionExportData.frames[0].timestampSeconds!==15 || detectionExportData.frames[0].detections.length!==2 || detectionExportData.frames[0].detectionError!==null || detectionExportData.detectionCoverage?.framesWithPeople!==1 || detectionExportData.detectionCoverage?.framesWithBall!==1 || detectionExportData.frames[0].image) throw new Error('Detection JSON export did not preserve timestamped boxes without embedding frame images');
+  if (detectionExport.suggestedFilename()!=='frame-detections.json' || detectionExportData.model!=='onnx-community/rfdetr_nano-ONNX' || detectionExportData.frames.length!==1 || detectionExportData.frames[0].timestampSeconds!==15 || detectionExportData.frames[0].detections.length!==2 || detectionExportData.frames[0].detections[0].role!=='goalkeeper' || detectionExportData.frames[0].detections[1].role!=='ball' || detectionExportData.frames[0].detectionError!==null || detectionExportData.detectionCoverage?.framesWithPeople!==1 || detectionExportData.detectionCoverage?.framesWithBall!==1 || detectionExportData.frames[0].image) throw new Error('Detection JSON export did not preserve timestamped boxes without embedding frame images');
   if (await page.locator('#exportDetectionsCsv').isDisabled()) throw new Error('Detection CSV export was not enabled after successful inference');
   const detectionCsvPromise=page.waitForEvent('download');
   await page.locator('#exportDetectionsCsv').click();
   const detectionCsv=await detectionCsvPromise,detectionCsvPath=await detectionCsv.path(),detectionCsvText=fs.readFileSync(detectionCsvPath,'utf8');
-  if (detectionCsv.suggestedFilename()!=='frame-detections.csv' || !detectionCsvText.includes('"timestamp_seconds","frame_width","frame_height","class","confidence","xmin_percent","ymin_percent","xmax_percent","ymax_percent","tracklet_id"') || !detectionCsvText.includes('"15","640","360","person","0.91","10","20","25","75",""') || !detectionCsvText.includes('"15","640","360","sports ball","0.82","45","40","48","45",""')) throw new Error('Detection CSV export did not preserve each timestamped detection and its bounding box coordinates');
+  if (detectionCsv.suggestedFilename()!=='frame-detections.csv' || !detectionCsvText.includes('"timestamp_seconds","frame_width","frame_height","class","role","confidence","xmin_percent","ymin_percent","xmax_percent","ymax_percent","tracklet_id"') || !detectionCsvText.includes('"15","640","360","person","goalkeeper","0.91","10","20","25","75",""') || !detectionCsvText.includes('"15","640","360","sports ball","ball","0.82","45","40","48","45",""')) throw new Error('Detection CSV export did not preserve each timestamped detection and its bounding box coordinates');
   await page.evaluate(()=>{
     const canvas=document.createElement('canvas');canvas.width=100;canvas.height=100;const ctx=canvas.getContext('2d');
     ctx.fillStyle='#777777';ctx.fillRect(0,0,100,100);
