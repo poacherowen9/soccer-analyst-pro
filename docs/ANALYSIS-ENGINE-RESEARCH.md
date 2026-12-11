@@ -110,3 +110,25 @@ The current app accepts simple CSV/JSON coordinate rows with timestamp, player I
 - Do not ship model weights until the exact checkpoint's license, redistribution terms, size and browser compatibility have been verified.
 - Do not claim automatic analysis for a source until frame access, inference and report generation have passed end-to-end tests.
 - A GitHub Pages static site can host the application and model assets, but it does not provide server-side GPU compute. Long-match processing must be designed around the user's browser hardware and may need chunking, sampling and resumable jobs.
+
+
+## 7. Multi-camera analysis: preferred direction
+
+The project should be camera-agnostic and multi-view capable from the architecture stage. It should not assume that every match has only one broadcast angle, or that every camera is fixed.
+
+Research supports a layered approach:
+- **Soccer multi-view tracking dataset:** the published 1+N dataset uses one high, wide main camera plus 5–7 auxiliary cameras with overlapping fields of view. It reports 17 densely annotated synchronized multi-view clip groups, camera calibration information and more than 1,100 minutes of multi-view video. This is a useful design reference for coverage, synchronization and cross-view identity association. See https://www.mdpi.com/2076-3417/13/9/5361.
+- **SoccerNet-v3:** provides live/replay cross-view correspondences and annotations for players, referees, teams, jersey numbers and field features. It is useful for camera calibration, team discrimination and cross-view re-identification research. See https://www.nature.com/articles/s41597-022-01469-1.
+- **Single-camera fallback:** the NPSPT soccer tracking dataset remains useful for testing a single view independently, including player trajectories and real-world coordinate mapping. See https://www.mdpi.com/2076-3417/12/15/7473.
+
+Implementation principles:
+1. Treat every camera as an independent stream with its own timestamp offset, frame rate, resolution, camera-motion profile and calibration.
+2. Support both fixed elevated tactical cameras and moving broadcast cameras. Re-estimate or track calibration when the camera moves or zooms.
+3. Synchronize streams using provider timestamps where available; otherwise offer a user-assisted sync point and estimate offsets. Never assume two recordings start at the same time.
+4. Map valid detections into a shared pitch coordinate system before fusing them. Preserve per-view observations so every fused position can be traced to its source.
+5. Associate identities across views using time overlap, pitch position, appearance and track continuity. Keep uncertain matches unresolved rather than forcing a wrong player identity.
+6. Fuse overlapping observations to reduce occlusion and improve position estimates. Use a primary wide view as the report timeline when available, with auxiliary views supplying corroboration and coverage.
+7. Avoid double-counting events or player samples when the same action appears in multiple cameras or replay footage.
+8. If views cannot be synchronized or calibrated reliably, analyze them independently and label the limitation.
+
+The product should gracefully scale from one usable angle to many. More cameras can improve coverage, but multi-view analysis is only trustworthy when synchronization, calibration and identity association are validated. The multi-view datasets above are research benchmarks, not proof that arbitrary Hudl/Veo/Spiideo links expose multiple readable streams to a browser.
