@@ -59,3 +59,26 @@ The 1–5 labels are a locally adopted rubric informed by the public Salem City 
 The player form is a separate static page at `player-idp.html`. It does not transmit responses. A player downloads a JSON response and returns it to the coach, who imports it into the matching development plan. This export/import handoff is intentional: GitHub Pages is static hosting and the app's data is stored in each browser's local workspace. There is no shared database, account-based synchronization, or automatic cross-device submission.
 
 No paid API, hosted form service, subscription, or third-party storage is used. Coaches should share responses only with the people who need them and should avoid entering unnecessary sensitive personal or medical information.
+
+
+## Additional source review
+
+### Athletic Club / ACFC individual player development methodology
+
+Athletic Club's development-centre page describes player-owned objectives, coaching-staff actions that create the learning context, grounding level and indicators, and planned review dates. It also describes a quarterly self-assessment model with 10 items rated 1–4, player and coaching-staff perspectives, comments and evidence-based review. The page explicitly marks example data as fictitious. This is a useful professional-club methodology reference, but it is not a published 1–5 form and does not establish that every Athletic Club squad uses the exact illustrated process.
+
+Source: https://acfootballcenter.eus/en/individual-player-development/
+
+### Professional academy psychosocial development research
+
+A published study of an English male professional soccer academy describes pre-season performance profiles for 12 psychosocial skills and characteristics. Players and coaches rated the items independently on a 1–10 scale before the scores were compared. This supports preserving separate player and coach perspectives, while also demonstrating that different programs use different rating scales.
+
+Source: https://doi.org/10.1080/10413200.2025.2589725
+
+### Sierra Surf Soccer Club development guide
+
+The club's public guide describes an initial coach assessment and player self-assessment across technical, tactical, physical and mental attributes, collaborative short- and long-term goals, regular check-ins and end-of-season review. It is a practical club-level example, not a professional or college program.
+
+Source: https://sierrasurfsoccerclub.net/wp-content/uploads/2025/05/compressed_SIERRA-SURF-SOCCER-CLUB-tryout-brochure-2025.pdf.pdf#page=8
+
+These additional sources reinforce the design principles above. They do not change the app's five-point scale or make the app an official template of any cited organization.
