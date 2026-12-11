@@ -100,6 +100,10 @@ const fs = require('fs');
   if (!reviewed.developmentPlans[0].reviews || reviewed.developmentPlans[0].reviews.length !== 1 || reviewed.developmentPlans[0].reviews[0].progress !== 50 || !reviewed.developmentPlans[0].reviews[0].notes.includes('scanned before most receiving actions')) throw new Error('Structured development review history was not saved');
   if (await page.locator('#developmentPlans summary').filter({hasText:'Review history (1)'}).count() !== 1) throw new Error('Development plan review history was not rendered');
   if (!reviewed.training[0].reviewedAt) throw new Error('Training review timestamp was not saved');
+  const idpReportPromise=page.waitForEvent('download');
+  await page.locator('#developmentPlans').getByRole('button',{name:'Export report'}).click();
+  const idpReport=await idpReportPromise,idpReportPath=await idpReport.path(),idpReportHtml=fs.readFileSync(idpReportPath,'utf8');
+  if (idpReport.suggestedFilename()!=='idp-qa-test-player-report.html' || !idpReportHtml.includes('Individual Development Plan') || !idpReportHtml.includes('QA Test Player') || !idpReportHtml.includes('Scanning and awareness') || !idpReportHtml.includes('I try to scan before the pass arrives') || !idpReportHtml.includes('scanned before most receiving actions') || !idpReportHtml.includes('Training review history')) throw new Error('Printable IDP report did not preserve the player, ratings, reflection, and linked training review evidence');
 
   await page.locator('[data-page="recruiting"]').click();
   await page.locator('#page-recruiting button').first().click();
