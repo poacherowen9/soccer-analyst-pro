@@ -123,8 +123,8 @@ function renderTrackingFrames(){
  sel.innerHTML=frames.length?frames.map((f,i)=>'<option value="'+i+'">'+fmt(f.timestamp)+' • '+f.players.length+' players • '+possessionLabel(f)+'</option>').join(''):'<option value="">No tracking frames imported</option>';
  if(previous&&frames[Number(previous)])sel.value=previous;
  $('applyTrackingFrame').disabled=!frames.length;$('trackingToSequence').disabled=frames.length<2;
- const explicit=frames.filter(f=>f.possessionSource==='explicit'||(f.possessionTeam&&!f.possessionSource)).length,estimated=frames.filter(f=>f.possessionSource==='ball-proximity-estimate').length;
- $('trackingSummary').textContent=frames.length?frames.length+' coordinate frames stored locally; '+explicit+' have explicit possession labels and '+estimated+' have cautious ball-proximity estimates. Estimates require both teams and a tracked player within 3 m of the ball. Select a frame and send it to the tactical board.':'No tracking frames imported yet.';
+ const explicit=frames.filter(f=>f.possessionSource==='explicit'||(f.possessionTeam&&!f.possessionSource)).length,estimated=frames.filter(f=>f.possessionSource==='ball-proximity-estimate').length;const contested=frames.filter(f=>f.possessionEstimateStatus==='contested-near-ball').length;
+ $('trackingSummary').textContent=frames.length?frames.length+' coordinate frames stored locally; '+explicit+' explicit possession labels, '+estimated+' cautious ball-proximity estimates and '+contested+' contested near-ball frames left unlabelled. Estimates require a player within 3 m and at least 0.75 m separation from the nearest opponent. Select a frame and send it to the tactical board.':'No tracking frames imported yet.';
 }
 function parseMetricaTrackingCsv(text,sampleInterval=5){
  const rows=parseCSV(String(text).replace(/^\uFEFF/,''));if(rows.length<4)throw new Error('Metrica raw tracking CSV needs three header rows and at least one data row.');
@@ -142,6 +142,17 @@ function parseMetricaTrackingCsv(text,sampleInterval=5){
  }return output;
 }
 function trackingSide(value){const tokens=String(value??'').trim().toLowerCase().replace(/[_-]+/g,' ').split(/\s+/).filter(Boolean),ours=tokens.some(token=>['our','ours','home','1','a'].includes(token)),opponent=tokens.some(token=>['opp','opponent','opposition','away','2','b'].includes(token));return ours===opponent?'':ours?'ours':'opp'}
+function estimateBallProximityPossession(frame,maxDistanceMeters=3,minSeparationMeters=.75){
+ if(!frame?.ball||!Array.isArray(frame.players))return{status:'no-ball'};
+ const nearestFor=side=>frame.players.filter(p=>p.side===side&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y))).map(player=>({player,distance:Math.hypot((Number(player.x)-Number(frame.ball.x))*.68,(Number(player.y)-Number(frame.ball.y))*1.05)})).sort((a,b)=>a.distance-b.distance)[0]||null;
+ const ours=nearestFor('ours'),opp=nearestFor('opp');
+ if(!ours||!opp)return{status:'both-teams-required'};
+ const margin=Math.abs(ours.distance-opp.distance),nearest=ours.distance<opp.distance?ours:opp;
+ if(nearest.distance>maxDistanceMeters)return{status:'no-player-close',nearestDistanceMeters:Number(nearest.distance.toFixed(2)),separationMeters:Number(margin.toFixed(2))};
+ if(margin<minSeparationMeters)return{status:'contested-near-ball',nearestDistanceMeters:Number(nearest.distance.toFixed(2)),separationMeters:Number(margin.toFixed(2)),ourDistanceMeters:Number(ours.distance.toFixed(2)),opponentDistanceMeters:Number(opp.distance.toFixed(2))};
+ return{status:'estimated',team:nearest.player.side,distanceMeters:Number(nearest.distance.toFixed(2)),separationMeters:Number(margin.toFixed(2)),ourDistanceMeters:Number(ours.distance.toFixed(2)),opponentDistanceMeters:Number(opp.distance.toFixed(2))};
+}
+window.splEstimateBallProximityPossession=estimateBallProximityPossession;
 function normalizeTrackingRows(rows){
  if(!Array.isArray(rows)||!rows.length)throw new Error('No tracking records found.');
  const frames=new Map();
@@ -162,10 +173,10 @@ function normalizeTrackingRows(rows){
  });
  const normalized=[...frames.values()].sort((a,b)=>a.timestamp-b.timestamp);
  normalized.forEach(frame=>{
-  if(frame.possessionTeam||!frame.ball)return;
-  const sides=new Set(frame.players.map(p=>p.side));if(!sides.has('ours')||!sides.has('opp'))return;
-  const nearest=frame.players.map(player=>({player,distance:Math.hypot((player.x-frame.ball.x)*.68,(player.y-frame.ball.y)*1.05)})).sort((a,b)=>a.distance-b.distance)[0];
-  if(nearest&&nearest.distance<=3){frame.possessionTeam=nearest.player.side;frame.possessionSource='ball-proximity-estimate';frame.possessionDistanceMeters=Number(nearest.distance.toFixed(2))}
+  if(frame.possessionTeam)return;
+  const estimate=estimateBallProximityPossession(frame);frame.possessionEstimateStatus=estimate.status;
+  if(estimate.status==='estimated'){frame.possessionTeam=estimate.team;frame.possessionSource='ball-proximity-estimate';frame.possessionDistanceMeters=estimate.distanceMeters;frame.possessionSeparationMeters=estimate.separationMeters;frame.possessionNearestOurMeters=estimate.ourDistanceMeters;frame.possessionNearestOpponentMeters=estimate.opponentDistanceMeters}
+  else if(estimate.status==='contested-near-ball'){frame.possessionSeparationMeters=estimate.separationMeters;frame.possessionNearestOurMeters=estimate.ourDistanceMeters;frame.possessionNearestOpponentMeters=estimate.opponentDistanceMeters}
  });
  return normalized;
 }
@@ -229,7 +240,7 @@ function analyzeTrackingData(){
  }).join('');
  const shapeRows=teamNames.flatMap(team=>Object.entries(shapeCounts[team]).map(([key,count])=>{const [phase,formation]=key.split('|');return {team,phase,formation,count}})).sort((a,b)=>a.team.localeCompare(b.team)||a.phase.localeCompare(b.phase)||b.count-a.count);
  const coverageRows=teamNames.map(team=>{const c=coverage[team],avgPlayers=(c.players/frames.length).toFixed(1);return '<tr><td><b>'+labels[team]+'</b></td><td>'+c.withPositions+'/'+frames.length+'</td><td>'+c.exact11+'</td><td>'+c.under11+'</td><td>'+c.over11+'</td><td>'+avgPlayers+'</td></tr>'}).join('');
- const ballFrames=frames.filter(f=>f.ball&&Number.isFinite(Number(f.ball.x))&&Number.isFinite(Number(f.ball.y))).length,explicitPossessionFrames=frames.filter(f=>(f.possessionTeam==='ours'||f.possessionTeam==='opp')&&f.possessionSource!=='ball-proximity-estimate').length,estimatedPossessionFrames=frames.filter(f=>f.possessionSource==='ball-proximity-estimate').length,unlabelledPossessionFrames=frames.length-explicitPossessionFrames-estimatedPossessionFrames;
+ const ballFrames=frames.filter(f=>f.ball&&Number.isFinite(Number(f.ball.x))&&Number.isFinite(Number(f.ball.y))).length,explicitPossessionFrames=frames.filter(f=>(f.possessionTeam==='ours'||f.possessionTeam==='opp')&&f.possessionSource!=='ball-proximity-estimate').length,estimatedPossessionFrames=frames.filter(f=>f.possessionSource==='ball-proximity-estimate').length,unlabelledPossessionFrames=frames.length-explicitPossessionFrames-estimatedPossessionFrames;const contestedPossessionFrames=frames.filter(f=>f.possessionEstimateStatus==='contested-near-ball').length;
  const shapeMarkup=shapeRows.length?'<div class="tablewrap"><table><tr><th>Team</th><th>Possession phase</th><th>Estimated shape</th><th>Frames</th></tr>'+shapeRows.map(r=>'<tr><td>'+labels[r.team]+'</td><td>'+esc(r.phase)+'</td><td><b>'+esc(r.formation)+'</b></td><td>'+r.count+'</td></tr>').join('')+'</table></div>':'<p>No valid 11-player team shapes were found. Each team needs exactly 11 tracked positions in a frame, with a goalkeeper label or a goalkeeper at the deepest line.</p>';
  const movement=[...tracks.entries()].map(([key,samples])=>{
   samples.sort((a,b)=>a.timestamp-b.timestamp);let distance=0,seconds=0;
@@ -247,8 +258,8 @@ function analyzeTrackingData(){
  }).filter(Boolean).join('');
  const start=frames[0].timestamp,end=frames[frames.length-1].timestamp;
  out.innerHTML='<h4 class="title">Tracking movement analysis</h4><p class="muted">Processed '+frames.length+' frames, '+observations+' player-position observations, over '+fmt(end-start)+'. Team shape values are averages of the supplied coordinates.</p>'+
- '<div class="notice">Coordinate-based indicators only. Formation estimates use exactly 11 players and vertical line spacing; the deepest player is treated as goalkeeper unless labelled GK. The selected coordinate direction is: our team attacks toward the '+($('trackingAttackDirection')?.value==='down'?'bottom':'top')+' of the map. In/out-of-possession labels appear when a frame has an explicit possession_team value or a clearly marked nearest-player ball-proximity estimate. A proximity estimate requires both teams, a detected ball and a player within 3 m; it is not official possession data. The app does not recognize possession directly from video. Distances assume a normalized 105 m × 68 m pitch; use provider metric coordinates only after converting them to this normalized pitch scale.</div>'+
- '<h4>Tracking data coverage</h4><div class="tablewrap"><table><tr><th>Team</th><th>Frames with positions</th><th>Exactly 11</th><th>Under 11</th><th>Over 11</th><th>Average players / frame</th></tr>'+coverageRows+'</table></div><p class="hint">Ball positions: '+ballFrames+'/'+frames.length+' frames. Possession labels: '+explicitPossessionFrames+' explicit, '+estimatedPossessionFrames+' ball-proximity estimates, '+unlabelledPossessionFrames+' unlabelled. Incomplete or overfull frames are excluded from 11-player formation estimates.</p>'+ '<h4>Estimated formations by possession phase</h4>'+shapeMarkup+
+ '<div class="notice">Coordinate-based indicators only. Formation estimates use exactly 11 players and vertical line spacing; the deepest player is treated as goalkeeper unless labelled GK. The selected coordinate direction is: our team attacks toward the '+($('trackingAttackDirection')?.value==='down'?'bottom':'top')+' of the map. In/out-of-possession labels appear when a frame has an explicit possession_team value or a clearly marked nearest-player ball-proximity estimate. A proximity estimate requires both teams, a detected ball, a player within 3 m and at least 0.75 m separation from the nearest opponent; contested near-ball frames remain unlabelled. This is a geometric heuristic, not official possession data. The app does not recognize possession directly from video. Distances assume a normalized 105 m × 68 m pitch; use provider metric coordinates only after converting them to this normalized pitch scale.</div>'+
+ '<h4>Tracking data coverage</h4><div class="tablewrap"><table><tr><th>Team</th><th>Frames with positions</th><th>Exactly 11</th><th>Under 11</th><th>Over 11</th><th>Average players / frame</th></tr>'+coverageRows+'</table></div><p class="hint">Ball positions: '+ballFrames+'/'+frames.length+' frames. Possession labels: '+explicitPossessionFrames+' explicit, '+estimatedPossessionFrames+' separated ball-proximity estimates, '+contestedPossessionFrames+' contested near-ball frames left unlabelled, '+unlabelledPossessionFrames+' total unlabelled. Incomplete or overfull frames are excluded from 11-player formation estimates.</p>'+ '<h4>Estimated formations by possession phase</h4>'+shapeMarkup+
  '<h4>Team positional profile</h4>'+ (teamRows?'<div class="tablewrap"><table><tr><th>Team</th><th>Samples</th><th>Width (% pitch)</th><th>Length (% pitch)</th><th>Spread (% pitch)</th><th>Average centre (x, y)</th></tr>'+teamRows+'</table></div>':'<p>No team positions available.</p>')+
  '<h4>Tracked player movement</h4>'+ (movementRows?'<div class="tablewrap"><table><tr><th>Player ID / label</th><th>Samples</th><th>Distance</th><th>Mean speed</th></tr>'+movementRows+'</table></div>':'<p>Each player needs at least two timestamped observations to calculate movement.</p>')+'<h4>Team positional occupancy heat maps</h4>'+ (occupancyMarkup?'<div class="grid two">'+occupancyMarkup+'</div>':'<p>No player positions available for heat-map rendering.</p>')+
  '<p class="hint">Team width, length and spread are expressed as percentages of pitch dimensions. Distance uses a 105 m × 68 m pitch assumption. Average speed is a simple sample-to-sample mean, not GPS-grade load data.</p>';
