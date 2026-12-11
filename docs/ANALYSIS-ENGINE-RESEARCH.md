@@ -252,7 +252,7 @@ The general RF-DETR project documents Apache-2.0 licensing for its Nano through 
 - https://github.com/roboflow/rf-detr
 - https://github.com/roboflow/rf-detr/blob/develop/docs/exports/onnx.md
 
-These are architecture/runtime references, not proof that a generic COCO checkpoint will detect soccer-specific objects reliably. No weights or remote inference service are added by this research update.
+These are architecture/runtime references, not proof that a generic COCO checkpoint will detect soccer-specific objects reliably. The app uses a separate generic COCO RF-DETR Nano model experimentally; no soccer-specific checkpoint or remote inference service is added by this research update.
 
 
 ## 12. Additional soccer detector checkpoint review
@@ -310,5 +310,5 @@ Reference:
 
 - Keep `mobadam/football-player-detection` as the leading candidate for an isolated export-and-benchmark experiment, subject to provenance and dataset-license verification.
 - Do not use Hugging Face managed compute, inference providers, or any paid/usage-metered endpoint.
-- Do not add a model download or claim browser detection is working until ONNX conversion, runtime compatibility, model size, inference latency, memory, and accuracy on permitted match footage have all been checked.
+- Do not add this soccer-specific model candidate or claim soccer-specific detection is working until its ONNX/runtime compatibility, model size, inference latency, memory, and accuracy on permitted match footage have all been checked. The generic COCO frame detector is already available experimentally, but it is not a soccer-specific tracking system.
 - Continue to preserve unknown identities when the detector cannot confidently distinguish players. Detection boxes alone do not provide persistent player identity, team assignment, pitch coordinates or tactical formation.
