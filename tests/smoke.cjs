@@ -370,6 +370,8 @@ const fs = require('fs');
   await page.waitForFunction(() => document.getElementById('detectionResults').textContent.includes('1 person detections'));
   const detectionSummary = await page.locator('#detectionResults').innerText();
   if (!detectionSummary.includes('1 sports-ball detections') || !detectionSummary.includes('people visible in 1/1 frames') || !detectionSummary.includes('ball visible in 1/1 frames') || await page.locator('#frameSampleGallery .detection-box').count() !== 2) throw new Error('Browser-local detection did not filter, render, and report person/ball coverage correctly');
+  const normalizedFootballClasses=await page.evaluate(()=>[{label:'player',score:0.9},{label:'goalkeeper',score:0.8},{label:'referee',score:0.7},{label:'ball',score:0.6},{label:'car',score:0.99}].map(normalizeFootballDetection));
+  if(normalizedFootballClasses.slice(0,4).map(d=>d.label+':'+d.role).join(',')!=='person:player,person:goalkeeper,person:referee,sports ball:ball'||normalizedFootballClasses[4]!==null)throw new Error('Football-specific detector classes were not normalized into trackable people and balls');
   const syntheticCoverage=await page.evaluate(()=>summarizeFrameDetectionCoverage([{detections:[{label:'person'},{label:'sports ball'}]},{detections:[],detectionError:'test inference failure'},{detections:[{label:'person'}]}]));
   if(syntheticCoverage.totalFrames!==3||syntheticCoverage.framesWithPeople!==2||syntheticCoverage.framesWithBall!==1||syntheticCoverage.failedFrames!==1)throw new Error('Detection coverage summary did not distinguish empty frames from failed inference: '+JSON.stringify(syntheticCoverage));
   const detectionExportPromise=page.waitForEvent('download');
