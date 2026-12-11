@@ -164,7 +164,7 @@ const { chromium } = require('playwright');
   await page.locator('#makeReport').click();
   if (await page.locator('#report .shot-dot').count() !== 1) throw new Error('Match report shot map did not plot saved shot coordinates');
   const reportHeaders = await page.locator('#report th').allTextContents();
-  const timelineTable = page.locator('#report table').last();
+  const timelineTable = page.locator('#report table').nth((await page.locator('#report table').count()) - 2);
   const reportRowCount = await timelineTable.locator('tr').count();
   const reportCellCount = reportRowCount > 1 ? await timelineTable.locator('tr').nth(1).locator('td').count() : 0;
   const reportText = await page.locator('#report').innerText();
