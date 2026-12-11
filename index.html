@@ -441,7 +441,7 @@ function exportCalibratedVideoTracking(){
    if(d.label!=='person'||!d.trackletId)return;
    const side=window.splTrackletTeams[d.trackletId];if(side!=='ours'&&side!=='opp'){skippedTeam++;return}
    const box=d.box;if(!box){outside++;return}
-   const imagePoint={x:(Number(box.xmin)+Number(box.xmax))/2+correction.dx,y:(Number(box.ymin)+Number(box.ymax))/2+correction.dy};
+   const imagePoint={x:(Number(box.xmin)+Number(box.xmax))/2+correction.dx,y:Number(box.ymax)+correction.dy};
    const pitchPoint=mapImagePointToPitch(imagePoint,calibration.homography);if(!pitchPoint||pitchPoint.x< -2||pitchPoint.x>102||pitchPoint.y< -2||pitchPoint.y>102){outside++;return}
    const clampedX=Math.max(0,Math.min(100,pitchPoint.x)),clampedY=Math.max(0,Math.min(100,pitchPoint.y)),playerId=window.splTrackletAssignments[d.trackletId],player=db.players.find(p=>p.id===playerId);
    rows.push([frame.sec,player?.name||d.trackletId,side==='ours'?'home':'away',(clampedX/100).toFixed(5),(clampedY/100).toFixed(5),player?.number||'',d.trackletId,Number(d.score)||0,window.splTrackletTeamSources[d.trackletId]||'']);
