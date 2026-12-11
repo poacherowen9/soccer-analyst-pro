@@ -331,8 +331,28 @@ function buildBallTracklets(frames,maxGapSeconds=4){
   balls.forEach((d,index)=>{if(used.has(index))return;const id='B'+nextId++,track={id,lastBox:d.box,lastSec:sec,lastFrameIndex:frameIndex,observations:[{frameIndex,timestampSeconds:sec,confidence:Number(d.score)||0,box:{...d.box},associationCost:null,ambiguous:false}],reviewFlags:[]};d.ballTrackId=id;tracks.push(track);active.push(track)});
   active.splice(0,active.length,...active.filter(track=>sec-track.lastSec<=maxGapSeconds));
  });
- return tracks.map(track=>({...track,observations:track.observations.map(o=>({...o})),reviewFlags:[...new Set([...track.reviewFlags,...(track.observations.length<2?['single observation only']:[])])]}));
+ return tracks.map(track=>({...track,observations:track.observations.map(o=>({...o})),movementSummary:summarizeBallTrackMovement(track),reviewFlags:[...new Set([...track.reviewFlags,...(track.observations.length<2?['single observation only']:[])])]}));
 }
+function summarizeBallTrackMovement(track){
+ const observations=(track?.observations||[]).slice().sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
+ const center=box=>({x:(Number(box?.xmin)+Number(box?.xmax))/2,y:(Number(box?.ymin)+Number(box?.ymax))/2});
+ let path=0,totalTime=0,maxGap=0;const segments=[];
+ for(let i=1;i<observations.length;i++){
+  const from=observations[i-1],to=observations[i],dt=Number(to.timestampSeconds)-Number(from.timestampSeconds);
+  if(!Number.isFinite(dt)||dt<=0||!from.box||!to.box)continue;
+  const a=center(from.box),b=center(to.box),dx=b.x-a.x,dy=b.y-a.y,distance=Math.hypot(dx,dy);
+  path+=distance;totalTime+=dt;maxGap=Math.max(maxGap,dt);
+  const angle=(Math.atan2(-dy,dx)*180/Math.PI+360)%360,directions=['east','north-east','north','north-west','west','south-west','south','south-east'];
+  const direction=directions[Math.round(angle/45)%8];
+  segments.push({fromSeconds:Number(from.timestampSeconds),toSeconds:Number(to.timestampSeconds),durationSeconds:Number(dt.toFixed(3)),distancePercent:Number(distance.toFixed(3)),speedPercentPerSecond:Number((distance/dt).toFixed(3)),direction,fromConfidence:Number(from.confidence)||0,toConfidence:Number(to.confidence)||0,ambiguous:!!(from.ambiguous||to.ambiguous)});
+ }
+ const first=observations[0],last=observations[observations.length-1],start=first?.box?center(first.box):null,end=last?.box?center(last.box):null;
+ const displacement=start&&end?Math.hypot(end.x-start.x,end.y-start.y):0;
+ const angle=start&&end?(Math.atan2(-(end.y-start.y),end.x-start.x)*180/Math.PI+360)%360:null;
+ const direction=angle===null?'not enough observations':['east','north-east','north','north-west','west','south-west','south','south-east'][Math.round(angle/45)%8];
+ return{sampleCount:observations.length,segmentCount:segments.length,durationSeconds:Number(totalTime.toFixed(3)),pathLengthPercent:Number(path.toFixed(3)),netDisplacementPercent:Number(displacement.toFixed(3)),averageSpeedPercentPerSecond:totalTime>0?Number((path/totalTime).toFixed(3)):null,maxObservationGapSeconds:Number(maxGap.toFixed(3)),direction,screenSpaceOnly:true,segments};
+}
+window.splSummarizeBallTrackMovement=summarizeBallTrackMovement;
 window.splBuildBallTracklets=buildBallTracklets;
 function findBallPassCandidates(ballTracks=window.splBallTracklets||[],playerTracks=window.splDetectionTracks||[],assignments=window.splTrackletAssignments||{},teams=window.splTrackletTeams||{}){
  const center=b=>({x:(Number(b?.xmin)+Number(b?.xmax))/2,y:(Number(b?.ymin)+Number(b?.ymax))/2});
@@ -723,6 +743,7 @@ function renderBallTrackReview(){
   const card=document.createElement('article');card.className='session';
   const heading=document.createElement('h4');heading.textContent=track.id+' • '+track.observations.length+' observation'+(track.observations.length===1?'':'s');card.appendChild(heading);
   const flags=track.reviewFlags||[],flagLine=document.createElement('p');flagLine.className='hint';flagLine.textContent=flags.length?'Review required: '+flags.join(' • '):'No current ambiguity flags; trace remains provisional.';card.appendChild(flagLine);
+  const movement=track.movementSummary||summarizeBallTrackMovement(track),movementLine=document.createElement('p');movementLine.className='hint';movementLine.textContent='Screen-space movement only • '+movement.pathLengthPercent+'% path • '+movement.netDisplacementPercent+'% net displacement • '+(movement.averageSpeedPercentPerSecond===null?'speed unavailable':movement.averageSpeedPercentPerSecond+'% frame-width/height per second')+' • '+movement.direction+' • '+movement.durationSeconds+'s observed duration';card.appendChild(movementLine);
   const samples=document.createElement('div');samples.className='row';samples.style.cssText='flex-wrap:wrap;align-items:flex-start;gap:9px';
   track.observations.forEach((observation,index)=>{
    const frame=frames[observation.frameIndex],sample=document.createElement('div');sample.style.cssText='width: min(190px, 46%);border:1px solid var(--line);border-radius:8px;padding:7px';
