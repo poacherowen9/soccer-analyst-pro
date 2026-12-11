@@ -53,7 +53,7 @@ const { chromium } = require('playwright');
   if (!(await page.locator('#videoEmbed').getAttribute('src')).includes('youtube-nocookie.com/embed/dQw4w9WgXcQ')) {
     throw new Error('YouTube sharing URL was not converted to an embed URL');
   }
-  if (!(await page.locator('#videoStatus').textContent()).includes('timestamp-based event tagging is not available')) {
+  if (!(await page.locator('#videoStatus').textContent()).toLowerCase().includes('timestamp-based event tagging is not available')) {
     throw new Error('Embedded video timestamp limitation was not explained');
   }
   if (!(await page.locator('#saveEvent').isDisabled())) throw new Error('Timestamp event tagging should be disabled for embedded video');
