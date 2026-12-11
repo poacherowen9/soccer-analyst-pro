@@ -666,6 +666,7 @@ const fs = require('fs');
   if(rosterEdit.home!==7||rosterEdit.away!==6||rosterEdit.homeCount!==14)throw new Error('Practice diagram player add/remove controls did not update and persist the selected squad counts: '+JSON.stringify(rosterEdit));
   await page.locator('#generatedSession .practice-editor').first().locator('summary').click();
   await page.locator('#generatedSession .practice-editor [data-stage-field="rules"]').first().fill('QA coach-edited rule: complete three passes before switching the point of attack.');
+  await page.locator('#generatedSession .practice-editor [data-stage-save="0"]').click();
   const practiceEditorQa=await page.evaluate(()=>({rules:generatedTraining.drills[0].rules,area:generatedTraining.drills[0].area,saved:generatedTraining.inspiration.practiceEdits?.[0]}));
   if(!practiceEditorQa.rules.includes('QA coach-edited rule')||practiceEditorQa.saved?.rules!==practiceEditorQa.rules)throw new Error('Practice editor did not update the session, save coach changes, or refresh the coach plan: '+JSON.stringify(practiceEditorQa));
 
