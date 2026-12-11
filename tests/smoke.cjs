@@ -39,6 +39,8 @@ const { chromium } = require('playwright');
   await page.locator('#modalSave').click();
   const reviewed = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if (reviewed.developmentPlans[0].progress !== 50 || reviewed.developmentPlans[0].status !== 'On track' || !reviewed.developmentPlans[0].notes.includes('scanned before most receiving actions')) throw new Error('Training review did not update the linked development plan');
+  if (!reviewed.developmentPlans[0].reviews || reviewed.developmentPlans[0].reviews.length !== 1 || reviewed.developmentPlans[0].reviews[0].progress !== 50 || !reviewed.developmentPlans[0].reviews[0].notes.includes('scanned before most receiving actions')) throw new Error('Structured development review history was not saved');
+  await page.locator('#developmentPlans').getByText('Review history (1)').waitFor();
   if (!reviewed.training[0].reviewedAt) throw new Error('Training review timestamp was not saved');
 
   await page.locator('[data-page="recruiting"]').click();
