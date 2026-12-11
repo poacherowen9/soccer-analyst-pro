@@ -112,6 +112,7 @@ function parseMetricaTrackingCsv(text,sampleInterval=5){
   const bx=coordinate(r[ballCol]),by=coordinate(r[ballCol+1]);if(Number.isFinite(bx)&&Number.isFinite(by))output.push({timestamp,player_id:'ball',team:'ball',x:bx,y:by,isBall:true});
  }return output;
 }
+function trackingSide(value){const tokens=String(value??'').trim().toLowerCase().replace(/[_-]+/g,' ').split(/\s+/).filter(Boolean),ours=tokens.some(token=>['our','ours','home','1','a'].includes(token)),opponent=tokens.some(token=>['opp','opponent','opposition','away','2','b'].includes(token));return ours===opponent?'':ours?'ours':'opp'}
 function normalizeTrackingRows(rows){
  if(!Array.isArray(rows)||!rows.length)throw new Error('No tracking records found.');
  const frames=new Map();
@@ -122,10 +123,11 @@ function normalizeTrackingRows(rows){
   const scale=Math.max(Math.abs(rawX),Math.abs(rawY))<=1?100:1,x=Math.max(0,Math.min(100,rawX*scale)),y=Math.max(0,Math.min(100,rawY*scale));
   const key=String(timestamp);if(!frames.has(key))frames.set(key,{timestamp,players:[],ball:null,possessionTeam:''});
   const frame=frames.get(key);if(r.isBall||playerId.toLowerCase()==='ball'){if(frame.ball&&(Math.abs(frame.ball.x-x)>.001||Math.abs(frame.ball.y-y)>.001))throw new Error('Conflicting ball coordinates at timestamp '+timestamp+'. Keep one ball position per frame.');if(!frame.ball)frame.ball={x,y};return}
-  const player={id:playerId,label:String(r.jersey??r.number??playerId),side:/opp|opponent|away|2/.test(team)?'opp':'ours',x,y};
+  const teamSide=trackingSide(team);if(!teamSide)throw new Error('Unknown or ambiguous team value "'+team+'". Use home/ours/team 1/team A or away/opponent/team 2/team B.');
+  const possessionTeam=rawPossession?trackingSide(rawPossession):'';if(rawPossession&&!possessionTeam)throw new Error('Unknown or ambiguous possession_team value "'+rawPossession+'". Use home/ours/team 1/team A or away/opponent/team 2/team B.');
+  const player={id:playerId,label:String(r.jersey??r.number??playerId),side:teamSide,x,y};
   const duplicate=frame.players.find(existing=>existing.id===player.id&&existing.side===player.side);
   if(duplicate){if(Math.abs(duplicate.x-player.x)>.001||Math.abs(duplicate.y-player.y)>.001)throw new Error('Conflicting coordinates for player '+playerId+' at timestamp '+timestamp+'. Each player should have one position per frame.');return}
-  const possessionTeam=/opp|opponent|away|2/.test(rawPossession)?'opp':/ours|our|home|1/.test(rawPossession)?'ours':'';
   if(possessionTeam&&frame.possessionTeam&&frame.possessionTeam!==possessionTeam)throw new Error('Conflicting possession_team values at timestamp '+timestamp+'. Use one possession team per frame.');
   if(possessionTeam){frame.possessionTeam=possessionTeam;frame.possessionSource='explicit'}frame.players.push(player);
  });
