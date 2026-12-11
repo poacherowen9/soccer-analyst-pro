@@ -368,22 +368,23 @@ const fs = require('fs');
     window.splDetectionPipeline = async () => [
       {label:'goalkeeper',score:0.91,box:{xmin:10,ymin:20,xmax:25,ymax:75}},
       {label:'sports ball',score:0.82,box:{xmin:45,ymin:40,xmax:48,ymax:45}},
-      {label:'car',score:0.99,box:{xmin:60,ymin:20,xmax:90,ymax:80}}
+      {label:'car',score:0.99,box:{xmin:60,ymin:20,xmax:90,ymax:80}},
+      {label:'person',score:0.99,box:{xmin:-4,ymin:10,xmax:20,ymax:70}}
     ];
     document.getElementById('runFrameDetection').disabled = false;
   });
   await page.locator('#runFrameDetection').click();
   await page.waitForFunction(() => document.getElementById('detectionResults').textContent.includes('1 person detections'));
   const detectionSummary = await page.locator('#detectionResults').innerText();
-  if (!detectionSummary.includes('1 sports-ball detections') || !detectionSummary.includes('people visible in 1/1 frames') || !detectionSummary.includes('ball visible in 1/1 frames') || await page.locator('#frameSampleGallery .detection-box').count() !== 2) throw new Error('Browser-local detection did not filter, render, and report person/ball coverage correctly');
+  if (!detectionSummary.includes('1 sports-ball detections') || !detectionSummary.includes('people visible in 1/1 frames') || !detectionSummary.includes('ball visible in 1/1 frames') || !detectionSummary.includes('2 invalid, unsupported or low-confidence output(s) rejected') || await page.locator('#frameSampleGallery .detection-box').count() !== 2) throw new Error('Browser-local detection did not filter, render, and report person/ball coverage correctly');
   const calibratedRoleRows=await page.evaluate(()=>{const originalFrames=window.splSampledFrames;window.splPitchCalibration={frameIndex:0,homography:[1,0,0,0,1,0,0,0]};window.splDetectionCameraShifts=[{dxPercent:0,dyPercent:0}];window.splSampledFrames=[{sec:1,detections:[{label:'person',role:'person',trackletId:'T1',score:.9,box:{xmin:10,xmax:20,ymin:10,ymax:30}}]}];window.splTrackletTeams={T1:'ours'};window.splTrackletRoles={T1:'goalkeeper'};window.splTrackletAssignments={};window.splTrackletCustomLabels={};window.splTrackletTeamSources={};db.players=db.players||[];const result=buildCalibratedVideoTrackingData().rows[1];window.splSampledFrames=originalFrames;return result});
   if(calibratedRoleRows[9]!=='goalkeeper')throw new Error('Coach-reviewed role was lost in calibrated tracking CSV');
   const resolvedCoachRoles=await page.evaluate(()=>[{label:'person',trackletId:'T1'},{label:'person',trackletId:'T2'},{label:'sports ball'}].map(d=>resolveTrackletRole(d,{T1:'goalkeeper',T2:'referee'})));
   if(resolvedCoachRoles.join(',')!=='goalkeeper,referee,ball')throw new Error('Coach-reviewed tracklet roles were not resolved into exports');
   const roleOverlayLabels=await page.evaluate(()=>[{label:'person',trackletId:'T1'},{label:'person',trackletId:'T2'},{label:'sports ball'}].map(d=>d.label==='person'?resolveTrackletRole(d,{T1:'goalkeeper',T2:'referee'}):'Ball'));
   if(roleOverlayLabels.join(',')!=='goalkeeper,referee,Ball')throw new Error('Coach-reviewed roles were not represented in detection overlays');
-  const normalizedFootballClasses=await page.evaluate(()=>[{label:'player',score:0.9},{label:'goalkeeper',score:0.8},{label:'referee',score:0.7},{label:'ball',score:0.6},{label:'car',score:0.99}].map(normalizeFootballDetection));
-  if(normalizedFootballClasses.slice(0,4).map(d=>d.label+':'+d.role).join(',')!=='person:player,person:goalkeeper,person:referee,sports ball:ball'||normalizedFootballClasses[4]!==null)throw new Error('Football-specific detector classes were not normalized into trackable people and balls');
+  const normalizedFootballClasses=await page.evaluate(()=>[{label:'player',score:0.9,box:{xmin:10,ymin:10,xmax:20,ymax:40}},{label:'goalkeeper',score:0.8,box:{xmin:20,ymin:10,xmax:30,ymax:40}},{label:'referee',score:0.7,box:{xmin:30,ymin:10,xmax:40,ymax:40}},{label:'ball',score:0.6,box:{xmin:40,ymin:10,xmax:45,ymax:15}},{label:'car',score:0.99,box:{xmin:50,ymin:10,xmax:60,ymax:40}},{label:'person',score:1.2,box:{xmin:10,ymin:10,xmax:20,ymax:40}},{label:'person',score:0.9,box:{xmin:10,ymin:10,xmax:10,ymax:40}}].map(normalizeFootballDetection));
+  if(normalizedFootballClasses.slice(0,4).map(d=>d.label+':'+d.role).join(',')!=='person:player,person:goalkeeper,person:referee,sports ball:ball'||normalizedFootballClasses.slice(4).some(d=>d!==null))throw new Error('Detector normalization did not reject unsupported classes, invalid confidence, or zero-area boxes');
   const syntheticCoverage=await page.evaluate(()=>summarizeFrameDetectionCoverage([{detections:[{label:'person'},{label:'sports ball'}]},{detections:[],detectionError:'test inference failure'},{detections:[{label:'person'}]}]));
   if(syntheticCoverage.totalFrames!==3||syntheticCoverage.framesWithPeople!==2||syntheticCoverage.framesWithBall!==1||syntheticCoverage.failedFrames!==1)throw new Error('Detection coverage summary did not distinguish empty frames from failed inference: '+JSON.stringify(syntheticCoverage));
   const detectionExportPromise=page.waitForEvent('download');
