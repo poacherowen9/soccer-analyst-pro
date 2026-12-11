@@ -35,7 +35,7 @@ const fs = require('fs');
   await page.locator('#dpReviewDate').fill('2027-01-08');
   await page.locator('#modalSave').click();
   await page.locator('#developmentPlans').getByText('Scanning before receiving').waitFor();
-  const playerFormPage = await page.context().newPage();
+  const playerFormPage = await browser.newPage();
   await playerFormPage.goto('http://127.0.0.1:4173/player-idp.html', {waitUntil:'networkidle'});
   await playerFormPage.locator('#playerName').fill('QA Test Player');
   await playerFormPage.locator('#team').selectOption("Men's");
