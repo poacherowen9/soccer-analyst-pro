@@ -109,11 +109,15 @@ const { chromium } = require('playwright');
   await page.locator('#reportMatch').selectOption(reportMatchValue);
   await page.locator('#makeReport').click();
   const reportHeaders = await page.locator('#report th').allTextContents();
-  const reportRowCount = await page.locator('#report tbody tr').count();
-  const reportCellCount = reportRowCount ? await page.locator('#report table tr').nth(1).locator('td').count() : 0;
-  if (!reportHeaders.includes('Assist') || reportCellCount !== 8) {
-    const details = await page.locator('#report').innerText();
-    throw new Error('Match report columns do not align with event rows: ' + JSON.stringify({reportHeaders,reportRowCount,reportCellCount,details}));
+  const timelineTable = page.locator('#report table').last();
+  const reportRowCount = await timelineTable.locator('tr').count();
+  const reportCellCount = reportRowCount > 1 ? await timelineTable.locator('tr').nth(1).locator('td').count() : 0;
+  const reportText = await page.locator('#report').innerText();
+  for (const section of ['Complete match analysis','Match snapshot','Team and opposition event comparison','Event and phase profile','Individual player contributions','Shot map','Key moments and video timeline','Next training priorities','Data coverage and limitations']) {
+    if (!reportText.includes(section)) throw new Error('Complete match report is missing section: ' + section);
+  }
+  if (!reportHeaders.includes('Assist') || reportCellCount !== 10 || !reportText.includes('Shots tagged')) {
+    throw new Error('Match report timeline or analysis sections did not render correctly: ' + JSON.stringify({reportHeaders,reportRowCount,reportCellCount,reportText}));
   }
 
   await page.reload({ waitUntil: 'networkidle' });
