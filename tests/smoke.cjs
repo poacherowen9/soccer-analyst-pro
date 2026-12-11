@@ -257,6 +257,31 @@ const { chromium } = require('playwright');
   if (updatedMatchdays.length !== 1 || updatedMatchdays[0].id !== matchdayRecord.id || updatedMatchdays[0].postNotes !== 'Updated post-match review') throw new Error('Editing matchday created a duplicate or failed to update the record');
   await page.locator('[data-page="tactics"]').click();
 
+  // Training load and availability uses duration x session RPE and flags trends for coach review only.
+  await page.locator('[data-page="physical"]').click();
+  await page.locator('#loadPlayer').selectOption(qaMatchdayPlayer);
+  await page.locator('#loadDate').fill('2026-12-04');
+  await page.locator('#loadActivity').selectOption('Training');
+  await page.locator('#loadDuration').fill('45');
+  await page.locator('#loadRpe').fill('4');
+  await page.locator('#loadMinutes').fill('0');
+  await page.locator('#loadAttendance').selectOption('Present');
+  await page.locator('#loadAvailability').selectOption('Available');
+  await page.locator('#loadNotes').fill('Normal recovery response after training');
+  await page.locator('#saveLoadEntry').click();
+  await page.locator('#loadDate').fill('2026-12-11');
+  await page.locator('#loadActivity').selectOption('Match');
+  await page.locator('#loadDuration').fill('90');
+  await page.locator('#loadRpe').fill('8');
+  await page.locator('#loadMinutes').fill('30');
+  await page.locator('#loadAvailability').selectOption('Modified');
+  await page.locator('#loadNotes').fill('Player reported heavy legs; monitor response');
+  await page.locator('#saveLoadEntry').click();
+  const loadRecords = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).loadEntries);
+  if (loadRecords.length !== 2 || loadRecords[0].load !== 720 || loadRecords[0].minutesPlayed !== 30 || loadRecords[0].availability !== 'Modified') throw new Error('Training load entry did not calculate or persist duration, RPE, minutes and availability');
+  if (!(await page.locator('#loadOverview').innerText()).includes('Review context')) throw new Error('Week-on-week workload increase was not flagged for coach review');
+  await page.locator('[data-page="tactics"]').click();
+
   // Tactical board: formation changes, saves, and persists a complete lineup.
   await page.locator('[data-page="tactics"]').click();
   await page.locator('#formation').selectOption('4-2-3-1');
