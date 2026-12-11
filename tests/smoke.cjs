@@ -436,6 +436,8 @@ const fs = require('fs');
   await page.locator('#runFrameDetection').click();
   await page.waitForFunction(() => document.querySelector('#detectionStatus')?.textContent?.startsWith('Detection complete.'));
   if (await page.locator('#associateTracklets').isDisabled()) throw new Error('Short-gap tracklet association was not enabled after frame detection');
+  const roleCompatibilityQa=await page.evaluate(()=>({same:compatibleTrackletRole('goalkeeper','goalkeeper'),generic:compatibleTrackletRole('person','goalkeeper'),keeperVsRef:compatibleTrackletRole('goalkeeper','referee'),playerVsRef:compatibleTrackletRole('player','referee')}));
+  if(!roleCompatibilityQa.same||!roleCompatibilityQa.generic||roleCompatibilityQa.keeperVsRef||roleCompatibilityQa.playerVsRef)throw new Error('Tracklet role compatibility allowed incompatible explicit roles to merge: '+JSON.stringify(roleCompatibilityQa));
   const optimalAssignment=await page.evaluate(()=>minimumCostTrackAssignment([[.1,.2],[.11,.9]],.5));
   if(JSON.stringify(optimalAssignment)!=='[1,0]') throw new Error('Tracklet matcher did not find the globally lower-cost one-to-one assignment: '+JSON.stringify(optimalAssignment));
   const cameraMotionQa=await page.evaluate(async()=>{
