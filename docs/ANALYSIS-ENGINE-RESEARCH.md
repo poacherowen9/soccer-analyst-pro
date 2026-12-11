@@ -313,3 +313,39 @@ Reference:
 - Do not use Hugging Face managed compute, inference providers, or any paid/usage-metered endpoint.
 - Do not add this soccer-specific model candidate or claim soccer-specific detection is working until its ONNX/runtime compatibility, model size, inference latency, memory, and accuracy on permitted match footage have all been checked. The generic COCO frame detector is already available experimentally, but it is not a soccer-specific tracking system.
 - Continue to preserve unknown identities when the detector cannot confidently distinguish players. Detection boxes alone do not provide persistent player identity, team assignment, pitch coordinates or tactical formation.
+
+
+## 14. SportsMOT fine-tuned YOLOv26m candidate review
+
+Reviewed 11 December 2026.
+
+A newly surfaced Hugging Face model, `HLouy/yolov26m-sportsmot-football`, is declared Apache-2.0 and reports fine-tuning on SportsMOT. Its model card reports validation mAP50 0.9705, mAP50-95 0.8377, precision 0.9395 and recall 0.9416. These are the model author's reported validation results, not independently reproduced Soccer Performance Lab benchmarks.
+
+Sources:
+- Model card: https://huggingface.co/HLouy/yolov26m-sportsmot-football
+- Model files: https://huggingface.co/HLouy/yolov26m-sportsmot-football/tree/main
+- SportsMOT official project: https://github.com/MCG-NJU/SportsMOT
+- SportsMOT paper: https://openaccess.thecvf.com/content/ICCV2023/papers/Cui_SportsMOT_A_Large_Multi-Object_Tracking_Dataset_in_Multiple_Sports_Scenes_ICCV_2023_paper.pdf
+
+### Potential value
+
+SportsMOT contains 240 clips across basketball, football/soccer and volleyball, with over 150,000 frames and 1.6 million annotated boxes. It is designed around sports player tracking, including rapid motion, camera movement, occlusion and visually similar players. The football subset provides relevant outdoor pitch examples. The model is therefore a more relevant player-detection candidate than a generic COCO person model.
+
+### Limitations and license caution
+
+- The published model repository is about 89.7 MB and the `best.pt` checkpoint is about 44.1 MB. The repository does not provide a ready-to-use ONNX export. The checkpoint is a PyTorch pickle with Ultralytics module imports, so it must not be loaded from an untrusted source in the browser.
+- The card's reported inference speed is TensorRT/FP16 on GPU, not browser CPU/WASM performance. The model is YOLOv26m, which is materially heavier than the current 19–25 MB quantized RF-DETR Nano baseline.
+- The SportsMOT dataset is licensed CC BY-NC 4.0 according to its public dataset card, and the official project says not to redistribute the dataset without written permission. The model repository declares Apache-2.0, but the training-data terms create a provenance/licensing question that must be resolved before the checkpoint is redistributed or used commercially. A model-card license alone does not settle upstream data rights.
+- SportsMOT's official dataset description says the selected clips contain no abrupt viewpoint switches and use overhead/continuous game views. That is useful for tactical-camera footage but does not demonstrate robustness to broadcast close-ups, replays or rapid director cuts.
+- SportsMOT's target is players on the field/court, not referees, coaches, spectators or the ball. This candidate does not replace a separate ball detector or referee classifier.
+
+### Decision
+
+Keep this as a research candidate only. Do not bundle the checkpoint, download it automatically, or claim production soccer tracking. Before reconsidering:
+1. Resolve whether the checkpoint can be used and redistributed under the declared terms given the SportsMOT CC BY-NC data.
+2. Obtain or create a reproducible ONNX export from a trusted environment and inspect the model graph and preprocessing contract.
+3. Benchmark browser WebGPU and CPU/WASM memory and latency on ordinary devices.
+4. Evaluate on authorized clips from both tactical and broadcast cameras, including occlusion, close-ups and camera cuts.
+5. Measure player detection recall/precision and tracking HOTA, IDF1, ID switches and fragmentation against ground truth.
+
+Until those checks pass, retain the current generic COCO detector as an experimental frame-level baseline and the provider tracking-data importer as the route to actual player coordinates.
