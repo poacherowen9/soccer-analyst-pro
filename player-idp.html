@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player Self-Assessment | Soccer Performance Lab</title>
+<style>
+:root{--navy:#101a2c;--blue:#2864e8;--bg:#f2f5f9;--ink:#192337;--muted:#6c788c;--line:#e2e8f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,Arial}
+header{background:var(--navy);color:#fff;padding:22px max(18px,calc((100% - 960px)/2))}
+header small{color:#b7c5da}main{max-width:960px;margin:24px auto;padding:0 16px 40px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:15px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:0 0 8px}
+.muted,.hint{color:var(--muted);font-size:13px}.notice{background:#fff7e8;border:1px solid #f2dfb6;border-radius:9px;padding:12px;color:#76531c;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:grid;gap:5px;margin-bottom:12px}label{font-weight:700;font-size:12px;color:#536177}
+input,select,textarea{width:100%;border:1px solid #d8e0ea;border-radius:8px;padding:10px;background:#fff;color:var(--ink);font:inherit}
+textarea{min-height:80px;resize:vertical}.corner{border:1px solid var(--line);border-radius:9px;padding:12px;margin:8px 0}
+.skill{display:grid;grid-template-columns:1.2fr .7fr 1.5fr;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #edf0f4}.skill:last-child{border:0}
+.btn{border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:#fff;font:inherit;font-weight:700;cursor:pointer}.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}.actions{display:flex;gap:8px;flex-wrap:wrap}.scale{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.scale span{background:#f1f4f8;padding:5px 8px;border-radius:6px;font-size:12px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.skill{grid-template-columns:1fr 1fr}.skill .skill-note{grid-column:1/-1}}
+@media print{body{background:#fff}header{background:#fff;color:#000;padding:10px 0;border-bottom:1px solid #ccc}header small{color:#555}main{max-width:none;margin:0;padding:0}.card{break-inside:avoid;box-shadow:none}.actions,.notice a{display:none!important}input,select,textarea{border:0;border-bottom:1px solid #aaa;border-radius:0;padding:4px 0}}
+</style>
+</head>
+<body>
+<header><h1>Player Self-Assessment</h1><small>Soccer Performance Lab • Player voice and reflection</small></header>
+<main>
+<div class="notice"><b>This form is private until you choose to share it.</b> Your answers stay in this browser while you complete the form. When finished, select <b>Download response</b> and send the JSON file to your coach. This static page does not upload or automatically submit your answers.</div>
+<section class="card">
+<h2>Player profile</h2>
+<div class="grid">
+<div class="field"><label for="playerName">Player name</label><input id="playerName" required placeholder="Your name"></div>
+<div class="field"><label for="team">Team</label><select id="team"><option value="">Select team</option><option>Men's</option><option>Women's</option><option>Other</option></select></div>
+<div class="field"><label for="position">Primary position</label><select id="position" required><option value="">Select position</option><option>Goalkeeper</option><option>Centre Back</option><option>Fullback</option><option>Wingback</option><option>Defensive Midfielder</option><option>Central Midfielder</option><option>Attacking Midfielder</option><option>Winger</option><option>Striker</option><option>Other</option></select></div>
+<div class="field"><label for="secondaryPosition">Other position(s)</label><input id="secondaryPosition" placeholder="Optional"></div>
+<div class="field"><label for="preferredFoot">Preferred foot</label><select id="preferredFoot"><option value="">Select</option><option>Right</option><option>Left</option><option>Both</option></select></div>
+<div class="field"><label for="reviewDate">Review date</label><input id="reviewDate" type="date"></div>
+</div>
+</section>
+<section class="card">
+<h2>Rate yourself across the four corners</h2>
+<p class="muted">Think about the level required for your age group and standard of competition, not how you compare with teammates. Choose the rating that best reflects your current level. Be honest. This is a starting point for a useful conversation.</p>
+<div class="scale"><span>1 • Developing</span><span>2 • Emerging</span><span>3 • Competent</span><span>4 • Strong</span><span>5 • Excellent</span></div>
+<div class="grid">
+<div class="corner"><h3>Technical</h3><p class="muted">First touch, passing, ball control, dribbling, finishing and execution.</p><div class="field"><label for="cornerTechnical">Your rating (1–5)</label><select id="cornerTechnical" required><option value="">Choose rating</option><option value="1">1 • Developing</option><option value="2">2 • Emerging</option><option value="3">3 • Competent</option><option value="4">4 • Strong</option><option value="5">5 • Excellent</option></select></div></div>
+<div class="corner"><h3>Tactical</h3><p class="muted">Scanning, awareness, positioning, decisions, understanding and adapting to the game.</p><div class="field"><label for="cornerTactical">Your rating (1–5)</label><select id="cornerTactical" required><option value="">Choose rating</option><option value="1">1 • Developing</option><option value="2">2 • Emerging</option><option value="3">3 • Competent</option><option value="4">4 • Strong</option><option value="5">5 • Excellent</option></select></div></div>
+<div class="corner"><h3>Physical</h3><p class="muted">Speed, acceleration, agility, strength, endurance, coordination and movement.</p><div class="field"><label for="cornerPhysical">Your rating (1–5)</label><select id="cornerPhysical" required><option value="">Choose rating</option><option value="1">1 • Developing</option><option value="2">2 • Emerging</option><option value="3">3 • Competent</option><option value="4">4 • Strong</option><option value="5">5 • Excellent</option></select></div></div>
+<div class="corner"><h3>Psychological and social</h3><p class="muted">Confidence, focus, resilience, coachability, communication, leadership and teamwork.</p><div class="field"><label for="cornerPsychosocial">Your rating (1–5)</label><select id="cornerPsychosocial" required><option value="">Choose rating</option><option value="1">1 • Developing</option><option value="2">2 • Emerging</option><option value="3">3 • Competent</option><option value="4">4 • Strong</option><option value="5">5 • Excellent</option></select></div></div>
+</div>
+</section>
+<section class="card">
+<h2>Position-specific skills</h2>
+<p class="muted">Choose a rating for each skill that fits your position. These are self-ratings, not coach ratings. Use the comments to explain your choice or give an example.</p>
+<div id="positionSkills" class="muted">Choose your primary position to load the skill list.</div>
+</section>
+<section class="card">
+<h2>Your voice and goals</h2>
+<div class="field"><label for="strengths">What are your biggest strengths? What makes you feel confident?</label><textarea id="strengths" placeholder="Think about the things you do well and enjoy doing."></textarea></div>
+<div class="field"><label for="improvement">What do you most want to improve?</label><textarea id="improvement" placeholder="Be specific about the parts of your game you want to develop."></textarea></div>
+<div class="grid">
+<div class="field"><label for="shortGoal">My short-term goal (next 4–6 weeks)</label><textarea id="shortGoal"></textarea></div>
+<div class="field"><label for="longGoal">My longer-term goal (this season / next year)</label><textarea id="longGoal"></textarea></div>
+<div class="field"><label for="learningStyle">How do I learn best?</label><textarea id="learningStyle" placeholder="Demonstrations, repetition, video, feedback, questions, game situations..."></textarea></div>
+<div class="field"><label for="supportNeeded">What support do I need from my coach or teammates?</label><textarea id="supportNeeded"></textarea></div>
+<div class="field"><label for="enjoyment">What do I enjoy most about playing and training?</label><textarea id="enjoyment"></textarea></div>
+<div class="field"><label for="proud">What am I most proud of this season?</label><textarea id="proud"></textarea></div>
+</div>
+<div class="grid">
+<div class="field"><label for="confidence">Confidence in my game right now (1–5)</label><select id="confidence"><option value="">Not rated</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
+<div class="field"><label for="enjoymentRating">Enjoyment of training right now (1–5)</label><select id="enjoymentRating"><option value="">Not rated</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
+</div>
+</section>
+<section class="card">
+<h2>Finish and share with your coach</h2>
+<p class="muted">Your response is not sent automatically. Download the JSON response and return it to your coach. Your coach can import it into the matching development plan to compare player and coach ratings.</p>
+<div class="actions"><button class="btn primary" id="downloadResponse">Download response</button><button class="btn" id="printResponse">Print / Save PDF</button><a class="btn" href="./">Back to Soccer Performance Lab</a></div>
+<p id="status" class="hint" role="status" aria-live="polite"></p>
+</section>
+</main>
+<script>
+const scaleLabels={1:'Developing',2:'Emerging',3:'Competent',4:'Strong',5:'Excellent'};
+function skillsFor(position){let p=String(position||'').toLowerCase();if(/goalkeeper|keeper|gk/.test(p))return ['Shot stopping and reactions','Handling and catching','1v1 decision making','Crosses and command of area','Distribution with feet and hands','Starting position and set position'];if(/full.?back|wing.?back|left back|right back/.test(p))return ['1v1 defending and recovery','Receiving and playing forward','Overlapping / underlapping runs','Crossing and cutbacks','Defensive positioning','Transition decisions'];if(/centre.?back|center.?back|central defender/.test(p))return ['1v1 defending','Aerial duels and timing','Anticipation and interceptions','Defensive line management','Build-up passing','Recovery and cover defending'];if(/wing/.test(p))return ['1v1 attacking and dribbling','Runs in behind','Crossing and final pass','Finishing in the box','Pressing and recovery','Final-third decisions'];if(/midfield|holding/.test(p))return ['Scanning and awareness','Receiving under pressure','Passing range and weight','Tempo and decision making','Defensive coverage','Transition decisions'];if(/forward|striker|attacker/.test(p))return ['Movement and creating separation','Finishing and shot selection','Link-up and hold-up play','1v1 attacking','Pressing and defensive work','Final-third decisions'];return ['First touch and receiving','Passing and ball progression','Scanning and awareness','1v1 attacking and defending','Decision making','Work rate and communication']}
+function renderSkills(){let host=document.getElementById('positionSkills'),skills=skillsFor(document.getElementById('position').value);if(!document.getElementById('position').value){host.textContent='Choose your primary position to load the skill list.';return}host.innerHTML=skills.map((skill,i)=>'<div class="skill"><b>'+skill+'</b><select id="skillRating'+i+'"><option value="">Not rated</option>'+[1,2,3,4,5].map(n=>'<option value="'+n+'">'+n+' • '+scaleLabels[n]+'</option>').join('')+'</select><input class="skill-note" id="skillNote'+i+'" placeholder="Your example or comment"></div>').join('')}
+function downloadResponse(){let name=document.getElementById('playerName').value.trim(),position=document.getElementById('position').value;if(!name||!position){alert('Enter your name and choose your primary position first.');return}let skills=skillsFor(position),positionSkills={},positionSkillNotes={};skills.forEach((s,i)=>{let v=document.getElementById('skillRating'+i).value;positionSkills[s]=v?Number(v):null;positionSkillNotes[s]=document.getElementById('skillNote'+i).value.trim()});let response={type:'spl-player-self-assessment',version:1,playerName:name,team:document.getElementById('team').value,position,secondaryPosition:document.getElementById('secondaryPosition').value.trim(),preferredFoot:document.getElementById('preferredFoot').value,date:document.getElementById('reviewDate').value,cornerRatings:{technical:Number(document.getElementById('cornerTechnical').value)||null,tactical:Number(document.getElementById('cornerTactical').value)||null,physical:Number(document.getElementById('cornerPhysical').value)||null,psychosocial:Number(document.getElementById('cornerPsychosocial').value)||null},positionSkills,positionSkillNotes,reflection:{strengths:document.getElementById('strengths').value.trim(),improvement:document.getElementById('improvement').value.trim(),shortGoal:document.getElementById('shortGoal').value.trim(),longGoal:document.getElementById('longGoal').value.trim(),learningStyle:document.getElementById('learningStyle').value.trim(),supportNeeded:document.getElementById('supportNeeded').value.trim(),enjoyment:document.getElementById('enjoyment').value.trim(),proud:document.getElementById('proud').value.trim(),confidence:document.getElementById('confidence').value,enjoymentRating:document.getElementById('enjoymentRating').value},completedAt:new Date().toISOString()};let blob=new Blob([JSON.stringify(response,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a'),slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'player';a.href=url;a.download='player-self-assessment-'+slug+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);document.getElementById('status').textContent='Response downloaded. Send the JSON file to your coach for import.'}
+document.getElementById('position').addEventListener('change',renderSkills);document.getElementById('downloadResponse').addEventListener('click',downloadResponse);document.getElementById('printResponse').addEventListener('click',()=>window.print());document.getElementById('reviewDate').value=new Date().toISOString().slice(0,10);
+</script>
+</body>
+</html>
