@@ -394,8 +394,10 @@ async function associateFrameDetections(){
 function trackletIdentityOverlap(track,allTracks=window.splDetectionTracks||[]){const playerId=window.splTrackletAssignments?.[track.id];if(!playerId)return[];const frames=new Set((track.observations||[]).map(o=>Number(o.frameIndex)).filter(Number.isFinite));if(!frames.size)return[];return allTracks.filter(other=>other&&other.id!==track.id&&window.splTrackletAssignments?.[other.id]===playerId&&(other.observations||[]).some(o=>frames.has(Number(o.frameIndex)))).map(other=>other.id).sort();}
 function trackletRelinkCandidates(track,allTracks=window.splDetectionTracks||[]){
  const validBox=b=>{if(!b)return false;const values=['xmin','ymin','xmax','ymax'].map(k=>Number(b[k]));return values.every(Number.isFinite)&&values[2]>values[0]&&values[3]>values[1]&&values.every(v=>v>=0&&v<=100)};
- const obs=(track.observations||[]).slice().filter(o=>Number.isFinite(Number(o.timestampSeconds))).sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
- if(!obs.length)return[];
+ const hasTime=o=>o&&o.timestampSeconds!==null&&o.timestampSeconds!==undefined&&String(o.timestampSeconds).trim()!==''&&Number.isFinite(Number(o.timestampSeconds));
+ const obs=(track.observations||[]).slice();
+ if(!obs.length||obs.some(o=>!hasTime(o)))return[];
+ obs.sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
  const last=obs[obs.length-1],prior=obs.length>1?obs[obs.length-2]:null,box=last.boxPercent||{};
  if(!validBox(box))return[];
  const center=b=>({x:(Number(b.xmin)+Number(b.xmax))/2,y:(Number(b.ymin)+Number(b.ymax))/2}),size=b=>({w:Number(b.xmax)-Number(b.xmin),h:Number(b.ymax)-Number(b.ymin)});
@@ -403,8 +405,9 @@ function trackletRelinkCandidates(track,allTracks=window.splDetectionTracks||[])
  if(prior&&validBox(prior.boxPercent)){const p=center(prior.boxPercent),dt=Number(last.timestampSeconds)-Number(prior.timestampSeconds);if(dt>0){vx=(c.x-p.x)/dt;vy=(c.y-p.y)/dt;}}
  const currentPlayer=window.splTrackletAssignments?.[track.id],currentTeam=window.splTrackletTeams?.[track.id],currentRole=window.splTrackletRoles?.[track.id]||track.role;
  return allTracks.filter(other=>other&&other.id!==track.id).map(other=>{
-  const os=(other.observations||[]).slice().filter(o=>Number.isFinite(Number(o.timestampSeconds))).sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
-  if(!os.length)return null;
+  const os=(other.observations||[]).slice();
+  if(!os.length||os.some(o=>!hasTime(o)))return null;
+  os.sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
   const first=os[0],gap=Number(first.timestampSeconds)-Number(last.timestampSeconds);
   if(!Number.isFinite(gap)||gap<=0||gap>12||!validBox(first.boxPercent))return null;
   const firstFrame=Number(first.frameIndex),lastFrame=Number(last.frameIndex);
