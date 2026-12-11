@@ -606,6 +606,7 @@ const fs = require('fs');
   if (await page.locator('#generatedSession').getByText('Goalkeeper involvement').count() !== 1 || await page.locator('#generatedSession').getByText('Success looks like').count() !== 1) throw new Error('Coaching detail cards were not rendered');
   const deliveryPanel=page.locator('#sessionDeliveryPanel');
   if(await deliveryPanel.count()!==1||await deliveryPanel.locator('[data-delivery-setup]').count()!==5||await deliveryPanel.locator('[data-delivery-stage]').count()!==4)throw new Error('Session delivery workspace did not render its complete setup and practice checklists');
+  if(await page.locator('#generatedSession .coach-sequence article').count()!==5||await page.locator('#generatedSession .coach-points li').count()!==3||!(await page.locator('#generatedSession .coach-transition').innerText()).includes('Bridge into'))throw new Error('Practice-by-practice coaching sequence, key points or transition cue did not render');
   await deliveryPanel.locator('[data-delivery-setup="readiness"]').check();
   await deliveryPanel.locator('[data-delivery-setup="equipment"]').check();
   await deliveryPanel.locator('[data-delivery-stage="0"]').check();
@@ -619,7 +620,8 @@ const fs = require('fs');
   page.once('dialog',dialog=>dialog.accept());
   await deliveryPanel.locator('#saveDeliveryRecord').click();
   const savedDelivery=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')).training.find(t=>t.title==='Press as a connected unit'&&t.delivery?.savedAt));
-  if(!savedDelivery||savedDelivery.delivery.attendance!==14||savedDelivery.delivery.actualMinutes!==78||!savedDelivery.delivery.setup.readiness||!savedDelivery.delivery.setup.equipment||!savedDelivery.delivery.stages[0].completed||!savedDelivery.delivery.stages[0].observation.includes('central lane')||!savedDelivery.delivery.wentWell.includes('pressed together')||!savedDelivery.delivery.improve.includes('far-side')||!savedDelivery.delivery.nextPriority.includes('recovery'))throw new Error('Coach delivery record did not persist the checklist, stage observations and post-session review: '+JSON.stringify(savedDelivery?.delivery));
+  if(!savedDelivery||savedDelivery.delivery.attendance!==14||savedDelivery.delivery.actualMinutes!==78||!savedDelivery.delivery.setup.readiness||!savedDelivery.delivery.setup.equipment||!savedDelivery.delivery.stages[0].completed||!savedDelivery.delivery.stages[0].observation.includes('central lane')||!savedDelivery.delivery.wentWell.includes('pressed together')||!savedDelivery.delivery.improve.includes('far-side')||!savedDelivery.delivery.nextPriority.includes('recovery')||savedDelivery.delivery.history?.length!==1||savedDelivery.delivery.history[0].completedStages!==1)throw new Error('Coach delivery record did not persist the checklist, stage observations, review and review history: '+JSON.stringify(savedDelivery?.delivery));
+  if(!(await page.locator('#trainingList .delivery-history').count()))throw new Error('Saved session library did not show its delivery history');
 
   await page.locator('#walkNext').click();
   if (!(await page.locator('#walkStepLabel').textContent()).includes('Step 2')) throw new Error('Animated drill walkthrough did not advance to the next step');
