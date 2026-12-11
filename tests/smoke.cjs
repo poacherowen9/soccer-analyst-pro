@@ -636,6 +636,25 @@ const fs = require('fs');
   const practiceDiagramTypes=await page.locator('#generatedSession .practice-diagram').evaluateAll(nodes=>nodes.map(node=>node.dataset.diagramType));
   const expectedPracticeDiagramTypes=['6v6 • 2-2-2 block','8v8 • 2-4-2 block','4-4-2 vs 4-3-3','11v11 • 4-4-2 transfer'];
   if(practiceDiagramTypes.length!==4||expectedPracticeDiagramTypes.some((type,index)=>practiceDiagramTypes[index]!==type))throw new Error('Professional practice sequence did not render its four formation-specific tactical diagrams: '+JSON.stringify(practiceDiagramTypes));
+  const diagramEditQa=await page.evaluate(()=>{
+    const diagram=document.querySelector('#generatedSession .practice-diagram'),toggle=diagram.querySelector('.diagram-edit-toggle'),svg=diagram.querySelector('svg'),marker=svg.querySelector('[data-player-team="home"][data-player-index="0"]');
+    toggle.click();
+    const rect=svg.getBoundingClientRect(),down=new PointerEvent('pointerdown',{bubbles:true,pointerId:7,clientX:rect.left+marker.cx.baseVal.value/100*rect.width,clientY:rect.top+marker.cy.baseVal.value/100*rect.height});
+    marker.dispatchEvent(down);
+    svg.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:7,clientX:rect.left+35/100*rect.width,clientY:rect.top+42/100*rect.height}));
+    svg.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:7}));
+    return {enabled:toggle.getAttribute('aria-pressed'),stored:generatedTraining.inspiration.diagramEdits?.[0]?.home?.[0],circleX:marker.getAttribute('cx'),circleY:marker.getAttribute('cy')};
+  });
+  if(diagramEditQa.enabled!=='true'||!diagramEditQa.stored||Math.abs(diagramEditQa.stored[0]-35)>1||Math.abs(diagramEditQa.stored[1]-42)>1)throw new Error('Editable practice diagram did not save the moved player coordinates: '+JSON.stringify(diagramEditQa));
+  await page.locator('#sbPlayers').fill('18');
+  await page.locator('#sbDuration').fill('75');
+  await page.locator('#generateSession').click();
+  const persistedDiagramEdit=await page.evaluate(()=>({saved:generatedTraining.inspiration.diagramEdits?.[0]?.home?.[0],rendered:document.querySelector('#generatedSession .practice-diagram svg [data-player-team="home"][data-player-index="0"]')?.getAttribute('cx')}));
+  if(!persistedDiagramEdit.saved||Math.abs(persistedDiagramEdit.saved[0]-35)>1||Math.abs(Number(persistedDiagramEdit.rendered)-35)>1)throw new Error('Practice diagram player edit did not persist through session regeneration: '+JSON.stringify(persistedDiagramEdit));
+  await page.locator('#generatedSession .practice-diagram').first().locator('.diagram-reset').click();
+  const resetDiagram=await page.evaluate(()=>({saved:generatedTraining.inspiration.diagramEdits?.[0],x:document.querySelector('#generatedSession .practice-diagram svg [data-player-team="home"][data-player-index="0"]')?.getAttribute('cx')}));
+  if(resetDiagram.saved||Number(resetDiagram.x)!==22)throw new Error('Reset did not restore the original practice diagram layout: '+JSON.stringify(resetDiagram));
+
   await page.locator('#sbPlayers').fill('18');
   await page.locator('#sbDuration').fill('75');
   await page.locator('#generateSession').click();
