@@ -994,7 +994,7 @@ const fs = require('fs');
   const reportRowCount = await timelineTable.locator('tr').count();
   const reportCellCount = reportRowCount > 1 ? await timelineTable.locator('tr').nth(1).locator('td').count() : 0;
   const reportText = await page.locator('#report').innerText();
-  for (const section of ['Complete match analysis','Match snapshot','Team and opposition event comparison','Event and phase profile','Individual player contributions','Shot map','Key moments and video timeline','Saved video clips','Next training priorities','Data coverage and limitations']) {
+  for (const section of ['Complete match analysis','Match snapshot','Team and opposition event comparison','Event and phase profile','Build-up & defensive organization evidence','events tagged in a Build-up phase','tagged defensive actions','Individual player contributions','Shot map','Key moments and video timeline','Saved video clips','Next training priorities','Data coverage and limitations']) {
     if (!reportText.includes(section)) throw new Error('Complete match report is missing section: ' + section);
   }
   if (!reportHeaders.includes('Assist') || reportCellCount !== 10 || !/shots tagged/i.test(reportText) || !reportText.includes('QA attacking transition')) {
