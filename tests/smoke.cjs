@@ -648,14 +648,24 @@ const fs = require('fs');
     return {enabled:toggle.getAttribute('aria-pressed'),stored:generatedTraining.inspiration.diagramEdits?.[0]?.home?.[0],circleX:marker.getAttribute('cx'),circleY:marker.getAttribute('cy')};
   });
   if(diagramEditQa.enabled!=='true'||!diagramEditQa.stored||Math.abs(diagramEditQa.stored[0]-35)>1||Math.abs(diagramEditQa.stored[1]-42)>1)throw new Error('Editable practice diagram did not save the moved player coordinates: '+JSON.stringify(diagramEditQa));
+  const arrowEditQa=await page.evaluate(()=>{
+    const diagram=document.querySelector('#generatedSession .practice-diagram'),svg=diagram.querySelector('svg'),toggle=diagram.querySelector('.diagram-edit-toggle'),handle=svg.querySelector('[data-arrow-index="0"][data-arrow-endpoint="start"]');
+    const rect=svg.getBoundingClientRect();
+    handle.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:8,clientX:rect.left+Number(handle.getAttribute('cx'))/100*rect.width,clientY:rect.top+Number(handle.getAttribute('cy'))/100*rect.height}));
+    svg.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:8,clientX:rect.left+31/100*rect.width,clientY:rect.top+44/100*rect.height}));
+    svg.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:8}));
+    return {stored:generatedTraining.inspiration.arrowEdits?.[0]?.[0],path:svg.querySelector('[data-arrow-path-index="0"]').getAttribute('d')};
+  });
+  if(!arrowEditQa.stored||Math.abs(arrowEditQa.stored[0]-31)>1||Math.abs(arrowEditQa.stored[1]-44)>1||!arrowEditQa.path.includes('31.0 44.0'))throw new Error('Editable movement arrow did not save and redraw its endpoint: '+JSON.stringify(arrowEditQa));
+
   await page.locator('#sbPlayers').fill('18');
   await page.locator('#sbDuration').fill('75');
   await page.locator('#generateSession').click();
-  const persistedDiagramEdit=await page.evaluate(()=>({saved:generatedTraining.inspiration.diagramEdits?.[0]?.home?.[0],rendered:document.querySelector('#generatedSession .practice-diagram svg [data-player-team="home"][data-player-index="0"]')?.getAttribute('cx')}));
-  if(!persistedDiagramEdit.saved||Math.abs(persistedDiagramEdit.saved[0]-35)>1||Math.abs(Number(persistedDiagramEdit.rendered)-35)>1)throw new Error('Practice diagram player edit did not persist through session regeneration: '+JSON.stringify(persistedDiagramEdit));
+  const persistedDiagramEdit=await page.evaluate(()=>({saved:generatedTraining.inspiration.diagramEdits?.[0]?.home?.[0],rendered:document.querySelector('#generatedSession .practice-diagram svg [data-player-team="home"][data-player-index="0"]')?.getAttribute('cx'),arrow:generatedTraining.inspiration.arrowEdits?.[0]?.[0],arrowPath:document.querySelector('#generatedSession .practice-diagram svg [data-arrow-path-index="0"]')?.getAttribute('d')}));
+  if(!persistedDiagramEdit.saved||Math.abs(persistedDiagramEdit.saved[0]-35)>1||Math.abs(Number(persistedDiagramEdit.rendered)-35)>1||!persistedDiagramEdit.arrow||Math.abs(persistedDiagramEdit.arrow[0]-31)>1||!persistedDiagramEdit.arrowPath.includes('31 44'))throw new Error('Player or movement-arrow edits did not persist through session regeneration: '+JSON.stringify(persistedDiagramEdit));
   await page.locator('#generatedSession .practice-diagram').first().locator('.diagram-reset').click();
   const resetDiagram=await page.evaluate(()=>({saved:generatedTraining.inspiration.diagramEdits?.[0],x:document.querySelector('#generatedSession .practice-diagram svg [data-player-team="home"][data-player-index="0"]')?.getAttribute('cx')}));
-  if(resetDiagram.saved||Number(resetDiagram.x)!==22)throw new Error('Reset did not restore the original practice diagram layout: '+JSON.stringify(resetDiagram));
+  if(resetDiagram.saved||generatedTraining.inspiration.arrowEdits?.[0]||Number(resetDiagram.x)!==22)throw new Error('Reset did not restore the original player and movement-arrow layout: '+JSON.stringify(resetDiagram));
 
   await page.locator('#sbPlayers').fill('18');
   await page.locator('#sbDuration').fill('75');
