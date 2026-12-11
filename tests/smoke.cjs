@@ -1058,6 +1058,23 @@ const fs = require('fs');
   const ballOverlayQa=await page.locator('#ballTrackReviewRows [aria-label="Detected ball bounding box"]').count();
   if(ballOverlayQa!==4)throw new Error('Ball-track review did not draw a bounding-box overlay for each valid ball observation: '+ballOverlayQa);
 
+  const coachPassReviewQa=await page.evaluate(()=>{
+    const before=db.events.length;db.players.push({id:'qa-passer',name:'QA Passer',team:'Our team'},{id:'qa-receiver',name:'QA Receiver',team:'Our team'});
+    db.passReviews=[];window.splBallPassCandidates=[{id:'qa-pass-1',ballTrackId:'B1',fromSeconds:12,toSeconds:13,travelPercent:22,durationSeconds:1,team:'ours',fromPlayerId:'p1',toPlayerId:'p2',reviewStatus:'coach-review-required'}];
+    renderBallPassCandidates();
+    const card=document.querySelector('#ballPassCandidateRows article'),from=document.querySelector('#pass-from-qa-pass-1'),to=document.querySelector('#pass-to-qa-pass-1');
+    from.value='qa-passer';to.value='qa-receiver';card.querySelectorAll('button')[1].click();
+    const corrected=window.splBallPassCandidates[0].reviewStatus==='corrected-needs-confirmation';
+    document.querySelector('#ballPassCandidateRows article').querySelectorAll('button')[2].click();
+    const event=db.events[db.events.length-1],candidate=window.splBallPassCandidates[0];
+    window.splBallPassCandidates.push({id:'qa-pass-reject',ballTrackId:'B2',fromSeconds:20,toSeconds:21,travelPercent:10,durationSeconds:1,team:'ours',fromPlayerId:'p1',toPlayerId:'p2',reviewStatus:'coach-review-required'});
+    renderBallPassCandidates();
+    const rejectCard=[...document.querySelectorAll('#ballPassCandidateRows article')].find(x=>x.innerText.includes('20 to 21'));
+    rejectCard?.querySelectorAll('button')[3]?.click();
+    return {corrected,confirmed:candidate.reviewStatus==='confirmed',eventCount:db.events.length-before,eventType:event?.type,passer:event?.player,receiver:event?.assist,source:event?.source,rejected:window.splBallPassCandidates[1].reviewStatus==='rejected',reviewActions:db.passReviews.map(x=>x.action)};
+  });
+  if(!coachPassReviewQa.corrected||!coachPassReviewQa.confirmed||coachPassReviewQa.eventCount!==1||coachPassReviewQa.eventType!=='Pass'||coachPassReviewQa.passer!=='qa-passer'||coachPassReviewQa.receiver!=='qa-receiver'||coachPassReviewQa.source!=='coach-confirmed-ball-pass'||!coachPassReviewQa.rejected||!coachPassReviewQa.reviewActions.includes('rejected'))throw new Error('Coach pass correction, confirmation, or rejection workflow failed: '+JSON.stringify(coachPassReviewQa));
+
   const roleAwareAssociationQa=await page.evaluate(async()=>{const box={xmin:30,ymin:10,xmax:42,ymax:40},image='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';window.splDetectionComplete=true;window.splSampledFrames=[{sec:0,image,detections:[{label:'person',role:'goalkeeper',score:.95,box}]},{sec:1,image,detections:[{label:'person',role:'referee',score:.95,box}]}];await associateFrameDetections();return window.splDetectionTracks.map(t=>({role:t.role,observations:t.observations.length}))});
   if(roleAwareAssociationQa.length!==2||roleAwareAssociationQa.some(t=>t.observations!==1)||roleAwareAssociationQa.map(t=>t.role).sort().join(',')!=='goalkeeper,referee')throw new Error('Role-aware association merged incompatible goalkeeper and referee detections: '+JSON.stringify(roleAwareAssociationQa));
 
