@@ -1097,8 +1097,13 @@ function adaptProfessionalSession(id){
  const item=professionalSessionIdeas.find(x=>x.id===id);if(!item)return;
  $('sbTitle').value=item.title+' • Adult adaptation';$('sbOutcome').value=item.objective;$('sbFocus').value=item.focus;$('sbAge').value='Adult / senior';$('sbDuration').value=String(item.duration);$('sbIntensity').value='Moderate';$('sbMatchDay').value='development';$('sbSpace').value='half';
  generateSmartSession();
- generatedTraining.inspiration={title:item.title,source:item.source,level:item.level,adaptation:item.adaptation,coach:item.coach,url:item.url||'https://www.fifatrainingcentre.com/en/practice/elite.php'};
+ generatedTraining.inspiration={title:item.title,source:item.source,level:item.level,adaptation:item.adaptation,coach:item.coach,url:item.url||'https://www.fifatrainingcentre.com/en/practice/elite.php',practiceStages:professionalPracticeDesigns[item.id]||null};
  generatedTraining.title=item.title+' • Adult adaptation';generatedTraining.objective=item.objective;
+ if(generatedTraining.inspiration.practiceStages){
+  generatedTraining.drills=generatedTraining.drills.map((drill,index)=>{const stage=generatedTraining.inspiration.practiceStages[index];return stage?{...drill,title:stage[0],objective:stage[1],teamSetup:stage[1],rules:stage[2],coach:stage[3],successCriteria:stage[3],progressionDetail:index<3?'Progress to the next source-informed stage when players can execute the key behaviour consistently.':'Remove constraints and assess transfer in the game-like practice.'}:drill});
+  generatedTraining.plan=generatedTraining.drills.map((d,i)=>(i+1)+'. '+d.title+' ('+d.minutes+' min)\\n'+d.objective+'\\nOrganization: '+d.teamSetup+'. Area: '+d.area+'.\\nRules: '+d.rules+'\\nProgression: '+d.progressionDetail+'\\nRegression: '+d.regression).join('\\n\\n');
+  generatedTraining.review=generatedTraining.drills.map(d=>d.title+': '+d.coach+' Success: '+d.successCriteria).join('\\n');
+ }
  generatedTraining.review+='\\n\\nProfessional inspiration: '+item.source+'. Independently written adaptation, not the original club session plan.\\nAdaptation: '+item.adaptation+'\\nKey coaching emphasis: '+item.coach;
  generatedTraining.setup+='\\nSource concept: '+item.source+'. Level: '+item.level+'. Adult adaptation; adjust to squad and context.';
  renderGeneratedSession();$('generatedSession').scrollIntoView({behavior:'smooth',block:'start'});
@@ -1140,10 +1145,14 @@ let markers=pts.map((p,i)=>'<g><circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.8" fill=
 return '<svg viewBox="0 0 100 100" role="img" aria-label="'+esc(drill.title)+' walkthrough step '+(step+1)+'" style="width:100%;max-height:250px;background:#24794c;border-radius:8px"><rect x="4" y="4" width="92" height="92" fill="none" stroke="#ffffffaa" stroke-width=".8"/><path d="M50 4V96 M4 50H96" stroke="#ffffff77" stroke-width=".6" fill="none"/><circle cx="50" cy="50" r="13" fill="none" stroke="#ffffff77" stroke-width=".6"/>'+lines+markers+'</svg>';
 }
 function renderInspirationSequence(inspiration){
- if(!inspiration?.adaptation)return '';
- const stages=String(inspiration.adaptation).split(/;\s*|\s+then\s+/i).map(x=>x.trim()).filter(Boolean);
- if(!stages.length)return '';
- return '<div class="card inspiration-sequence" style="margin-top:12px"><h3 class="title">Source-informed practice sequence</h3><p class="hint">An independently written coaching sequence based on the published concept summary. These are adaptation stages, not the source club’s original session cards or diagrams.</p><ol>'+stages.map((stage,i)=>'<li style="margin:8px 0"><b>Stage '+(i+1)+':</b> '+esc(stage)+'</li>').join('')+'</ol></div>';
+ if(!inspiration)return '';
+ const stages=inspiration.practiceStages;
+ if(Array.isArray(stages)&&stages.length){
+  return '<div class="card inspiration-sequence" style="margin-top:12px"><h3 class="title">Source-informed practice sequence</h3><p class="hint">Independently written adult adaptation based on the published concept. These are not the source club’s original session cards or diagrams.</p>'+stages.map((stage,i)=>'<article class="session" style="margin:9px 0"><b>Stage '+(i+1)+': '+esc(stage[0])+'</b><p><b>Organization:</b> '+esc(stage[1])+'</p><p><b>Task rule:</b> '+esc(stage[2])+'</p><p><b>Coaching emphasis:</b> '+esc(stage[3])+'</p></article>').join('')+'</div>';
+ }
+ if(!inspiration.adaptation)return '';
+ const fallback=String(inspiration.adaptation).split(/;\s*|\s+then\s+/i).map(x=>x.trim()).filter(Boolean);
+ return fallback.length?'<div class="card inspiration-sequence" style="margin-top:12px"><h3 class="title">Source-informed practice sequence</h3><p class="hint">Independently written adaptation stages, not the original session plan.</p><ol>'+fallback.map((stage,i)=>'<li style="margin:8px 0"><b>Stage '+(i+1)+':</b> '+esc(stage)+'</li>').join('')+'</ol></div>':'';
 }
 function renderGeneratedSession(){
  if(!generatedTraining)return;
