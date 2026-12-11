@@ -635,6 +635,9 @@ const fs = require('fs');
   await page.locator('#saveGeneratedSession').click();
   const savedProfessional=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')).training.find(x=>x.inspiration?.source==='NEC Nijmegen U19 • Robert de Pauw, FIFA Training Centre, 25 Jun 2026'));
   if(!savedProfessional||savedProfessional.age!=='Adult / senior'||!savedProfessional.inspiration.url||savedProfessional.inspiration.practiceStages?.length!==4||savedProfessional.drills[0].title!=='6v6 compact 2-2-2')throw new Error('Saved professional adaptation lost its source-specific practice designs, source metadata or adult squad settings');
+  await page.locator('#proLibraryGrid [data-pro-adapt="roger-forward"]').click();
+  const classicAdaptation=await page.evaluate(()=>window.generatedTraining);
+  if(classicAdaptation.inspiration.practiceStages?.length!==4||classicAdaptation.drills[0].title!=='Forward passing and support pattern'||!classicAdaptation.drills[1].rules.includes('controlled progression'))throw new Error('Original professional concepts still rely on generic drills instead of their own practice designs');
 
   // Opposition intelligence reports capture phases, tendencies, key players and evidence, and remain editable.
   await page.locator('[data-page="opposition"]').click();
