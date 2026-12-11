@@ -11,8 +11,9 @@ The selected RF-DETR variant is specifically the Nano-to-Large object-detection 
 Current browser model:
 - Hugging Face model: `onnx-community/rfdetr_nano-ONNX`
 - Model card licence: Apache-2.0
-- Runtime: Transformers.js with ONNX Runtime Web, WebGPU when available and WASM fallback.
+- Runtime: Transformers.js 3.8.1 (Apache-2.0) with ONNX Runtime Web (MIT), WebGPU when available and WASM fallback. The runtime is loaded from a pinned CDN URL in the current app.
 - Inference is performed in the user's browser. No paid inference API or hosted model service is required.
+- ONNX Runtime distributions include third-party components. If the runtime is redistributed or bundled for a commercial release, retain the exact version's ThirdPartyNotices file and review the licences/notices for the actual WebAssembly build; do not rely on the top-level MIT licence alone.
 
 ## Scope and guardrails
 
@@ -37,5 +38,7 @@ Current browser model:
 - Official RF-DETR pretrained model documentation: https://rfdetr.roboflow.com/latest/learn/pretrained/
 - Official RF-DETR repository and component licence breakdown: https://github.com/roboflow/rf-detr
 - Current ONNX model card: https://huggingface.co/onnx-community/rfdetr_nano-ONNX
+- Transformers.js Apache-2.0 licence: https://github.com/huggingface/transformers.js/blob/main/LICENSE
+- ONNX Runtime MIT licence and third-party notices: https://github.com/microsoft/onnxruntime/blob/main/LICENSE and https://github.com/microsoft/onnxruntime/blob/main/ThirdPartyNotices.txt
 
 This is a conservative engineering and licence-screening decision, not a formal legal opinion. Before a commercial launch, have counsel review the pinned artefacts, notices, deployment model, data rights and terms of service.
