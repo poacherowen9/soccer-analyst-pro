@@ -241,6 +241,7 @@ const fs = require('fs');
   await page.locator('#shotHeatmap svg').waitFor();
   if (!(await page.locator('#shotHeatmap').innerText()).includes('1 coordinate-tagged attempts')) throw new Error('Shot heat map did not render the saved coordinate-tagged attempt');
   if (!(await page.locator('#passingNetwork').innerText()).includes('1 tagged successful passes')) throw new Error('Passing network did not render the tagged successful player link');
+  await page.locator('[data-page="video"]').click();
 
   const headers = await page.locator('#events th').allTextContents();
   if (!headers.includes('Assist') || !headers.includes('Match')) throw new Error('Event timeline headers are incomplete');
