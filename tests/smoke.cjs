@@ -110,6 +110,8 @@ const { chromium } = require('playwright');
   await page.locator('#url').fill('https://youtu.be/dQw4w9WgXcQ');
   await page.locator('#loadUrl').click();
   await page.locator('#videoEmbed').waitFor({ state: 'visible' });
+  if (!(await page.locator('#sampleFrames').isDisabled())) throw new Error('Frame extraction must remain disabled for embedded YouTube players without readable frame access');
+  if (!(await page.locator('#frameSampleStatus').textContent()).includes('Load a browser-readable video')) throw new Error('Frame sampler should explain its access requirement');
   if (!(await page.locator('#videoEmbed').getAttribute('src')).includes('youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1')) {
     throw new Error('YouTube sharing URL was not converted to an API-enabled embed URL');
   }
