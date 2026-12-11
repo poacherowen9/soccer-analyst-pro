@@ -1243,6 +1243,9 @@ const fs = require('fs');
   const frameLimitOptions=await page.locator('#frameSampleLimit option').evaluateAll(options=>options.map(o=>o.value));
   const frameLimitDefault=await page.locator('#frameSampleLimit').inputValue();
   if(frameLimitOptions.join(',')!=='40,80,120'||frameLimitDefault!=='80')throw new Error('Video sampling density selector did not expose the expected 40/80/120 frame limits.');
+  const samplingPlanQa=await page.evaluate(()=>({full:frameSamplingPlan(5400,15,80,0,5400),focused:frameSamplingPlan(120,1,120,0,120)}));
+  if(samplingPlanQa.full.frameCount!==80||samplingPlanQa.full.averageGapSeconds<60||samplingPlanQa.full.continuousCadence||samplingPlanQa.focused.frameCount!==120||samplingPlanQa.focused.averageGapSeconds>1.1||!samplingPlanQa.focused.continuousCadence)throw new Error('Sampling plan preview did not distinguish full-match overview cadence from short-clip trackable cadence: '+JSON.stringify(samplingPlanQa));
+
   // Confidence-aware player association should recover a low-confidence middle frame without spawning a duplicate track.
   await page.locator('[data-page="video"]').click();
   const trackingQa=await page.evaluate(async()=>{
