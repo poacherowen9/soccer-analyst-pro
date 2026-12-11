@@ -10,7 +10,7 @@ A free, browser-based football coaching workspace for match review, tactical pla
 - **Tactical board:** build and save formations, move your players and opponents, draw passes, runs, arrows, defensive lines and press triggers, create animated sequences, and export SVG diagrams.
 - **Opposition scouting:** record in-possession and out-of-possession shapes, build-up, pressing triggers, defensive block, transitions, key players, strengths, weaknesses, set pieces, game plans and video evidence. Report coverage indicates which sections contain entries; it does not score scouting accuracy.
 - **Matchday Centre:** prepare lineups and substitutes, record match events, capture half-time adjustments, and review player ratings.
-- **Players and IDPs:** manage the roster, create four-corner individual development plans, compare player self-ratings with coach ratings, retain review history, and build linked individual training sessions.
+- **Players and IDPs:** manage the roster, create four-corner individual development plans, compare player self-ratings with coach ratings, retain review history, build linked individual training sessions, and export a standalone coach-ready HTML report that can be printed or saved as PDF.
 - **Player self-assessment:** share the separate form at https://poacherowen9.github.io/soccer-analyst-pro/player-idp.html. Players export a JSON response which the coach imports into the matching development plan.
 - **Training and physical performance:** plan sessions, log attendance and session load, and review manually entered GPS or testing data.
 - **Analytics and coach packs:** generate summaries from information recorded in the workspace.
