@@ -136,6 +136,9 @@ const { chromium } = require('playwright');
   }
 
   await page.locator('[data-page="training"]').click();
+  // The earlier IDP workflow leaves a player-specific search active. Clear it so this independent session test checks the full library.
+  await page.locator('#tSearch').fill('');
+  await page.locator('#tTeam').selectOption('All teams');
   await page.locator('#addSession').click();
   await page.locator('#tsTitle').fill('QA Training Session');
   await page.locator('#tsObjective').fill('Test objective');
