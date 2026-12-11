@@ -60,6 +60,14 @@ const { chromium } = require('playwright');
   await page.locator('#saveEvent').click();
   let videoEvent = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).events.slice(-1)[0]);
   if (videoEvent.sec !== 75) throw new Error('YouTube timestamp was not saved accurately: '+JSON.stringify(videoEvent));
+  await page.locator('#clipLabel').fill('QA attacking transition');
+  await page.locator('#clipStart').click();
+  await page.evaluate(() => seekVideoTo(100));
+  await page.locator('#saveClip').click();
+  const savedClip = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).clips[0]);
+  if (!savedClip || savedClip.start !== 75 || savedClip.end !== 100 || savedClip.label !== 'QA attacking transition') {
+    throw new Error('Video clip bookmark did not save correctly: '+JSON.stringify(savedClip));
+  }
   await page.locator('#url').fill('https://vimeo.com/123456789');
   await page.locator('#loadUrl').click();
   await page.waitForFunction(() => !document.querySelector('#saveEvent').disabled);
