@@ -62,7 +62,7 @@ const { chromium } = require('playwright');
   if (videoEvent.sec !== 75) throw new Error('YouTube timestamp was not saved accurately: '+JSON.stringify(videoEvent));
   await page.locator('#url').fill('https://vimeo.com/123456789');
   await page.locator('#loadUrl').click();
-  await page.locator('#saveEvent').waitFor({state:'enabled'});
+  await page.waitForFunction(() => !document.querySelector('#saveEvent').disabled);
   await page.locator('#capture').click();
   await page.locator('#saveEvent').click();
   videoEvent = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).events.slice(-1)[0]);
