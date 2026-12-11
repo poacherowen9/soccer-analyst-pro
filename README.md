@@ -82,6 +82,8 @@ Video sampling: the browser can extract up to 40 frames per run from a selected 
 Detection evidence coverage: the video detector reports how many sampled frames contained people and/or a ball, and records per-frame inference failures separately from frames where no target was detected. JSON exports include the same coverage summary and frame-level error details.
 
 ## Provisional ball movement and pass review
+Coach review controls let a reviewer correct the suggested passer and receiver, save that correction, confirm the pass, or reject the suggestion. Only an explicit confirmation creates a `Pass` event in the workspace timeline, with the selected players, timestamp, match selection, and a source marker identifying coach confirmation. Rejected suggestions do not create match events. Review actions are retained in the workspace and included in the JSON detection export. A confirmed event is still only as accurate as the coach's review of the source footage.
+
 
 After running ball tracing, each provisional ball track includes sampled screen-space movement summaries: cumulative path length, net displacement, observed duration, average speed, largest gap between observations, and a coarse compass direction. Units are percentages of the video frame, not metres, pitch distance, or physical speed. The measurements do not correct for camera zoom, pan, perspective, or changes in frame sampling rate. Gaps and ambiguous detections remain review limitations.
 
