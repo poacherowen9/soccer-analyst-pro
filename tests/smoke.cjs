@@ -35,6 +35,7 @@ const { chromium } = require('playwright');
   const trackingCsv = 'timestamp,player_id,team,x,y,jersey\n0,p1,home,0.5,0.85,1\n0,p2,home,0.35,0.65,2\n0,p3,away,0.7,0.3,9\n10,p1,home,0.52,0.84,1';
   await page.locator('#trackingFile').setInputFiles({name:'tracking.csv',mimeType:'text/csv',buffer:Buffer.from(trackingCsv)});
   await page.locator('#importTracking').click();
+  await page.waitForFunction(() => document.querySelector('#trackingStatus').textContent.includes('Imported'));
   const importedFrames = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).trackingFrames);
   if (!importedFrames || importedFrames.length !== 2 || importedFrames[0].players.length !== 3) throw new Error('Tracking CSV import did not group positions into timestamp frames: '+JSON.stringify(importedFrames));
   await page.locator('#trackingFrameSelect').selectOption('0');
