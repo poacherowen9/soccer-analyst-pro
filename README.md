@@ -81,6 +81,8 @@ Video sampling: the browser can extract up to 40 frames per run from a selected 
 
 Detection evidence coverage: the video detector reports how many sampled frames contained people and/or a ball, and records per-frame inference failures separately from frames where no target was detected. JSON exports include the same coverage summary and frame-level error details.
 
+Passing-pattern analytics summarize successful player-linked pass tags: most frequent passers and receivers, repeated player connections, phase-of-play and pitch-zone labels, and coach-confirmed versus manually tagged records. A possible short combination is reported only when a later successful pass is tagged within eight seconds, for the same team, and its passer matches the previous receiver. This is a review cue based on event tags, not proof of uninterrupted possession or an automatically detected attacking pattern. Sparse or incomplete tagging can change these summaries.
+
 ## Provisional ball movement and pass review
 Coach review controls let a reviewer correct the suggested passer and receiver, save that correction, confirm the pass, or reject the suggestion. Only an explicit confirmation creates a `Pass` event in the workspace timeline, with the selected players, timestamp, match selection, and a source marker identifying coach confirmation. Rejected suggestions do not create match events. Review actions are retained in the workspace and included in the JSON detection export. A confirmed event is still only as accurate as the coach's review of the source footage.
 
