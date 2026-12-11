@@ -37,6 +37,10 @@ The tracking importer accepts CSV with these required columns:
 
 An optional jersey or number column can also be included. Coordinates should be normalized to 0–1 or 0–100. Team labels should identify the sides as `home`/`ours`/`team 1`/`team A` and `away`/`opponent`/`team 2`/`team B`; unknown or ambiguous labels are rejected instead of silently assigned to a side. JSON imports can contain player-coordinate records or timestamped frames. Check provider permissions and export documentation before importing third-party data.
 
+### Training session planner
+
+The free browser-based session builder creates four editable practice blocks around a selected coaching focus. It uses local structured templates, not a paid AI service. Coaches can set squad size, goalkeeper numbers, age group, duration, focus, space, intensity, equipment, match-week context and a session outcome. Generated plans include group organization, goalkeeper involvement, area guidance, rules, progressions, regressions, success criteria, work/recovery guidance, coaching questions and age adaptations. The plan includes a schematic step-by-step pitch walkthrough and a print-focused coach plan. Templates are starting points: coaches must adapt dimensions, workload, contact, player readiness and practice design before delivery.
+
 ## Data storage and privacy
 
 - The app is a static GitHub Pages site. It has no hosted application database or automatic cross-device synchronization.
