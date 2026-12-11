@@ -103,12 +103,12 @@ function parseMetricaTrackingCsv(text,sampleInterval=5){
  if(!/home|away/i.test(team))throw new Error('Could not identify Home or Away from the Metrica CSV header. Select the original RawTrackingData Home and Away files.');
  const playerCols=[];let ballCol=-1;for(let c=3;c<headers.length;c++){if(/^Player/i.test(headers[c]))playerCols.push({col:c,id:headers[c].replace(/^Player/i,'')});else if(/^Ball$/i.test(headers[c]))ballCol=c}
  if(!playerCols.length||ballCol<0)throw new Error('Metrica CSV headers must include Player columns and Ball coordinates.');
- const data=lines.slice(3).map(row),maxByPeriod=new Map();data.forEach(r=>{let p=Number(r[0]),t=Number(r[2]);if(Number.isFinite(p)&&Number.isFinite(t))maxByPeriod.set(p,Math.max(maxByPeriod.get(p)||0,t))});
+ const maxByPeriod=new Map();for(let i=3;i<lines.length;i++){let r=row(lines[i]),p=Number(r[0]),t=Number(r[2]);if(Number.isFinite(p)&&Number.isFinite(t))maxByPeriod.set(p,Math.max(maxByPeriod.get(p)||0,t))}
  const offsets=new Map();let offset=0;[...maxByPeriod.keys()].sort((a,b)=>a-b).forEach(p=>{offsets.set(p,offset);offset+=maxByPeriod.get(p)});
- const output=[];let lastBucket=-1;data.forEach(r=>{let period=Number(r[0]),time=Number(r[2]);if(!Number.isFinite(period)||!Number.isFinite(time))return;let timestamp=(offsets.get(period)||0)+time,bucket=period+':'+Math.floor(time/sampleInterval);if(bucket===lastBucket)return;lastBucket=bucket;
+ const output=[];let lastBucket=-1;for(let i=3;i<lines.length;i++){let r=row(lines[i]),period=Number(r[0]),time=Number(r[2]);if(!Number.isFinite(period)||!Number.isFinite(time))continue;let timestamp=(offsets.get(period)||0)+time,bucket=period+':'+Math.floor(time/sampleInterval);if(bucket===lastBucket)continue;lastBucket=bucket;
   playerCols.forEach(p=>{let x=Number(r[p.col]),y=Number(r[p.col+1]);if(Number.isFinite(x)&&Number.isFinite(y))output.push({timestamp,player_id:p.id,team,x,y,jersey:p.id})});
   let bx=Number(r[ballCol]),by=Number(r[ballCol+1]);if(Number.isFinite(bx)&&Number.isFinite(by))output.push({timestamp,player_id:'ball',team:'ball',x:bx,y:by,isBall:true});
- });return output;
+ }return output;
 }
 function normalizeTrackingRows(rows){
  if(!Array.isArray(rows)||!rows.length)throw new Error('No tracking records found.');
