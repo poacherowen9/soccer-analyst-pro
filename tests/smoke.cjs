@@ -199,6 +199,8 @@ const fs = require('fs');
   });
   const phaseShapeRows=await page.locator('#trackingAnalysis table').first().locator('tr').evaluateAll(rows=>rows.map(row=>Array.from(row.cells).map(cell=>cell.textContent.trim()).join(' ')));
   if (!phaseShapeRows.includes('Our team In possession 4-2-3-1 1') || !phaseShapeRows.includes('Our team Out of possession 4-2-3-1 1') || !phaseShapeRows.includes('Opponent In possession 4-4-2 1') || !phaseShapeRows.includes('Opponent Out of possession 4-4-2 1')) throw new Error('Tracking analysis did not separate each team\'s estimated formation by supplied possession phase: '+phaseShapeRows.join(' | '));
+  const duplicateSafeShapeRows=await page.evaluate(()=>{const original=db.trackingFrames;db.trackingFrames=original.map(frame=>({...frame,players:[...frame.players,{...frame.players[0]}]}));analyzeTrackingData();const rows=Array.from(document.querySelectorAll('#trackingAnalysis table:first-of-type tr')).map(row=>Array.from(row.cells).map(cell=>cell.textContent.trim()).join(' '));db.trackingFrames=original;analyzeTrackingData();return rows});
+  if(!duplicateSafeShapeRows.includes('Our team In possession 4-2-3-1 1')||!duplicateSafeShapeRows.includes('Opponent In possession 4-4-2 1'))throw new Error('Duplicate player rows changed formation estimates: '+duplicateSafeShapeRows.join(' | '));
   await page.locator('[data-page="video"]').click();
   await page.locator('#trackingAttackDirection').selectOption('down');
   await page.evaluate(() => {
