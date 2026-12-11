@@ -8,6 +8,11 @@ const fs = require('fs');
   await page.route('https://www.youtube.com/iframe_api', route => route.fulfill({contentType:'application/javascript',body:`window.YT={Player:function(id,opts){let t=75;this.getCurrentTime=()=>t;this.seekTo=v=>{t=v};this.destroy=()=>{};setTimeout(()=>opts.events.onReady(),0)}};`}));
   await page.route('https://player.vimeo.com/api/player.js', route => route.fulfill({contentType:'application/javascript',body:`window.Vimeo={Player:function(){let t=42,handlers={};this.on=(name,fn)=>{handlers[name]=fn;if(name==='loaded')setTimeout(fn,0)};this.getCurrentTime=()=>Promise.resolve(t);this.setCurrentTime=v=>{t=v;return Promise.resolve({seconds:t})};this.unload=()=>Promise.resolve();setTimeout(()=>handlers.timeupdate&&handlers.timeupdate({seconds:t}),0)}};`}));
   await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
+  const formationQa=await page.evaluate(()=>{
+    const options=Array.from(document.querySelectorAll('#formation option')).map(o=>o.value||o.textContent);
+    return {count:options.length,invalid:options.filter(name=>positions(name).length!==11),names:options};
+  });
+  if(formationQa.count<27||formationQa.invalid.length) throw new Error('Tactical formation library must provide at least 27 valid 11-player presets: '+JSON.stringify(formationQa));
   const navGroups=await page.locator('#side .group .label').allTextContents();
   if (navGroups.join('|')!=='Overview|Match analysis|Squad & development|Insights & data') throw new Error('Navigation groups are not organized by coaching workflow');
   if (await page.locator('#side [data-page="opposition"]').locator('xpath=..').locator('.label').count() !== 1) throw new Error('Opposition scouting is missing from the grouped navigation');
