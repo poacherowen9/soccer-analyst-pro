@@ -377,7 +377,7 @@ const fs = require('fs');
   await page.locator('#sequenceLabel').fill('Press triggered');
   await page.locator('#sequenceCapture').click();
   if (await page.locator('#sequenceList button').count() !== 2) throw new Error('Tactical sequence did not capture two steps');
-  const sequenceLabels = await page.locator('#sequenceList').allTextContents();
+  const sequenceLabels = await page.locator('#sequenceList button').allTextContents();
   if (!sequenceLabels[0].includes('Initial shape') || !sequenceLabels[1].includes('Press triggered')) throw new Error('Tactical sequence step labels were not saved and displayed');
   const sequenceDownloadPromise = page.waitForEvent('download');
   await page.locator('#sequenceExport').click();
