@@ -814,6 +814,24 @@ const fs = require('fs');
     throw new Error('Training session did not preserve its originating match and evidence: '+JSON.stringify(matchLinkedSession));
   }
 
+  // Confidence-aware player association should recover a low-confidence middle frame without spawning a duplicate track.
+  await page.locator('[data-page="video"]').click();
+  const trackingQa=await page.evaluate(()=>{
+    const box=(x)=>({xmin:x,ymin:10,xmax:x+10,ymax:35});
+    window.splDetectionComplete=true;
+    window.splDetectionTracks=[];
+    window.splTrackletAssignments={};
+    window.splSampledFrames=[
+      {sec:0,image:'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=',detections:[{label:'person',score:.92,box:box(10)}]},
+      {sec:1,image:'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=',detections:[{label:'person',score:.2,box:box(11)}]},
+      {sec:2,image:'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=',detections:[{label:'person',score:.88,box:box(12)}]}
+    ];
+    document.querySelector('#detectionThreshold').value='0.35';
+    associateFrameDetections();
+    return {trackCount:window.splDetectionTracks.length,observations:window.splDetectionTracks[0]?.observations.length,ids:window.splSampledFrames.map(f=>f.detections[0].trackletId)};
+  });
+  if(trackingQa.trackCount!==1||trackingQa.observations!==3||new Set(trackingQa.ids).size!==1) throw new Error('Two-stage player tracking failed to recover a low-confidence detection across three frames: '+JSON.stringify(trackingQa));
+
   await page.reload({ waitUntil: 'networkidle' });
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if (!saved.players.length || !saved.prospects.length || !saved.matches.length || !saved.events.length || !saved.training.length) {
