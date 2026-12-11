@@ -72,6 +72,18 @@ const { chromium } = require('playwright');
   await page.locator('#page-tactics').waitFor({state:'visible'});
   if (await page.locator('#pitch .marker').count() !== 3) throw new Error('Imported tracking frame was not rendered on the tactical board');
 
+  // Tactical presets must include the expanded shape library and respect the selected attacking direction.
+  await page.locator('#formation').selectOption('3-4-3');
+  if (await page.locator('#pitch .marker').count() !== 11) throw new Error('3-4-3 preset did not create 11 players');
+  const keeperUp = await page.locator('#pitch .marker').first().evaluate(el => parseFloat(el.style.top));
+  if (keeperUp < 85) throw new Error('Default attacking-up orientation should place the goalkeeper at the bottom');
+  await page.locator('#attackDirection').selectOption('down');
+  const keeperDown = await page.locator('#pitch .marker').first().evaluate(el => parseFloat(el.style.top));
+  if (keeperDown > 15) throw new Error('Attacking-down orientation should reverse the goalkeeper to the top');
+  await page.locator('#formation').selectOption('4-1-4-1');
+  if (await page.locator('#pitch .marker').count() !== 11) throw new Error('4-1-4-1 preset did not create 11 players');
+  await page.locator('#attackDirection').selectOption('up');
+
   await page.locator('[data-page="video"]').click();
   const playerValue = await page.locator('#eplayer option').nth(1).getAttribute('value');
   await page.locator('#eplayer').selectOption(playerValue);
