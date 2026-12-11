@@ -71,3 +71,6 @@ GitHub Actions validates the application JavaScript, runs the browser workflow t
 
 
 Video sampling: the browser can extract up to 40 frames per run from a selected clip window. Use 1–4 second intervals on a focused segment for short-gap player tracking; whole-match overview samples remain sparse and are not suitable for continuous identity tracking.
+
+
+Detection evidence coverage: the video detector reports how many sampled frames contained people and/or a ball, and records per-frame inference failures separately from frames where no target was detected. JSON exports include the same coverage summary and frame-level error details.
