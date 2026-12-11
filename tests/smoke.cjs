@@ -173,7 +173,7 @@ const fs = require('fs');
   if (!(await page.locator('#sequenceStatus').textContent()).includes('Step 2 of 2')) throw new Error('Tracking-derived Tactical Sequence could not advance to the next frame');
   await page.locator('#sequencePrev').click();
   await page.locator('[data-page="tactics"]').click();
-
+  await page.locator('#attackDirection').selectOption('up');
 
   // Tactical presets must include the expanded shape library and respect the selected attacking direction.
   await page.locator('#formation').selectOption('3-4-3');
