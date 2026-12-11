@@ -176,8 +176,8 @@ const fs = require('fs');
   await page.locator('#attackDirection').selectOption('up');
 
   // Metrica raw Home/Away CSV pairs are downsampled, merged by timestamp and retain ball coordinates.
-  const metricaHome=',,,Home,,Home,,\\n,,,1,,2,,\\nPeriod,Frame,Time [s],Player1,,Player2,,Ball,\\n1,1,0.04,0.5,0.8,0.4,0.7,0.5,0.5\\n1,2,5.04,0.51,0.79,0.41,0.69,0.55,0.52\\n1,3,10.04,0.52,0.78,0.42,0.68,0.6,0.55\\n';
-  const metricaAway=',,,Away,,Away,,\\n,,,9,,10,,\\nPeriod,Frame,Time [s],Player9,,Player10,,Ball,\\n1,1,0.04,0.3,0.2,0.6,0.3,0.5,0.5\\n1,2,5.04,0.31,0.21,0.61,0.31,0.55,0.52\\n1,3,10.04,0.32,0.22,0.62,0.32,0.6,0.55\\n';
+  const metricaHome=',,,Home,,Home,,\n,,,1,,2,,\nPeriod,Frame,Time [s],Player1,,Player2,,Ball,\n1,1,0.04,0.5,0.8,0.4,0.7,0.5,0.5\n1,2,5.04,0.51,0.79,0.41,0.69,0.55,0.52\n1,3,10.04,0.52,0.78,0.42,0.68,0.6,0.55\n';
+  const metricaAway=',,,Away,,Away,,\n,,,9,,10,,\nPeriod,Frame,Time [s],Player9,,Player10,,Ball,\n1,1,0.04,0.3,0.2,0.6,0.3,0.5,0.5\n1,2,5.04,0.31,0.21,0.61,0.31,0.55,0.52\n1,3,10.04,0.32,0.22,0.62,0.32,0.6,0.55\n';
   await page.locator('[data-page="video"]').click();
   await page.locator('#trackingFile').setInputFiles([
     {name:'Sample_Game_1_RawTrackingData_Home_Team.csv',mimeType:'text/csv',buffer:Buffer.from(metricaHome)},
