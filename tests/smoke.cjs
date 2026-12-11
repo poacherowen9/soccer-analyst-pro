@@ -462,6 +462,8 @@ const fs = require('fs');
     return {count:window.splPitchCalibrationPoints.length,status:document.querySelector('#pitchCalibrationStatus').textContent};
   });
   if(pitchCornersQa.count!==4) throw new Error('Four-corner pitch calibration did not capture all four clicks: '+JSON.stringify(pitchCornersQa));
+  const calibrationGeometryQa=await page.evaluate(()=>{const valid=solvePitchHomography([{x:15,y:12},{x:85,y:12},{x:85,y:88},{x:15,y:88}]);const mapped=mapImagePointToPitch({x:15,y:12},valid);let crossedRejected=false,duplicateRejected=false;try{solvePitchHomography([{x:15,y:12},{x:85,y:88},{x:85,y:12},{x:15,y:88}])}catch{crossedRejected=true}try{solvePitchHomography([{x:15,y:12},{x:15,y:12},{x:85,y:88},{x:15,y:88}])}catch{duplicateRejected=true}return{mapped,crossedRejected,duplicateRejected}});
+  if(Math.abs(calibrationGeometryQa.mapped.x)>0.01||Math.abs(calibrationGeometryQa.mapped.y)>0.01||!calibrationGeometryQa.crossedRejected||!calibrationGeometryQa.duplicateRejected)throw new Error('Pitch calibration accepted invalid corner geometry or failed its corner mapping check: '+JSON.stringify(calibrationGeometryQa));
   await page.locator('#savePitchCalibration').click();
   await page.waitForFunction(()=>document.querySelector('#pitchCalibrationStatus').textContent.includes('calibration saved'));
   if(await page.locator('#exportVideoTracking').isDisabled()) throw new Error('Calibrated video tracking export did not enable after saving the four pitch corners');
