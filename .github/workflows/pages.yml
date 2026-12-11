@@ -20,6 +20,15 @@ jobs:
         run: |
           python3 -c "import re; s=open('index.html', encoding='utf-8').read(); m=re.search(r'<script>(.*?)</script>', s, re.S); assert m, 'No application script found'; open('/tmp/soccer-lab.js','w',encoding='utf-8').write(m.group(1))"
           node --check /tmp/soccer-lab.js
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run browser workflow tests
+        run: |
+          python3 -m http.server 4173 >/tmp/soccer-lab-server.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
+          node tests/smoke.cjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site artifact
