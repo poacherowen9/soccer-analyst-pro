@@ -81,7 +81,7 @@ const { chromium } = require('playwright');
   await page.locator('#csvFile').setInputFiles({
     name: 'gps-qa.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from('player,date,distance,topSpeed,hsr,rpe\\n"QA Test Player",2026-12-10,10000,30.5,700,6\\n"QA Test Player",2026-12-10,9000,invalid,500,5\\nUnknown Player,2026-12-10,9000,28,400,5')
+    buffer: Buffer.from('player,date,distance,topSpeed,hsr,rpe\n"QA Test Player",2026-12-10,10000,30.5,700,6\n"QA Test Player",2026-12-10,9000,invalid,500,5\nUnknown Player,2026-12-10,9000,28,400,5')
   });
   await page.locator('#importCsv').click();
   await page.locator('#csvStatus').getByText('Imported 1 records').waitFor();
