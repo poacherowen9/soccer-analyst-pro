@@ -124,7 +124,7 @@ function normalizeTrackingRows(rows){
   const key=String(timestamp);if(!frames.has(key))frames.set(key,{timestamp,players:[],ball:null,possessionTeam:''});
   const frame=frames.get(key);if(r.isBall||playerId.toLowerCase()==='ball'){if(frame.ball&&(Math.abs(frame.ball.x-x)>.001||Math.abs(frame.ball.y-y)>.001))throw new Error('Conflicting ball coordinates at timestamp '+timestamp+'. Keep one ball position per frame.');if(!frame.ball)frame.ball={x,y};return}
   const teamSide=trackingSide(team);if(!teamSide)throw new Error('Unknown or ambiguous team value "'+team+'". Use home/ours/team 1/team A or away/opponent/team 2/team B.');
-  const possessionTeam=rawPossession?trackingSide(rawPossession):'';if(rawPossession&&!possessionTeam)throw new Error('Unknown or ambiguous possession_team value "'+rawPossession+'". Use home/ours/team 1/team A or away/opponent/team 2/team B.');
+  const noPossessionValue=['none','unknown','n/a','na','null','not supplied','unassigned','-'].includes(rawPossession),possessionTeam=rawPossession&&!noPossessionValue?trackingSide(rawPossession):'';if(rawPossession&&!noPossessionValue&&!possessionTeam)throw new Error('Unknown or ambiguous possession_team value "'+rawPossession+'". Use home/ours/team 1/team A or away/opponent/team 2/team B.');
   const player={id:playerId,label:String(r.jersey??r.number??playerId),side:teamSide,x,y};
   const duplicate=frame.players.find(existing=>existing.id===player.id&&existing.side===player.side);
   if(duplicate){if(Math.abs(duplicate.x-player.x)>.001||Math.abs(duplicate.y-player.y)>.001)throw new Error('Conflicting coordinates for player '+playerId+' at timestamp '+timestamp+'. Each player should have one position per frame.');return}
