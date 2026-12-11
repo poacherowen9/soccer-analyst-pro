@@ -13,7 +13,7 @@ A free, browser-based football coaching workspace for match review, tactical pla
 - **Players and IDPs:** manage the roster, create four-corner individual development plans, compare player self-ratings with coach ratings, retain review history, build linked individual training sessions, and export a standalone coach-ready HTML report that can be printed or saved as PDF.
 - **Player self-assessment:** share the separate form at https://poacherowen9.github.io/soccer-analyst-pro/player-idp.html. Players export a JSON response which the coach imports into the matching development plan.
 - **Training and physical performance:** plan sessions, log attendance and session load, and review manually entered GPS or testing data.
-- **Analytics and coach packs:** generate summaries from information recorded in the workspace, including a coordinate-based shot heat map and a tagged successful-pass network when receiver/secondary-player links are supplied.
+- **Analytics and coach packs:** generate summaries from information recorded in the workspace, including a coordinate-based shot heat map, tagged pass-completion and accuracy statistics (including unsuccessful attempts), and a successful-pass network when receiver/secondary-player links are supplied. Pass accuracy is only as complete as the pass attempts coaches tag.
 
 ## Video and tracking limitations
 
