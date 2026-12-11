@@ -454,7 +454,7 @@ function cameraCorrectionToCalibrationFrame(frameIndex,referenceIndex){
 function buildCalibratedVideoTrackingData(){
  const calibration=window.splPitchCalibration,frames=window.splSampledFrames||[],shifts=window.splDetectionCameraShifts||[];
  if(!calibration||shifts.length!==frames.length)return{error:'Save a calibration after running tracklet association.'};
- const rows=[['timestamp','player_id','team','x','y','jersey','source_tracklet_id','detection_confidence','team_assignment_source']];
+ const rows=[['timestamp','player_id','team','x','y','jersey','source_tracklet_id','detection_confidence','team_assignment_source','role']];
  let skippedTeam=0,outside=0,ballRows=0,playerRows=0;
  frames.forEach((frame,frameIndex)=>{
   const correction=cameraCorrectionToCalibrationFrame(frameIndex,calibration.frameIndex);
@@ -463,7 +463,7 @@ function buildCalibratedVideoTrackingData(){
     const box=d.box;if(!box){outside++;return}
     const ballPoint=mapImagePointToPitch({x:(Number(box.xmin)+Number(box.xmax))/2+correction.dx,y:(Number(box.ymin)+Number(box.ymax))/2+correction.dy},calibration.homography);
     if(!ballPoint||ballPoint.x< -2||ballPoint.x>102||ballPoint.y< -2||ballPoint.y>102){outside++;return}
-    rows.push([frame.sec,'ball','ball',(Math.max(0,Math.min(100,ballPoint.x))/100).toFixed(5),(Math.max(0,Math.min(100,ballPoint.y))/100).toFixed(5),'','ball',Number(d.score)||0,'detector']);ballRows++;return;
+    rows.push([frame.sec,'ball','ball',(Math.max(0,Math.min(100,ballPoint.x))/100).toFixed(5),(Math.max(0,Math.min(100,ballPoint.y))/100).toFixed(5),'','ball',Number(d.score)||0,'detector','ball']);ballRows++;return;
    }
    if(d.label!=='person'||!d.trackletId)return;
    const side=window.splTrackletTeams[d.trackletId];if(side!=='ours'&&side!=='opp'){skippedTeam++;return}
@@ -471,7 +471,7 @@ function buildCalibratedVideoTrackingData(){
    const imagePoint={x:(Number(box.xmin)+Number(box.xmax))/2+correction.dx,y:Number(box.ymax)+correction.dy};
    const pitchPoint=mapImagePointToPitch(imagePoint,calibration.homography);if(!pitchPoint||pitchPoint.x< -2||pitchPoint.x>102||pitchPoint.y< -2||pitchPoint.y>102){outside++;return}
    const clampedX=Math.max(0,Math.min(100,pitchPoint.x)),clampedY=Math.max(0,Math.min(100,pitchPoint.y)),playerId=window.splTrackletAssignments[d.trackletId],player=db.players.find(p=>p.id===playerId);
-   rows.push([frame.sec,player?.name||window.splTrackletCustomLabels[d.trackletId]||d.trackletId,side==='ours'?'home':'away',(clampedX/100).toFixed(5),(clampedY/100).toFixed(5),player?.number||'',d.trackletId,Number(d.score)||0,window.splTrackletTeamSources[d.trackletId]||'']);playerRows++;
+   rows.push([frame.sec,player?.name||window.splTrackletCustomLabels[d.trackletId]||d.trackletId,side==='ours'?'home':'away',(clampedX/100).toFixed(5),(clampedY/100).toFixed(5),player?.number||'',d.trackletId,Number(d.score)||0,window.splTrackletTeamSources[d.trackletId]||'',d.role||'person']);playerRows++;
   });
  });
  if(rows.length===1)return{error:'No exportable positions. Assign tracklets to our team or opponent, then try again.'};
