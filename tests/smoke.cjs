@@ -1033,9 +1033,9 @@ const fs = require('fs');
       {sec:8,detections:[{label:'sports ball',score:.93,box:box(30)}]}
     ];
     const tracks=buildBallTracklets(frames,4);
-    return {tracks:tracks.map(t=>({id:t.id,count:t.observations.length,flags:t.reviewFlags})),ids:frames.map(f=>f.detections.map(d=>d.ballTrackId)),gapBreak:frames[3].detections[0].ballTrackId!==frames[2].detections[0].ballTrackId};
+    return {tracks:tracks.map(t=>({id:t.id,count:t.observations.length,flags:t.reviewFlags,movement:t.movementSummary})),ids:frames.map(f=>f.detections.map(d=>d.ballTrackId)),gapBreak:frames[3].detections[0].ballTrackId!==frames[2].detections[0].ballTrackId};
   });
-  if(ballTraceQa.tracks.length!==3||ballTraceQa.tracks.filter(t=>t.count===3).length!==1||!ballTraceQa.gapBreak||!ballTraceQa.ids[0][0]) throw new Error('Conservative ball tracing failed to link short-gap movement or break a long observation gap: '+JSON.stringify(ballTraceQa));
+  const linkedBall=ballTraceQa.tracks.find(t=>t.count===3),movement=linkedBall?.movement;if(ballTraceQa.tracks.length!==3||!linkedBall||!ballTraceQa.gapBreak||!ballTraceQa.ids[0][0]||movement?.screenSpaceOnly!==true||movement.pathLengthPercent!==14||movement.netDisplacementPercent!==14||movement.averageSpeedPercentPerSecond!==7||movement.direction!=='east'||movement.durationSeconds!==2) throw new Error('Conservative ball tracing or screen-space movement summary failed: '+JSON.stringify(ballTraceQa));
 
   const passCandidateQa=await page.evaluate(()=>{
     const ball=[{id:'B1',observations:[
