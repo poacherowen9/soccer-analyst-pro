@@ -144,8 +144,8 @@ const fs = require('fs');
     ];
     analyzeTrackingData();
   });
-  const phaseShapeReport=await page.locator('#trackingAnalysis').innerText();
-  if (!phaseShapeReport.includes('Our team\nIn possession\n4-2-3-1') || !phaseShapeReport.includes('Our team\nOut of possession\n4-2-3-1') || !phaseShapeReport.includes('Opponent\nIn possession\n4-4-2') || !phaseShapeReport.includes('Opponent\nOut of possession\n4-4-2')) throw new Error('Tracking analysis did not separate each team's estimated formation by supplied possession phase: '+phaseShapeReport);
+  const phaseShapeRows=(await page.locator('#trackingAnalysis table').first().locator('tr').allTextContents()).map(row=>row.replace(/\s+/g,' ').trim());
+  if (!phaseShapeRows.includes('Our team In possession 4-2-3-1 1') || !phaseShapeRows.includes('Our team Out of possession 4-2-3-1 1') || !phaseShapeRows.includes('Opponent In possession 4-4-2 1') || !phaseShapeRows.includes('Opponent Out of possession 4-4-2 1')) throw new Error('Tracking analysis did not separate each team\'s estimated formation by supplied possession phase: '+phaseShapeRows.join(' | '));
 
 
   // Tactical presets must include the expanded shape library and respect the selected attacking direction.
