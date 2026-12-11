@@ -262,3 +262,47 @@ References:
 - https://github.com/roboflow/rf-detr/blob/develop/docs/exports/onnx.md
 
 Decision: keep the detector as a gated research candidate; do not add 541 MB model weights, external inference calls, hidden credentials, or user-data uploads. Prioritize a small, verified, openly redistributable checkpoint and a browser-native proof of concept on permitted footage.
+
+
+## 13. New soccer-detector candidates: size, license and camera-domain checks
+
+Reviewed 2026-12-11. These candidates improve the shortlist but do not remove the need for a permitted test clip and measured browser performance.
+
+### Candidate A: mobadam football-player-detection
+
+The Hugging Face model card currently declares Apache-2.0, describes a YOLO26l detector trained for football broadcast footage, and lists four classes: ball, player, referee and goalkeeper. Its repository file listing includes `player_detector.pt` at approximately 24.2 MB. The model page says it is not deployed through an Inference Provider, so there is no assumption of free hosted inference.
+
+However, the repository lists a PyTorch pickle checkpoint that imports Ultralytics model classes; it does not list a ready-to-use ONNX file. Before adoption:
+1. Verify the exact checkpoint's provenance, model metadata, training dataset license and any additional terms. The model-card license alone is not enough to establish every upstream data right.
+2. Review the pickle and load it only in a trusted, isolated environment. Do not load an untrusted PyTorch pickle in the browser.
+3. Export a copy to ONNX in a controlled environment, then inspect the graph, input shape, output tensors, preprocessing, opset and runtime operators.
+4. Benchmark CPU/WebGPU inference and memory on ordinary laptops before adding any model download to the public app.
+5. Evaluate on permitted broadcast-style footage, including wide and tight camera angles, occlusion, small players, substitutes, referees and ball visibility.
+
+References:
+- https://huggingface.co/mobadam/football-player-detection
+- https://huggingface.co/mobadam/football-player-detection/tree/main
+
+### Candidate B: Dura-S/reco-yolo26s-football
+
+This project publishes a 39.5 MB ONNX export with a documented CPU ONNX Runtime example. Its model card declares AGPL-3.0 and explicitly states that the detector was trained on a fixed two-camera fisheye rig, not on general broadcast or stitched panoramic footage. It detects people, ball and referee, but does not provide tracking, re-identification or team classification. Its own limitations note weak ball recall and expected domain shift outside the camera rig it was trained for.
+
+Decision: useful as an ONNX deployment reference, but not an appropriate general-purpose match-broadcast detector. The AGPL-3.0 terms also need to be assessed before redistribution or integration.
+
+References:
+- https://huggingface.co/Dura-S/reco-yolo26s-football
+- https://github.com/Dura-S/reco
+
+### Candidate C: gianpaj/football-players-detection-1
+
+This YOLOv8x checkpoint is declared AGPL-3.0, has approximately 68 million parameters and 257.4 GFLOPs, and reports validation results from 38 images. Its model card describes player, goalkeeper and referee detection as strong on that small validation set, while ball recall is weaker. The compute footprint makes it a poor first choice for an ordinary browser.
+
+Reference:
+- https://huggingface.co/gianpaj/football-players-detection-1
+
+### Current decision
+
+- Keep `mobadam/football-player-detection` as the leading candidate for an isolated export-and-benchmark experiment, subject to provenance and dataset-license verification.
+- Do not use Hugging Face managed compute, inference providers, or any paid/usage-metered endpoint.
+- Do not add a model download or claim browser detection is working until ONNX conversion, runtime compatibility, model size, inference latency, memory, and accuracy on permitted match footage have all been checked.
+- Continue to preserve unknown identities when the detector cannot confidently distinguish players. Detection boxes alone do not provide persistent player identity, team assignment, pitch coordinates or tactical formation.
