@@ -1389,7 +1389,7 @@ function bindSessionDeliveryPanel(){
  panel.querySelectorAll('[data-delivery-observation]').forEach(input=>input.oninput=()=>{const d=state();d.stages[input.dataset.deliveryObservation]=d.stages[input.dataset.deliveryObservation]||{};d.stages[input.dataset.deliveryObservation].observation=input.value;});
  panel.querySelectorAll('[data-delivery-field]').forEach(input=>input.oninput=()=>{state()[input.dataset.deliveryField]=input.type==='number'?Number(input.value):input.value;});
  const saveRecord=()=>{const d=state();d.savedAt=new Date().toISOString();const snapshot=JSON.parse(JSON.stringify(generatedTraining));if(snapshot.id){const index=db.training.findIndex(x=>x.id===snapshot.id);if(index>=0)db.training[index]=snapshot;else db.training.unshift(snapshot);}else{snapshot.id=uid();snapshot.createdAt=new Date().toISOString();generatedTraining.id=snapshot.id;db.training.unshift(snapshot);}save();renderTraining();alert('Session plan and delivery record saved.');};
- panel.querySelectorAll('#saveDeliveryRecord,#saveDeliveryRecordBottom').forEach(button=>button.onclick=save);
+ panel.querySelectorAll('#saveDeliveryRecord,#saveDeliveryRecordBottom').forEach(button=>button.onclick=saveRecord);
 }
 function renderGeneratedSession(){
  if(!generatedTraining)return;
