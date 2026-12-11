@@ -105,10 +105,10 @@ const fs = require('fs');
   const idpReportButton=page.locator('#developmentPlans').getByRole('button',{name:'Export report'}).first();
   const idpReportDebug=await idpReportButton.evaluate(el=>{const state=JSON.parse(localStorage.getItem('spl-workspace-v1'));return {handler:el.getAttribute('onclick'),functionType:typeof exportDevelopmentPlanReport,planCount:state.developmentPlans.length,planId:state.developmentPlans[0]?.id}});
   if (!idpReportDebug.handler || idpReportDebug.functionType!=='function' || !idpReportDebug.handler.includes(idpReportDebug.planId)) throw new Error('IDP report action was not wired to a saved plan: '+JSON.stringify(idpReportDebug));
-  let idpReportDialog='';page.once('dialog',async dialog=>{idpReportDialog=dialog.message();await dialog.accept()});
+  let idpReportDialog='';const handleIdpReportDialog=async dialog=>{idpReportDialog=dialog.message();await dialog.accept()};page.on('dialog',handleIdpReportDialog);
   const idpReportPromise=page.waitForEvent('download',{timeout:7000});
   await idpReportButton.click();
-  let idpReport;try{idpReport=await idpReportPromise}catch(e){throw new Error('IDP report click did not start a download. Dialog: '+idpReportDialog+'. Debug: '+JSON.stringify(idpReportDebug)+'. '+e.message)}
+  let idpReport;try{idpReport=await idpReportPromise}catch(e){page.off('dialog',handleIdpReportDialog);throw new Error('IDP report click did not start a download. Dialog: '+idpReportDialog+'. Debug: '+JSON.stringify(idpReportDebug)+'. '+e.message)}page.off('dialog',handleIdpReportDialog);
   const idpReportPath=await idpReport.path(),idpReportHtml=fs.readFileSync(idpReportPath,'utf8');
   if (idpReport.suggestedFilename()!=='idp-qa-test-player-report.html' || !idpReportHtml.includes('Individual Development Plan') || !idpReportHtml.includes('QA Test Player') || !idpReportHtml.includes('Scanning and awareness') || !idpReportHtml.includes('I try to scan before the pass arrives') || !idpReportHtml.includes('scanned before most receiving actions') || !idpReportHtml.includes('Training review history')) throw new Error('Printable IDP report did not preserve the player, ratings, reflection, and linked training review evidence');
   if (!idpReportHtml.includes('player&#39;s age, maturity, role and competition context')) throw new Error('Printable IDP report did not safely render the coach interpretation note');
