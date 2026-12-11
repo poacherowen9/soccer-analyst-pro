@@ -355,6 +355,10 @@ const fs = require('fs');
   await page.locator('#saveMatchday').click();
   const updatedMatchdays = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).matchdays);
   if (updatedMatchdays.length !== 1 || updatedMatchdays[0].id !== matchdayRecord.id || updatedMatchdays[0].postNotes !== 'Updated post-match review') throw new Error('Editing matchday created a duplicate or failed to update the record');
+  const matchdayReportPromise=page.waitForEvent('download');
+  await page.locator('#matchdays').getByRole('button',{name:'Export report'}).click();
+  const matchdayReport=await matchdayReportPromise,matchdayReportPath=await matchdayReport.path(),matchdayReportHtml=fs.readFileSync(matchdayReportPath,'utf8');
+  if (matchdayReport.suggestedFilename()!=='matchday-qa-opponent-report.html' || !matchdayReportHtml.includes('Matchday Report') || !matchdayReportHtml.includes('QA Test Player') || !matchdayReportHtml.includes('Press their right centre-back') || !matchdayReportHtml.includes('Low finish after a regain') || !matchdayReportHtml.includes('Strong pressing work and good forward runs') || !matchdayReportHtml.includes('Updated post-match review')) throw new Error('Matchday report export did not preserve lineup, plan, event, player rating, and post-match review details');
   await page.locator('[data-page="tactics"]').click();
 
   // Training load and availability uses duration x session RPE and flags trends for coach review only.
