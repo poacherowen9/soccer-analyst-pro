@@ -1191,6 +1191,18 @@ const fs = require('fs');
     throw new Error('Training session did not preserve its originating match and evidence: '+JSON.stringify(matchLinkedSession));
   }
 
+  // Frame sampling must wait for the browser to present a decoded frame after seeking.
+  const decodedFrameQa=await page.evaluate(async()=>{
+    const presented=await waitForDecodedVideoFrame({
+      readyState:2,
+      requestVideoFrameCallback(callback){setTimeout(()=>callback(0,{presentedFrames:1}),0);return 1},
+      cancelVideoFrameCallback(){}
+    });
+    const fallback=await waitForDecodedVideoFrame({readyState:2});
+    return {presented,fallback,invalidTimes:buildFrameSampleTimes(90,0,40,40,20).length,validTimes:buildFrameSampleTimes(90,2,40,0,8)};
+  });
+  if(!decodedFrameQa.presented||!decodedFrameQa.fallback||decodedFrameQa.invalidTimes!==0||decodedFrameQa.validTimes.length!==5)throw new Error('Decoded-frame readiness or video sample-window validation failed: '+JSON.stringify(decodedFrameQa));
+
   // Confidence-aware player association should recover a low-confidence middle frame without spawning a duplicate track.
   await page.locator('[data-page="video"]').click();
   const trackingQa=await page.evaluate(async()=>{
