@@ -319,6 +319,20 @@ const fs = require('fs');
   if(passingPatternsQa.passCount!==3||passingPatternsQa.confirmed!==1||passingPatternsQa.manual!==2||passingPatternsQa.topLink[0]!=='A>B'||passingPatternsQa.topLink[1]!==2||passingPatternsQa.combos.length!==1||passingPatternsQa.combos[0].from!=='A'||passingPatternsQa.combos[0].middle!=='B'||passingPatternsQa.combos[0].to!=='C'||passingPatternsQa.phase[0]!=='Build-up'||passingPatternsQa.zoneCount!==3)throw new Error('Passing pattern summary failed: '+JSON.stringify(passingPatternsQa));
   if(!(await page.locator('#passingPatterns').innerText()).includes('successful linked passes'))throw new Error('Passing patterns panel did not render its empty-state guidance or data.');
 
+  const buildUpDefenseQa=await page.evaluate(()=>{
+    const rows=[
+      {type:'Pass',outcome:'Successful',player:'A',assist:'B',sec:10,team:'Our team',matchId:'M1',period:'1st half',phase:'Build-up',zone:'Middle third'},
+      {type:'Pass',outcome:'Successful',player:'B',assist:'C',sec:13,team:'Our team',matchId:'M1',period:'1st half',phase:'Build-up',zone:'Attacking third'},
+      {type:'Pass',outcome:'Unsuccessful',player:'C',assist:'D',sec:16,team:'Our team',matchId:'M1',period:'1st half',phase:'Build-up',zone:'Wide left'},
+      {type:'Tackle',outcome:'Successful',player:'A',sec:20,team:'Our team',matchId:'M1',period:'1st half',phase:'Defending',zone:'Middle third'},
+      {type:'Interception',outcome:'Unsuccessful',player:'B',sec:22,team:'Our team',matchId:'M1',period:'1st half',phase:'Defending',zone:'Defensive third'}
+    ];
+    const d=window.splSummarizeBuildUpDefense(rows);
+    return{buildUp:d.buildUpEventCount,attempts:d.buildUpPassAttempts,completed:d.buildUpPassCompleted,accuracy:d.buildUpPassAccuracy,sequences:d.buildUpSequences,defensive:d.defensiveActionCount,defensiveSuccess:d.defensiveSuccessfulCount,defensiveFail:d.defensiveUnsuccessfulCount};
+  });
+  if(buildUpDefenseQa.buildUp!==3||buildUpDefenseQa.attempts!==3||buildUpDefenseQa.completed!==2||buildUpDefenseQa.accuracy!==67||buildUpDefenseQa.sequences.length!==1||buildUpDefenseQa.sequences[0].from!=='A'||buildUpDefenseQa.sequences[0].to!=='C'||buildUpDefenseQa.defensive!==2||buildUpDefenseQa.defensiveSuccess!==1||buildUpDefenseQa.defensiveFail!==1)throw new Error('Build-up and defensive evidence summary failed: '+JSON.stringify(buildUpDefenseQa));
+  if(!(await page.locator('#buildUpDefense').innerText()).includes('tagged defensive actions'))throw new Error('Build-up and defensive evidence panel did not render');
+
   if (!(await page.locator('#passingNetwork').innerText()).includes('1 tagged successful passes')) throw new Error('Passing network did not render the tagged successful player link');
   await page.locator('[data-page="video"]').click();
 
