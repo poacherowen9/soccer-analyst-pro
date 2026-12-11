@@ -754,9 +754,18 @@ const fs = require('fs');
   await page.locator('[data-page="matches"]').click();
   const reportMatchValue = await page.locator('#reportMatch option').first().getAttribute('value');
   await page.locator('#reportMatch').selectOption(reportMatchValue);
+  const passStatsQa=await page.evaluate(({matchId,playerId})=>{
+    const before=db.events.filter(e=>e.matchId===matchId&&e.team==='Our team'&&/^(pass|successful pass)$/i.test(String(e.type||'').trim()));
+    db.events.push({id:'qa-unsuccessful-pass-report',sec:31,type:'Pass',team:'Our team',player:playerId,assist:'',matchId,outcome:'Unsuccessful',period:'1st half',phase:'Build-up',zone:'Middle third',notes:'QA unsuccessful pass'});
+    save();
+    const all=db.events.filter(e=>e.matchId===matchId&&e.team==='Our team'&&/^(pass|successful pass)$/i.test(String(e.type||'').trim()));
+    return {attempts:all.length,accuracy:Math.round(all.filter(e=>e.outcome==='Successful').length/all.length*100)+'%',before:before.length};
+  },{matchId:reportMatchValue,playerId:qaMatchdayPlayer});
+  if(await page.locator('#etype option[value="Pass"]').count()!==1) throw new Error('General Pass event type is missing from event tagging');
   await page.locator('#makeReport').click();
   const matchReportText = await page.locator('#report').innerText();
   if (!matchReportText.includes('Pressing trigger on backward pass') || !matchReportText.includes('No. 10 receives between lines') || !matchReportText.includes('Near-post corner screen')) throw new Error('Match report did not include linked opposition intelligence details');
+  if(!matchReportText.includes('Pass accuracy')||!matchReportText.includes(passStatsQa.accuracy)||!matchReportText.includes('Passes C/A')) throw new Error('Match report did not calculate tagged pass completion and accuracy: '+JSON.stringify(passStatsQa));
   await page.locator('#coachPackType').selectOption('team');
   await page.locator('#coachPackMatch').selectOption(reportMatchValue);
   await page.locator('#buildCoachPack').click();
