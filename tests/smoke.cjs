@@ -160,6 +160,20 @@ const fs = require('fs');
     return normalizeTrackingRows(rows).map(f=>({team:f.possessionTeam||'',source:f.possessionSource||''}));
   });
   if(possessionEstimateQa[0].team!=='ours'||possessionEstimateQa[0].source!=='ball-proximity-estimate'||possessionEstimateQa[1].team!=='opp'||possessionEstimateQa[1].source!=='explicit'||possessionEstimateQa[2].team||possessionEstimateQa[3].team) throw new Error('Tracking possession estimation did not preserve explicit labels, estimate only close ball control, and leave ambiguous frames unknown: '+JSON.stringify(possessionEstimateQa));
+  const estimatedShapeQa=await page.evaluate(()=>{
+    const ours=positions('4-3-3').map(([x,y],i)=>({id:'home-'+i,team:'home',player_id:'home-'+i,jersey:i===0?'GK':String(i),x:x/100,y:y/100}));
+    const opp=positions('4-4-2').map(([x,y],i)=>({id:'away-'+i,team:'away',player_id:'away-'+i,jersey:i===0?'GK':String(i),x:x/100,y:(100-y)/100}));
+    const rows=[];
+    [0,5].forEach((timestamp,index)=>{
+      rows.push(...ours.map(p=>({...p,timestamp})),...opp.map(p=>({...p,timestamp})));
+      const ball=index===0?positions('4-3-3')[0]:[50,100-positions('4-4-2')[0][1]];
+      rows.push({timestamp,player_id:'ball',team:'ball',x:ball[0]/100,y:ball[1]/100,isBall:true});
+    });
+    db.trackingFrames=normalizeTrackingRows(rows);
+    analyzeTrackingData();
+    return document.querySelector('#trackingAnalysis').innerText;
+  });
+  if(!estimatedShapeQa.includes('Estimated in possession')||!estimatedShapeQa.includes('Estimated out of possession')||!estimatedShapeQa.includes('4-3-3')||!estimatedShapeQa.includes('4-4-2')) throw new Error('Tracking formation analysis did not separate estimated in-possession and out-of-possession shapes: '+estimatedShapeQa);
   await page.locator('#analyzeTracking').click();
   const trackingReport = await page.locator('#trackingAnalysis').innerText();
   if (!trackingReport.includes('Tracking movement analysis') || !trackingReport.includes('Our team') || !trackingReport.includes('p1')) {
