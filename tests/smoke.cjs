@@ -305,6 +305,20 @@ const fs = require('fs');
   const passAnalyticsText=await page.locator('#playerAnalytics').innerText();
   if(!passAnalyticsText.toLowerCase().includes('passes c/a')||!passAnalyticsText.toLowerCase().includes('pass accuracy')||!passAnalyticsText.includes('50%')) throw new Error('Player analytics did not calculate pass attempts and completion percentage: '+passAnalyticsText);
   if (!(await page.locator('#shotHeatmap').innerText()).includes('1 coordinate-tagged attempts')) throw new Error('Shot heat map did not render the saved coordinate-tagged attempt');
+  const passingPatternsQa=await page.evaluate(()=>{
+    const rows=[
+      {type:'Pass',outcome:'Successful',player:'A',assist:'B',sec:10,team:'Our team',phase:'Build-up',zone:'Middle third',source:'coach-confirmed-ball-pass'},
+      {type:'Pass',outcome:'Successful',player:'B',assist:'C',sec:14,team:'Our team',phase:'Attacking transition',zone:'Attacking third'},
+      {type:'Pass',outcome:'Successful',player:'A',assist:'B',sec:25,team:'Our team',phase:'Build-up',zone:'Wide left'},
+      {type:'Pass',outcome:'Unsuccessful',player:'C',assist:'A',sec:27,team:'Our team'},
+      {type:'Pass',outcome:'Successful',player:'C',assist:'C',sec:29,team:'Our team'}
+    ];
+    const out=window.splSummarizePassingPatterns(rows);
+    return{passCount:out.passCount,confirmed:out.coachConfirmedCount,manual:out.manualTagCount,topLink:out.topLinks[0],combos:out.shortCombinations,phase:out.phases[0],zoneCount:out.zones.length};
+  });
+  if(passingPatternsQa.passCount!==3||passingPatternsQa.confirmed!==1||passingPatternsQa.manual!==2||passingPatternsQa.topLink[0]!=='A>B'||passingPatternsQa.topLink[1]!==2||passingPatternsQa.combos.length!==1||passingPatternsQa.combos[0].from!=='A'||passingPatternsQa.combos[0].middle!=='B'||passingPatternsQa.combos[0].to!=='C'||passingPatternsQa.phase[0]!=='Build-up'||passingPatternsQa.zoneCount!==3)throw new Error('Passing pattern summary failed: '+JSON.stringify(passingPatternsQa));
+  if(!(await page.locator('#passingPatterns').innerText()).includes('successful linked passes'))throw new Error('Passing patterns panel did not render its empty-state guidance or data.');
+
   if (!(await page.locator('#passingNetwork').innerText()).includes('1 tagged successful passes')) throw new Error('Passing network did not render the tagged successful player link');
   await page.locator('[data-page="video"]').click();
 
