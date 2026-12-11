@@ -12,7 +12,7 @@ const fs = require('fs');
     const options=Array.from(document.querySelectorAll('#formation option')).map(o=>o.value||o.textContent);
     return {count:options.length,invalid:options.filter(name=>positions(name).length!==11),names:options};
   });
-  if(formationQa.count<27||formationQa.invalid.length) throw new Error('Tactical formation library must provide at least 27 valid 11-player presets: '+JSON.stringify(formationQa));
+  if(formationQa.count<35||formationQa.invalid.length) throw new Error('Tactical formation library must provide at least 35 valid 11-player presets: '+JSON.stringify(formationQa));
   const navGroups=await page.locator('#side .group .label').allTextContents();
   if (navGroups.join('|')!=='Overview|Match analysis|Squad & development|Insights & data') throw new Error('Navigation groups are not organized by coaching workflow');
   if (await page.locator('#side [data-page="opposition"]').locator('xpath=..').locator('.label').count() !== 1) throw new Error('Opposition scouting is missing from the grouped navigation');
