@@ -60,6 +60,8 @@ const { chromium } = require('playwright');
   await page.locator('#saveEvent').click();
   let videoEvent = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).events.slice(-1)[0]);
   if (videoEvent.sec !== 75) throw new Error('YouTube timestamp was not saved accurately: '+JSON.stringify(videoEvent));
+  const videoMatchValue = await page.locator('#eMatch option').nth(1).getAttribute('value');
+  await page.locator('#eMatch').selectOption(videoMatchValue);
   await page.locator('#clipLabel').fill('QA attacking transition');
   await page.locator('#clipStart').click();
   await page.evaluate(() => seekVideoTo(100));
@@ -166,10 +168,10 @@ const { chromium } = require('playwright');
   const reportRowCount = await timelineTable.locator('tr').count();
   const reportCellCount = reportRowCount > 1 ? await timelineTable.locator('tr').nth(1).locator('td').count() : 0;
   const reportText = await page.locator('#report').innerText();
-  for (const section of ['Complete match analysis','Match snapshot','Team and opposition event comparison','Event and phase profile','Individual player contributions','Shot map','Key moments and video timeline','Next training priorities','Data coverage and limitations']) {
+  for (const section of ['Complete match analysis','Match snapshot','Team and opposition event comparison','Event and phase profile','Individual player contributions','Shot map','Key moments and video timeline','Saved video clips','Next training priorities','Data coverage and limitations']) {
     if (!reportText.includes(section)) throw new Error('Complete match report is missing section: ' + section);
   }
-  if (!reportHeaders.includes('Assist') || reportCellCount !== 10 || !/shots tagged/i.test(reportText)) {
+  if (!reportHeaders.includes('Assist') || reportCellCount !== 10 || !/shots tagged/i.test(reportText) || !reportText.includes('QA attacking transition')) {
     throw new Error('Match report timeline or analysis sections did not render correctly: ' + JSON.stringify({reportHeaders,reportRowCount,reportCellCount,reportText}));
   }
 
