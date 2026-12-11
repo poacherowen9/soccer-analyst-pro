@@ -98,7 +98,7 @@ function renderTrackingFrames(){
  $('trackingSummary').textContent=frames.length?frames.length+' coordinate frames stored locally; '+labelled+' include an explicit possession label. Select a frame and send it to the tactical board.':'No tracking frames imported yet.';
 }
 function parseMetricaTrackingCsv(text,sampleInterval=5){
- const lines=String(text).replace(/^\\uFEFF/,'').split(/\\r?\\n/).filter(line=>line.trim()!=='');if(lines.length<4)throw new Error('Metrica raw tracking CSV needs three header rows and at least one data row.');
+ const lines=String(text).replace(/^\uFEFF/,'').split(/\r?\n/).filter(line=>line.trim()!=='');if(lines.length<4)throw new Error('Metrica raw tracking CSV needs three header rows and at least one data row.');
  const row=line=>line.split(',').map(v=>v.trim()),teamRow=row(lines[0]),headers=row(lines[2]),team=teamRow.slice(3).find(Boolean)||'';
  if(!/home|away/i.test(team))throw new Error('Could not identify Home or Away from the Metrica CSV header. Select the original RawTrackingData Home and Away files.');
  const playerCols=[];let ballCol=-1;for(let c=3;c<headers.length;c++){if(/^Player/i.test(headers[c]))playerCols.push({col:c,id:headers[c].replace(/^Player/i,'')});else if(/^Ball$/i.test(headers[c]))ballCol=c}
