@@ -517,6 +517,9 @@ const fs = require('fs');
   if (await page.locator('#formation').inputValue() !== '4-3-3') throw new Error('Animated tactical sequence did not update the formation selector to the final step');
   await page.locator('#sequencePrev').click();
   if (await page.locator('#formation').inputValue() !== '4-2-3-1') throw new Error('Tactical sequence did not return to its first step');
+  await page.locator('#pitch .marker').first().click();
+  await page.locator('#markerRosterPlayer').selectOption({label:'QA Test Player • Midfielder'});
+  await page.locator('#applyMarker').click();
   await page.locator('#boardName').fill('QA Pressing Shape');
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#saveBoard').click();
@@ -524,6 +527,8 @@ const fs = require('fs');
   if (board.formation !== '4-2-3-1' || board.markers.length !== 11 || board.title !== 'QA Pressing Shape' || !board.steps || board.steps.length !== 2) {
     throw new Error('Tactical board did not save the selected formation and 11-player shape');
   }
+  const linkedTacticalPlayer=await page.evaluate(board=>{const db=JSON.parse(localStorage.getItem('spl-workspace-v1'));const marker=board.markers.find(m=>m.playerId);return marker?db.players.find(p=>p.id===marker.playerId)?.name:null},board);
+  if(linkedTacticalPlayer!=='QA Test Player') throw new Error('Tactical board did not retain the linked roster player on its selected marker');
   const tacticalDownloadPromise = page.waitForEvent('download');
   await page.locator('#exportBoard').click();
   const tacticalDownload = await tacticalDownloadPromise;
