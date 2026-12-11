@@ -765,7 +765,7 @@ const fs = require('fs');
   await page.locator('#makeReport').click();
   const matchReportText = await page.locator('#report').innerText();
   if (!matchReportText.includes('Pressing trigger on backward pass') || !matchReportText.includes('No. 10 receives between lines') || !matchReportText.includes('Near-post corner screen')) throw new Error('Match report did not include linked opposition intelligence details');
-  if(!matchReportText.includes('Pass accuracy')||!matchReportText.includes(passStatsQa.accuracy)||!matchReportText.includes('Passes C/A')) throw new Error('Match report did not calculate tagged pass completion and accuracy: '+JSON.stringify(passStatsQa));
+  if(!matchReportText.includes('Pass accuracy')||!matchReportText.includes(passStatsQa.accuracy)||!matchReportText.includes('Passes C/A')) { const passDebug=await page.evaluate(matchId=>({matches:db.matches.map(m=>({id:m.id,opponent:m.opponent})),events:db.events.filter(e=>e.matchId===matchId).map(e=>({type:e.type,team:e.team,outcome:e.outcome,matchId:e.matchId})),selected:document.querySelector('#reportMatch').value}),reportMatchValue); throw new Error('Match report did not calculate tagged pass completion and accuracy: '+JSON.stringify({passStatsQa,passDebug,report:matchReportText.slice(0,2200)})); }
   await page.locator('#coachPackType').selectOption('team');
   await page.locator('#coachPackMatch').selectOption(reportMatchValue);
   await page.locator('#buildCoachPack').click();
