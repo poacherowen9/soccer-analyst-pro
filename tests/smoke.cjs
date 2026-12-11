@@ -243,6 +243,13 @@ const { chromium } = require('playwright');
   if (defensiveHalfCount < 1 || defensiveHalfCount >= 11) throw new Error('Defensive-half view did not filter players to the visible half');
   await page.locator('#pitchView').selectOption('full');
   if (await page.locator('#pitch .marker').count() !== 11) throw new Error('Returning to full pitch did not restore all 11 players');
+  await page.locator('#attackDirection').selectOption('down');
+  await page.locator('#pitchView').selectOption('top');
+  if (await page.locator('#pitch .marker').count() !== 3 || !(await page.locator('#pitch .marker').allTextContents()).includes('9')) throw new Error('Attacking-half view did not follow the downward attacking direction');
+  await page.locator('#pitchView').selectOption('bottom');
+  if (await page.locator('#pitch .marker').count() !== 8 || (await page.locator('#pitch .marker').allTextContents()).includes('9')) throw new Error('Defensive-half view did not follow the downward attacking direction');
+  await page.locator('#pitchView').selectOption('full');
+  await page.locator('#attackDirection').selectOption('up');
   await page.locator('#formation').selectOption('4-2-3-1');
 
   // Tactical shape analysis separates the 10 outfield players into defensive-to-attacking lines.
