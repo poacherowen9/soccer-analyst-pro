@@ -1,2 +1,70 @@
-# soccer-analyst-pro
-Professional football video and tactical analysis platform
+# Soccer Performance Lab
+
+A free, browser-based football coaching workspace for match review, tactical planning, player development, training, and squad management.
+
+**Live app:** https://poacherowen9.github.io/soccer-analyst-pro/
+
+## Main workflows
+
+- **Video analysis:** organize match sources, tag match events, sample frames from browser-readable video, and import provider tracking data.
+- **Tactical board:** build and save formations, move your players and opponents, draw passes, runs, arrows, defensive lines and press triggers, create animated sequences, and export SVG diagrams.
+- **Opposition scouting:** record in-possession and out-of-possession shapes, build-up, pressing triggers, defensive block, transitions, key players, strengths, weaknesses, set pieces, game plans and video evidence. Report coverage indicates which sections contain entries; it does not score scouting accuracy.
+- **Matchday Centre:** prepare lineups and substitutes, record match events, capture half-time adjustments, and review player ratings.
+- **Players and IDPs:** manage the roster, create four-corner individual development plans, compare player self-ratings with coach ratings, retain review history, and build linked individual training sessions.
+- **Player self-assessment:** share the separate form at https://poacherowen9.github.io/soccer-analyst-pro/player-idp.html. Players export a JSON response which the coach imports into the matching development plan.
+- **Training and physical performance:** plan sessions, log attendance and session load, and review manually entered GPS or testing data.
+- **Analytics and coach packs:** generate summaries from information recorded in the workspace.
+
+## Video and tracking limitations
+
+The app can recognize several video-provider links, but recognizing a link does **not** grant access to its underlying stream. Embedded YouTube, Hudl, Veo, Spiideo, and Vimeo players do not automatically expose their video frames to this app.
+
+Frame sampling is available for a local video file or a direct media URL only when the browser can read it. Browser security (including CORS), codec support, and provider permissions may prevent sampling. The app does not bypass logins, signed URLs, geo-restrictions, paywalls, or provider access controls.
+
+Automatic player detection, continuous player tracking, jersey identification, and automatic formation recognition from full-match footage are not currently implemented. The tactical shape analyzer works from markers a coach places on the board. Imported tracking data can be used when supplied in the supported format.
+
+### Tracking data import
+
+The tracking importer accepts CSV with these required columns:
+
+`timestamp,player_id,team,x,y`
+
+An optional jersey or number column can also be included. Coordinates should be normalized to 0–1 or 0–100. JSON imports can contain player-coordinate records or timestamped frames. Check provider permissions and export documentation before importing third-party data.
+
+## Data storage and privacy
+
+- The app is a static GitHub Pages site. It has no hosted application database or automatic cross-device synchronization.
+- Workspace data is stored in the current browser's local storage. It does not automatically appear on another device or browser profile.
+- Export regular workspace backups from **Import & backup**. Keep backup files somewhere secure.
+- Player self-assessment answers stay in the player's browser until the player chooses to download and share the response file.
+- Imported player responses are stored in the coach's local workspace after import.
+- Do not put passwords, access tokens, signed video URLs, or other secrets into notes or exported reports.
+
+## Free deployment and local development
+
+The project is designed to run without paid APIs, paid AI services, subscriptions, or hosted backend services.
+
+To run locally:
+
+```bash
+python3 -m http.server 4173
+```
+
+Then open http://127.0.0.1:4173/.
+
+The browser smoke tests use Playwright:
+
+```bash
+npm install --no-save playwright
+npx playwright install --with-deps chromium
+node tests/smoke.cjs
+```
+
+GitHub Actions validates the application JavaScript, runs the browser workflow tests, and deploys the static site to GitHub Pages when changes are pushed to `main`.
+
+## Project principles
+
+- Keep the platform free to operate.
+- Use evidence supplied by coaches or authorized data exports. Do not invent player ratings, opponent tendencies, or video observations.
+- Make uncertainty and data limitations visible.
+- Keep player, team, and video data under the coach's control.
