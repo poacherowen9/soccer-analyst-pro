@@ -194,7 +194,8 @@ const { chromium } = require('playwright');
 
   // Opposition intelligence reports capture phases, tendencies, key players and evidence, and remain editable.
   await page.locator('[data-page="opposition"]').click();
-  await page.locator('#oppName').fill('QA Pressing Opponent');
+  await page.locator('#oppName').fill('QA Opponent');
+  await page.locator('#oppMatch').selectOption({label:'2026-12-10 • QA Opponent'});
   await page.locator('#oppDate').fill('2026-12-11');
   await page.locator('#oppFormation').fill('4-2-3-1');
   await page.locator('#oppOutFormation').fill('4-4-2');
@@ -212,6 +213,7 @@ const { chromium } = require('playwright');
   await page.locator('#saveOpp').click();
   let oppositionReport = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).opposition[0]);
   if (!oppositionReport || oppositionReport.formation !== '4-2-3-1' || oppositionReport.outFormation !== '4-4-2' || !oppositionReport.pressing.includes('backward pass') || !oppositionReport.keyPlayers.includes('No. 10') || oppositionReport.confidence !== 'High') throw new Error('Opposition intelligence report did not persist its tactical detail');
+  if (!oppositionReport.matchId) throw new Error('Opposition report did not retain its linked match');
   await page.locator('#opposition').getByRole('button', {name:'Edit'}).click();
   await page.locator('#oppWeaknesses').fill('Space behind both fullbacks');
   if (await page.locator('#saveOpp').textContent() !== 'Update report') throw new Error('Editing an opposition report did not switch to update mode');
@@ -383,6 +385,8 @@ const { chromium } = require('playwright');
   const reportMatchValue = await page.locator('#reportMatch option').first().getAttribute('value');
   await page.locator('#reportMatch').selectOption(reportMatchValue);
   await page.locator('#makeReport').click();
+  const matchReportText = await page.locator('#report').innerText();
+  if (!matchReportText.includes('Pressing trigger on backward pass') || !matchReportText.includes('No. 10 receives between lines') || !matchReportText.includes('Near-post corner screen')) throw new Error('Match report did not include linked opposition intelligence details');
   if (await page.locator('#report .shot-dot').count() !== 1) throw new Error('Match report shot map did not plot saved shot coordinates');
   const reportHeaders = await page.locator('#report th').allTextContents();
   const timelineTable = page.locator('#report table').nth((await page.locator('#report table').count()) - 2);
