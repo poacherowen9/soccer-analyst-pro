@@ -110,7 +110,7 @@ const { chromium } = require('playwright');
   await page.locator('#makeReport').click();
   const reportHeaders = await page.locator('#report th').allTextContents();
   const reportRowCount = await page.locator('#report tbody tr').count();
-  const reportCellCount = reportRowCount ? await page.locator('#report tbody tr').first().locator('td').count() : 0;
+  const reportCellCount = reportRowCount ? await page.locator('#report table tr').nth(1).locator('td').count() : 0;
   if (!reportHeaders.includes('Assist') || reportCellCount !== 8) {
     const details = await page.locator('#report').innerText();
     throw new Error('Match report columns do not align with event rows: ' + JSON.stringify({reportHeaders,reportRowCount,reportCellCount,details}));
