@@ -203,6 +203,26 @@ const { chromium } = require('playwright');
     throw new Error('Tactical board did not save the selected formation and 11-player shape');
   }
 
+  // Tactical drawing tools create directional arrows and saved boards can be copied or deleted.
+  if (await page.locator('[data-draw="arrow"]').count() !== 1 || await page.locator('[data-draw="defend"]').count() !== 1) {
+    throw new Error('Arrow and defensive-line drawing tools are missing');
+  }
+  const pitchBox = await page.locator('#pitch').boundingBox();
+  await page.locator('[data-draw="arrow"]').click();
+  await page.locator('#pitch').click({position:{x:pitchBox.width*0.3,y:pitchBox.height*0.35}});
+  await page.locator('#pitch').click({position:{x:pitchBox.width*0.7,y:pitchBox.height*0.55}});
+  if (await page.locator('#lineSvg line[marker-end]').count() !== 1) throw new Error('Tactical arrow was not rendered with an arrowhead');
+  await page.locator('[data-draw="defend"]').click();
+  await page.locator('#pitch').click({position:{x:pitchBox.width*0.2,y:pitchBox.height*0.65}});
+  await page.locator('#pitch').click({position:{x:pitchBox.width*0.8,y:pitchBox.height*0.65}});
+  if (await page.locator('#lineSvg line[stroke-dasharray]').count() < 1) throw new Error('Defensive line was not rendered as a dashed tactical marking');
+  await page.locator('#boards button').filter({hasText:'Copy'}).first().click();
+  let savedBoards = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).boards);
+  if (savedBoards.length !== 2 || savedBoards[0].title !== 'QA Pressing Shape copy') throw new Error('Saved board copy did not persist');
+  await page.locator('#boards button').filter({hasText:'Delete'}).first().click();
+  savedBoards = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).boards);
+  if (savedBoards.length !== 1) throw new Error('Saved board deletion did not persist');
+
   // Tactical shape analysis separates the 10 outfield players into defensive-to-attacking lines.
   await page.locator('#tacticalPhase').selectOption('In possession');
   await page.locator('#analyzeShape').click();
