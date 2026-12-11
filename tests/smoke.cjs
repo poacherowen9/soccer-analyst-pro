@@ -688,6 +688,16 @@ const fs = require('fs');
     return {stored:generatedTraining.inspiration.arrowEdits?.[0]?.[0],path:svg.querySelector('[data-arrow-path-index="0"]').getAttribute('d')};
   });
   if(!arrowEditQa.stored||Math.abs(arrowEditQa.stored[0]-31)>1||Math.abs(arrowEditQa.stored[1]-44)>1||!arrowEditQa.path.includes('31.0 44.0'))throw new Error('Editable movement arrow did not save and redraw its endpoint: '+JSON.stringify(arrowEditQa));
+  const ballEditQa=await page.evaluate(()=>{
+    const diagram=document.querySelector('#generatedSession .practice-diagram'),svg=diagram.querySelector('svg'),toggle=diagram.querySelector('.diagram-edit-toggle'),ball=svg.querySelector('[data-ball-marker]');
+    const rect=svg.getBoundingClientRect();toggle.click();
+    ball.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:9,clientX:rect.left+Number(ball.getAttribute('cx'))/100*rect.width,clientY:rect.top+Number(ball.getAttribute('cy'))/100*rect.height}));
+    svg.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:9,clientX:rect.left+62/100*rect.width,clientY:rect.top+57/100*rect.height}));
+    svg.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:9}));
+    return {stored:generatedTraining.inspiration.diagramBallEdits?.[0],x:ball.getAttribute('cx'),y:ball.getAttribute('cy')};
+  });
+  if(!ballEditQa.stored||Math.abs(ballEditQa.stored[0]-62)>1||Math.abs(ballEditQa.stored[1]-57)>1)throw new Error('Practice diagram ball could not be moved and saved: '+JSON.stringify(ballEditQa));
+
 
   const firstPractice=page.locator('#generatedSession .practice-diagram').first();
   await firstPractice.locator('[data-roster-team="home"][data-roster-delta="1"]').click();
@@ -704,7 +714,7 @@ const fs = require('fs');
   await page.locator('#sbPlayers').fill('18');
   await page.locator('#sbDuration').fill('75');
   await page.locator('#generateSession').click();
-  const persistedDiagramEdit=await page.evaluate(()=>({saved:generatedTraining.inspiration.diagramEdits?.[0]?.home?.[0],rendered:document.querySelector('#generatedSession .practice-diagram svg [data-player-team="home"][data-player-index="0"]')?.getAttribute('cx'),arrow:generatedTraining.inspiration.arrowEdits?.[0]?.[0],arrowPath:document.querySelector('#generatedSession .practice-diagram svg [data-arrow-path-index="0"]')?.getAttribute('d'),roster:generatedTraining.inspiration.diagramRoster?.[0]?.home,renderedHomeCount:document.querySelector('#generatedSession .practice-diagram').querySelectorAll('[data-player-team="home"]').length,editedRules:generatedTraining.drills[0].rules}));
+  const persistedDiagramEdit=await page.evaluate(()=>({saved:generatedTraining.inspiration.diagramEdits?.[0]?.home?.[0],rendered:document.querySelector('#generatedSession .practice-diagram svg [data-player-team="home"][data-player-index="0"]')?.getAttribute('cx'),arrow:generatedTraining.inspiration.arrowEdits?.[0]?.[0],arrowPath:document.querySelector('#generatedSession .practice-diagram svg [data-arrow-path-index="0"]')?.getAttribute('d'),ball:generatedTraining.inspiration.diagramBallEdits?.[0],renderedBall:[document.querySelector('#generatedSession .practice-diagram svg [data-ball-marker]')?.getAttribute('cx'),document.querySelector('#generatedSession .practice-diagram svg [data-ball-marker]')?.getAttribute('cy')],roster:generatedTraining.inspiration.diagramRoster?.[0]?.home,renderedHomeCount:document.querySelector('#generatedSession .practice-diagram').querySelectorAll('[data-player-team="home"]').length,editedRules:generatedTraining.drills[0].rules}));
   if(!persistedDiagramEdit.saved||Math.abs(persistedDiagramEdit.saved[0]-35)>1||Math.abs(Number(persistedDiagramEdit.rendered)-35)>1||!persistedDiagramEdit.arrow||Math.abs(persistedDiagramEdit.arrow[0]-31)>1||!persistedDiagramEdit.arrowPath.includes('31 44')||persistedDiagramEdit.roster!==7||persistedDiagramEdit.renderedHomeCount!==14||!persistedDiagramEdit.editedRules.includes('QA coach-edited rule'))throw new Error('Player, movement-arrow, roster or coach-edited practice details did not persist through session regeneration: '+JSON.stringify(persistedDiagramEdit));
   await page.locator('#generatedSession .practice-diagram').first().locator('.diagram-reset').click();
   const resetDiagram=await page.evaluate(()=>({saved:generatedTraining.inspiration.diagramEdits?.[0],arrowSaved:generatedTraining.inspiration.arrowEdits?.[0],rosterSaved:generatedTraining.inspiration.diagramRoster?.[0],x:document.querySelector('#generatedSession .practice-diagram svg [data-player-team="home"][data-player-index="0"]')?.getAttribute('cx')}));
