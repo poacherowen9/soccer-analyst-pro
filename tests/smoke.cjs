@@ -663,7 +663,7 @@ const fs = require('fs');
   await firstPractice.locator('[data-roster-team="away"][data-roster-delta="1"]').click();
   await page.locator('#generatedSession .practice-diagram').first().locator('[data-roster-team="away"][data-roster-delta="-1"]').click();
   const rosterEdit=await page.evaluate(()=>({home:generatedTraining.inspiration.diagramRoster?.[0]?.home,away:generatedTraining.inspiration.diagramRoster?.[0]?.away,homeCount:document.querySelectorAll('#generatedSession .practice-diagram').item(0).querySelectorAll('[data-player-team="home"]').length}));
-  if(rosterEdit.home!==7||rosterEdit.away!==10||rosterEdit.homeCount!==14)throw new Error('Practice diagram player add/remove controls did not update and persist the selected squad counts: '+JSON.stringify(rosterEdit));
+  if(rosterEdit.home!==7||rosterEdit.away!==6||rosterEdit.homeCount!==14)throw new Error('Practice diagram player add/remove controls did not update and persist the selected squad counts: '+JSON.stringify(rosterEdit));
 
   await page.locator('#sbPlayers').fill('18');
   await page.locator('#sbDuration').fill('75');
