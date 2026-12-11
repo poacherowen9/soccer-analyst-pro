@@ -47,6 +47,70 @@ const { chromium } = require('playwright');
   await page.locator('#modalSave').click();
   await page.locator('#trainingList').getByText('QA Training Session').waitFor();
 
+  // Tactical board: formation changes, saves, and persists a complete lineup.
+  await page.locator('[data-page="tactics"]').click();
+  await page.locator('#formation').selectOption('4-2-3-1');
+  await page.locator('#boardName').fill('QA Pressing Shape');
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#saveBoard').click();
+  const board = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).boards[0]);
+  if (board.formation !== '4-2-3-1' || board.markers.length !== 11 || board.title !== 'QA Pressing Shape') {
+    throw new Error('Tactical board did not save the selected formation and 11-player shape');
+  }
+
+  // GPS entry validation and persistence.
+  await page.locator('[data-page="physical"]').click();
+  const gpsPlayer = await page.locator('#gPlayer option').nth(1).getAttribute('value');
+  await page.locator('#gPlayer').selectOption(gpsPlayer);
+  await page.locator('#gDistance').fill('10250');
+  await page.locator('#gTop').fill('31.4');
+  await page.locator('#gHsr').fill('825');
+  await page.locator('#gRpeInput').fill('7');
+  await page.locator('#saveGps').click();
+  let gpsCount = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).gps.length);
+  if (gpsCount !== 1) throw new Error('Valid GPS entry was not saved');
+  await page.locator('#gRpeInput').fill('11');
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#saveGps').click();
+  if (await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).gps.length) !== gpsCount) {
+    throw new Error('Invalid RPE value was saved');
+  }
+
+  // CSV import must preserve valid rows and report malformed metrics instead of coercing them to zero.
+  await page.locator('[data-page="data"]').click();
+  await page.locator('#csvFile').setInputFiles({
+    name: 'gps-qa.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('player,date,distance,topSpeed,hsr,rpe\\n"QA Test Player",2026-12-10,10000,30.5,700,6\\n"QA Test Player",2026-12-10,9000,invalid,500,5\\nUnknown Player,2026-12-10,9000,28,400,5')
+  });
+  await page.locator('#importCsv').click();
+  await page.locator('#csvStatus').getByText('Imported 1 records').waitFor();
+  const importedGps = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).gps.length);
+  if (importedGps !== 2) throw new Error('CSV importer did not skip invalid rows or save valid rows correctly');
+
+  // An invalid backup must not replace the user's existing workspace.
+  await page.locator('#restoreFile').setInputFiles({
+    name: 'invalid-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"players":[]}')
+  });
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#restore').click();
+  const afterInvalidRestore = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
+  if (!afterInvalidRestore.players.some(p => p.name === 'QA Test Player') || afterInvalidRestore.gps.length !== 2) {
+    throw new Error('Invalid backup damaged or replaced existing workspace data');
+  }
+
+  // Match report table must render the Assist column with matching row cells.
+  await page.locator('[data-page="matches"]').click();
+  const reportMatchValue = await page.locator('#reportMatch option').nth(1).getAttribute('value');
+  await page.locator('#reportMatch').selectOption(reportMatchValue);
+  await page.locator('#makeReport').click();
+  const reportHeaders = await page.locator('#report th').allTextContents();
+  if (!reportHeaders.includes('Assist') || await page.locator('#report tbody tr').first().locator('td').count() !== 8) {
+    throw new Error('Match report columns do not align with event rows');
+  }
+
   await page.reload({ waitUntil: 'networkidle' });
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if (!saved.players.length || !saved.prospects.length || !saved.matches.length || !saved.events.length || !saved.training.length) {
