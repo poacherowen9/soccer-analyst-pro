@@ -101,7 +101,7 @@ const fs = require('fs');
   if (await page.locator('#developmentPlans summary').filter({hasText:'Review history (1)'}).count() !== 1) throw new Error('Development plan review history was not rendered');
   if (!reviewed.training[0].reviewedAt) throw new Error('Training review timestamp was not saved');
   const idpReportButton=page.locator('#developmentPlans').getByRole('button',{name:'Export report'}).first();
-  const idpReportDebug=await idpReportButton.evaluate(el=>({handler:el.getAttribute('onclick'),functionType:typeof window.exportDevelopmentPlanReport,planCount:window.db.developmentPlans.length,planId:window.db.developmentPlans[0]?.id}));
+  const idpReportDebug=await idpReportButton.evaluate(el=>{const state=JSON.parse(localStorage.getItem('spl-workspace-v1'));return {handler:el.getAttribute('onclick'),functionType:typeof exportDevelopmentPlanReport,planCount:state.developmentPlans.length,planId:state.developmentPlans[0]?.id}});
   if (!idpReportDebug.handler || idpReportDebug.functionType!=='function' || !idpReportDebug.handler.includes(idpReportDebug.planId)) throw new Error('IDP report action was not wired to a saved plan: '+JSON.stringify(idpReportDebug));
   let idpReportDialog='';page.once('dialog',async dialog=>{idpReportDialog=dialog.message();await dialog.accept()});
   const idpReportPromise=page.waitForEvent('download',{timeout:7000});
