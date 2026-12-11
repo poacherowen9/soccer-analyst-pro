@@ -270,6 +270,12 @@ const { chromium } = require('playwright');
   if (!matchLinkedPlan || matchLinkedPlan.matchId !== reportMatchValue || !matchLinkedPlan.baseline.includes('QA event note') || !matchLinkedPlan.target.includes('8 of 10')) {
     throw new Error('Match report did not create a development plan with linked factual evidence: '+JSON.stringify(matchLinkedPlan));
   }
+  await page.locator('[data-page="players"]').click();
+  await page.locator('#developmentPlans').getByRole('button', {name:'Build training session'}).last().click();
+  const matchLinkedSession = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).training.find(x => x.developmentPlanId === JSON.parse(localStorage.getItem('spl-workspace-v1')).developmentPlans.find(p => p.focus === 'Scanning before receiving').id));
+  if (!matchLinkedSession || matchLinkedSession.sourceMatchId !== reportMatchValue || !matchLinkedSession.sourceEvidence.includes('QA event note')) {
+    throw new Error('Training session did not preserve its originating match and evidence: '+JSON.stringify(matchLinkedSession));
+  }
 
   await page.reload({ waitUntil: 'networkidle' });
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
