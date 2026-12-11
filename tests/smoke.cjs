@@ -387,9 +387,11 @@ const fs = require('fs');
     ];
     window.splTrackletTeams={T3:'opp'};window.splTrackletTeamSources={T3:'coach'};window.splTrackletAssignments={};
     document.querySelector('#ourKitColor').value='#1e40af';document.querySelector('#opponentKitColor').value='#dc2626';
-    await suggestTrackletTeamsByKitColor();
-    return {teams:{...window.splTrackletTeams},sources:{...window.splTrackletTeamSources},status:document.querySelector('#kitColorStatus').textContent};
+    document.querySelector('#suggestKitTeams').disabled=false;
   });
+  await page.locator('#suggestKitTeams').click();
+  await page.waitForFunction(()=>document.querySelector('#kitColorStatus').textContent.startsWith('Kit-colour suggestions:'));
+  const kitColourQa=await page.evaluate(()=>({teams:{...window.splTrackletTeams},sources:{...window.splTrackletTeamSources},status:document.querySelector('#kitColorStatus').textContent}));
   if(kitColourQa.teams.T1!=='ours'||kitColourQa.teams.T2!=='opp'||kitColourQa.teams.T3!=='opp'||kitColourQa.sources.T1!=='kit-colour-suggestion'||kitColourQa.sources.T3!=='coach') throw new Error('Kit-colour classifier did not separate synthetic blue/red shirts or preserve a coach-entered team label: '+JSON.stringify(kitColourQa));
 
   await page.evaluate(() => {
