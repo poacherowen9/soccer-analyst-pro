@@ -283,12 +283,39 @@ const fs = require('fs');
   const detectionCsvPromise=page.waitForEvent('download');
   await page.locator('#exportDetectionsCsv').click();
   const detectionCsv=await detectionCsvPromise,detectionCsvPath=await detectionCsv.path(),detectionCsvText=fs.readFileSync(detectionCsvPath,'utf8');
-  if (detectionCsv.suggestedFilename()!=='frame-detections.csv' || !detectionCsvText.includes('"timestamp_seconds","frame_width","frame_height","class","confidence","xmin_percent","ymin_percent","xmax_percent","ymax_percent"') || !detectionCsvText.includes('"15","640","360","person","0.91","10","20","25","75"') || !detectionCsvText.includes('"15","640","360","sports ball","0.82","45","40","48","45"')) throw new Error('Detection CSV export did not preserve each timestamped detection and its bounding box coordinates');
+  if (detectionCsv.suggestedFilename()!=='frame-detections.csv' || !detectionCsvText.includes('"timestamp_seconds","frame_width","frame_height","class","confidence","xmin_percent","ymin_percent","xmax_percent","ymax_percent","tracklet_id"') || !detectionCsvText.includes('"15","640","360","person","0.91","10","20","25","75",""') || !detectionCsvText.includes('"15","640","360","sports ball","0.82","45","40","48","45",""')) throw new Error('Detection CSV export did not preserve each timestamped detection and its bounding box coordinates');
+  await page.evaluate(() => {
+    const image=window.splSampledFrames[0].image;
+    window.splSampledFrames=[
+      {sec:0,image,width:640,height:360,detections:[]},
+      {sec:1,image,width:640,height:360,detections:[]},
+      {sec:10,image,width:640,height:360,detections:[]}
+    ];
+    let call=0;
+    window.splDetectionPipeline=async()=>{call++;const shift=call===1?0:call===2?2:0;return [
+      {label:'person',score:.92,box:{xmin:10+shift,ymin:20,xmax:25+shift,ymax:75}},
+      {label:'person',score:.9,box:{xmin:70-shift,ymin:20,xmax:85-shift,ymax:75}},
+      {label:'sports ball',score:.8,box:{xmin:45,ymin:40,xmax:48,ymax:45}}
+    ]};
+    window.splDetectionComplete=false;
+    renderDetectedFrameGallery();
+    document.querySelector('#runFrameDetection').disabled=false;
+  });
+  await page.locator('#runFrameDetection').click();
+  if (await page.locator('#associateTracklets').isDisabled()) throw new Error('Short-gap tracklet association was not enabled after frame detection');
+  await page.locator('#associateTracklets').click();
+  const trackletData=await page.evaluate(()=>({tracks:window.splDetectionTracks.map(t=>({id:t.id,count:t.observations.length})),people:window.splSampledFrames.map(f=>f.detections.filter(d=>d.label==='person').map(d=>d.trackletId)),balls:window.splSampledFrames.map(f=>f.detections.filter(d=>d.label==='sports ball').map(d=>d.trackletId))}));
+  if (trackletData.tracks.length!==4 || trackletData.tracks.filter(t=>t.count===2).length!==2 || trackletData.tracks.filter(t=>t.count===1).length!==2 || trackletData.people[0][0]!==trackletData.people[1][0] || trackletData.people[0][1]!==trackletData.people[1][1] || trackletData.people[2][0]===trackletData.people[1][0] || trackletData.balls.some(frame=>frame.some(Boolean))) throw new Error('Short-gap association did not preserve two provisional tracklets and break continuity across a long sample gap: '+JSON.stringify(trackletData));
+  const trackCsvPromise=page.waitForEvent('download');
+  await page.locator('#exportDetectionsCsv').click();
+  const trackCsv=await trackCsvPromise,trackCsvPath=await trackCsv.path(),trackCsvText=fs.readFileSync(trackCsvPath,'utf8');
+  if (!trackCsvText.includes('"T1"') || !trackCsvText.includes('"T2"') || !trackCsvText.includes('tracklet_id')) throw new Error('Tracklet identifiers were not included in the detection CSV export');
   await page.evaluate(() => clearFrameSamples());
+  if (!(await page.locator('#associateTracklets').isDisabled())) throw new Error('Tracklet association remained enabled after the sampled frames were cleared');
   if (!(await page.locator('#exportDetections').isDisabled())) throw new Error('Detection export remained enabled after the sampled frames were cleared');
   if (!(await page.locator('#exportDetectionsCsv').isDisabled())) throw new Error('Detection CSV export remained enabled after the sampled frames were cleared');
-  const sampleTimes = await page.evaluate(() => ({full:buildFrameSampleTimes(5400,15),short:buildFrameSampleTimes(90,15)}));
-  if (sampleTimes.full.length !== 40 || sampleTimes.full[0] !== 0 || sampleTimes.full[sampleTimes.full.length-1] < 5399 || sampleTimes.short.length !== 7 || sampleTimes.short[1] !== 15) throw new Error('Frame sampler did not spread capped samples across the full match duration');
+  const sampleTimes = await page.evaluate(() => ({full:buildFrameSampleTimes(5400,15),short:buildFrameSampleTimes(90,15),highlight:buildFrameSampleTimes(30,1)}));
+  if (sampleTimes.full.length !== 40 || sampleTimes.full[0] !== 0 || sampleTimes.full[sampleTimes.full.length-1] < 5399 || sampleTimes.short.length !== 7 || sampleTimes.short[1] !== 15 || sampleTimes.highlight.length !== 31 || sampleTimes.highlight[1] !== 1) throw new Error('Frame sampler did not spread capped samples across the full match duration');
 
   await page.locator('[data-page="training"]').click();
   // The earlier IDP workflow leaves a player-specific search active. Clear it so this independent session test checks the full library.
