@@ -29,7 +29,7 @@ The tracking importer accepts CSV with these required columns:
 
 `timestamp,player_id,team,x,y`
 
-An optional jersey or number column can also be included. Coordinates should be normalized to 0–1 or 0–100. JSON imports can contain player-coordinate records or timestamped frames. Check provider permissions and export documentation before importing third-party data.
+An optional jersey or number column can also be included. Coordinates should be normalized to 0–1 or 0–100. Team labels should identify the sides as `home`/`ours`/`team 1`/`team A` and `away`/`opponent`/`team 2`/`team B`; unknown or ambiguous labels are rejected instead of silently assigned to a side. JSON imports can contain player-coordinate records or timestamped frames. Check provider permissions and export documentation before importing third-party data.
 
 ## Data storage and privacy
 
