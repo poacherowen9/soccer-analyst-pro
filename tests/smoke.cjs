@@ -143,6 +143,7 @@ const fs = require('fs');
   if (!trackingReport.includes('Tracking movement analysis') || !trackingReport.includes('Our team') || !trackingReport.includes('p1')) {
     throw new Error('Tracking movement analysis did not calculate team and player indicators: '+trackingReport);
   }
+  if (await page.locator('#trackingAnalysis svg[aria-label="Our team positional occupancy heat map"]').count() !== 1 || await page.locator('#trackingAnalysis svg[aria-label="Opponent positional occupancy heat map"]').count() !== 1) throw new Error('Tracking positional occupancy heat maps were not rendered for both teams');
   await page.locator('#trackingFrameSelect').selectOption('0');
   await page.locator('#applyTrackingFrame').click();
   await page.locator('#page-tactics').waitFor({state:'visible'});
@@ -230,6 +231,17 @@ const fs = require('fs');
   const taggedEvent = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).events.find(e => e.notes === 'QA event note'));
   if (!taggedEvent || taggedEvent.matchId !== matchValue) throw new Error('Event was not saved against the selected match: ' + JSON.stringify({expected:matchValue,actual:taggedEvent?.matchId,event:taggedEvent}));
   if (taggedEvent.x !== 65 || taggedEvent.y !== 35 || taggedEvent.xg !== 0.22) throw new Error('Shot coordinates or xG were not saved correctly: ' + JSON.stringify(taggedEvent));
+  await page.evaluate(() => { db.players.push({id:'qa-receiver',name:'QA Receiver',team:"Men's",position:'Forward',year:'Sophomore',number:'9'}); save(); });
+  await page.locator('#etype').selectOption('Successful pass');
+  await page.locator('#eplayer').selectOption(playerValue);
+  await page.locator('#eassist').selectOption('qa-receiver');
+  await page.locator('#enotes').fill('QA recorded pass link');
+  await page.locator('#saveEvent').click();
+  await page.locator('[data-page="analytics"]').click();
+  await page.locator('#shotHeatmap svg').waitFor();
+  if (!(await page.locator('#shotHeatmap').innerText()).includes('1 coordinate-tagged attempts')) throw new Error('Shot heat map did not render the saved coordinate-tagged attempt');
+  if (!(await page.locator('#passingNetwork').innerText()).includes('1 tagged successful passes')) throw new Error('Passing network did not render the tagged successful player link');
+
   const headers = await page.locator('#events th').allTextContents();
   if (!headers.includes('Assist') || !headers.includes('Match')) throw new Error('Event timeline headers are incomplete');
 
