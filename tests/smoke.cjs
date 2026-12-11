@@ -300,10 +300,12 @@ const fs = require('fs');
   if (await page.locator('#pitch .marker.opp').count() !== 11 || await page.locator('#pitch .marker:not(.opp)').count() !== 11) throw new Error('Opposition in-possession formation did not load alongside our existing tactical markers');
   if (await page.locator('#pitch .marker.opp').first().evaluate(el=>el.style.top) !== '9%') throw new Error('Opponent goalkeeper was not mirrored to the opposite end of the pitch');
   if (await page.locator('#boardName').inputValue() !== 'QA Opponent • In possession') throw new Error('Tactical board did not label the imported opposition phase');
+  if (await page.locator('#pitch .marker.opp').nth(5).evaluate(el=>el.style.top) !== '42%') throw new Error('Opponent in-possession 4-2-3-1 midfield line was not positioned correctly');
   await page.locator('[data-page="opposition"]').click();
   await page.locator('#opposition button[data-shape="out"]').click();
   if (await page.locator('#pitch .marker.opp').count() !== 11) throw new Error('Opposition out-of-possession formation did not replace the previous opposition shape');
   if (await page.locator('#boardName').inputValue() !== 'QA Opponent • Out of possession') throw new Error('Tactical board did not label the imported out-of-possession phase');
+  if (await page.locator('#pitch .marker.opp').nth(5).evaluate(el=>el.style.top) !== '52%') throw new Error('Opponent out-of-possession 4-4-2 midfield line was not positioned correctly');
   await page.locator('[data-page="opposition"]').click();
   await page.locator('[data-page="tactics"]').click();
 
