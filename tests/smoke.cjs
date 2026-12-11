@@ -55,7 +55,7 @@ const { chromium } = require('playwright');
   if (!(await page.locator('#videoEmbed').getAttribute('src')).includes('youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1')) {
     throw new Error('YouTube sharing URL was not converted to an API-enabled embed URL');
   }
-  await page.locator('#saveEvent').waitFor({state:'enabled'});
+  await page.waitForFunction(() => !document.querySelector('#saveEvent').disabled);
   await page.locator('#capture').click();
   await page.locator('#saveEvent').click();
   let videoEvent = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).events.slice(-1)[0]);
