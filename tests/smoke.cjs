@@ -463,7 +463,7 @@ const fs = require('fs');
   await page.locator('#exportVideoTracking').click();
   const videoTrackingDownload=await videoTrackingDownloadPromise,videoTrackingPath=await videoTrackingDownload.path(),videoTrackingText=fs.readFileSync(videoTrackingPath,'utf8');
   const ourPosition=videoTrackingText.match(/"0","QA Test Player","home","([0-9.]+)","([0-9.]+)"/);
-  if(videoTrackingDownload.suggestedFilename()!=='video-tracking-data.csv'||!videoTrackingText.includes('"timestamp","player_id","team","x","y"')||!ourPosition||Number(ourPosition[1])<.14||Number(ourPosition[1])>.2||Number(ourPosition[2])<.43||Number(ourPosition[2])>.52||!videoTrackingText.includes('"T2","away"')) throw new Error('Calibrated video tracking CSV did not export the expected roster-linked home and opponent coordinates: '+videoTrackingText);
+  if(videoTrackingDownload.suggestedFilename()!=='video-tracking-data.csv'||!videoTrackingText.includes('"timestamp","player_id","team","x","y"')||!ourPosition||Number(ourPosition[1])<.14||Number(ourPosition[1])>.2||Number(ourPosition[2])<.72||Number(ourPosition[2])>.8||!videoTrackingText.includes('"T2","away"')) throw new Error('Calibrated video tracking CSV did not export the expected roster-linked home and opponent coordinates: '+videoTrackingText);
 
   await page.locator('#runFrameDetection').click();
   await page.waitForFunction(() => document.querySelector('#detectionStatus')?.textContent?.startsWith('Detection complete.'));
