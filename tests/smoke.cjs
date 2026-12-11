@@ -610,6 +610,15 @@ const fs = require('fs');
   await page.locator('#saveGeneratedSession').click();
   const savedGenerated = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).training.find(t=>t.drills&&t.focus==='pressing'));
   if (!savedGenerated || savedGenerated.players !== 15 || savedGenerated.drills.length !== 4) throw new Error('Generated session did not save complete drill data to the training library');
+  const plannerDashboard=await page.evaluate(()=>({count:document.querySelector('#trainingCount')?.textContent,minutes:document.querySelector('#trainingMinutes')?.textContent,expectedCount:db.training.length,expectedMinutes:String(db.training.reduce((n,t)=>n+(Number(t.duration)||0),0)),concepts:document.querySelector('#trainingProCount')?.textContent}));
+  if(plannerDashboard.count!==String(plannerDashboard.expectedCount)||plannerDashboard.minutes!==Number(plannerDashboard.expectedMinutes).toLocaleString()||plannerDashboard.concepts!=='21')throw new Error('Training operations dashboard metrics did not reflect the saved library: '+JSON.stringify(plannerDashboard));
+  await page.locator('#trainingList [data-open-plan]').first().click();
+  if(!(await page.locator('#generatedSession .session-hero h3').innerText()).includes(savedGenerated.title))throw new Error('Saved session could not be reopened in the coaching plan viewer');
+  const beforeDuplicate=await page.evaluate(()=>db.training.length);
+  await page.locator('#trainingList [data-duplicate-plan]').first().click();
+  const afterDuplicate=await page.evaluate(()=>({count:db.training.length,title:db.training[0]?.title,drills:db.training[0]?.drills?.length}));
+  if(afterDuplicate.count!==beforeDuplicate+1||!afterDuplicate.title.includes('Copy')||afterDuplicate.drills!==4)throw new Error('Saved session duplication did not preserve the complete four-practice plan: '+JSON.stringify(afterDuplicate));
+
 
 
   const professionalLibraryCount=await page.locator('#proLibraryGrid article.session').count();
