@@ -156,7 +156,7 @@ function analyzeTrackingData(){
   for(let i=1;i<samples.length;i++){const dt=samples[i].timestamp-samples[i-1].timestamp;if(dt<=0)continue;distance+=meters(samples[i].x-samples[i-1].x,samples[i].y-samples[i-1].y);seconds+=dt}
   return {key,label:samples[0]?.label||key.split(':').slice(1).join(':'),samples:samples.length,distance,seconds,speed:seconds?distance/seconds:0};
  }).filter(p=>p.samples>1).sort((a,b)=>b.distance-a.distance);
- const movementRows=movement.slice(0,12).map(p=>'<tr><td>'+esc(p.label)+'</td><td>'+p.samples+'</td><td>'+p.distance.toFixed(1)+' m</td><td>'+(p.speed*3.6).toFixed(1)+' km/h avg</td></tr>').join('');
+ const movementRows=movement.slice(0,12).map(p=>'<tr><td>'+esc(p.label)+' ('+esc(p.key.split(':').slice(1).join(':'))+')</td><td>'+p.samples+'</td><td>'+p.distance.toFixed(1)+' m</td><td>'+(p.speed*3.6).toFixed(1)+' km/h avg</td></tr>').join('');
  const start=frames[0].timestamp,end=frames[frames.length-1].timestamp;
  out.innerHTML='<h4 class="title">Tracking movement analysis</h4><p class="muted">Processed '+frames.length+' frames, '+observations+' player-position observations, over '+fmt(end-start)+'. Team shape values are averages of the supplied coordinates.</p>'+
  '<div class="notice">Coordinate-based indicators only. These data do not identify possession, tactical phase, player roles, or a verified formation. Distances assume a normalized 105 m × 68 m pitch; use provider metric coordinates only after converting them to this normalized pitch scale.</div>'+
