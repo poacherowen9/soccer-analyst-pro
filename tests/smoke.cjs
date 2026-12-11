@@ -425,6 +425,16 @@ const fs = require('fs');
   savedBoards = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).boards);
   if (savedBoards.length !== 1) throw new Error('Saved board deletion did not persist');
 
+  // Explicit team/opponent controls add editable markers without relying on pitch clicks.
+  await page.locator('#formation').selectOption('4-3-3');
+  await page.locator('#pitchView').selectOption('full');
+  await page.locator('#addOurMarker').click();
+  await page.locator('#addOppMarker').click();
+  if (await page.locator('#pitch .marker').count() !== 13) throw new Error('Tactical board add-player controls did not add both team markers');
+  if (!(await page.locator('#tacticalCounts').textContent()).includes('Your team: 12 • Opposition: 1')) throw new Error('Tactical board team counts did not update');
+  await page.locator('#deleteMarker').click();
+  if (await page.locator('#pitch .marker').count() !== 12) throw new Error('Selected opponent marker could not be removed');
+
   // Full-pitch and half-pitch views project the same stored coordinates without losing players.
   await page.locator('#formation').selectOption('4-3-3');
   await page.locator('#pitchView').selectOption('top');
