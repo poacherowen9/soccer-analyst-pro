@@ -452,6 +452,7 @@ const fs = require('fs');
   await page.mouse.up();
   const markerAfterDrag = await page.locator('#pitch .marker[data-marker-id="'+draggedMarkerId+'"]').evaluate(el => ({left:el.style.left,top:el.style.top}));
   if (markerBeforeDrag.left === markerAfterDrag.left && markerBeforeDrag.top === markerAfterDrag.top) throw new Error('Tactical player marker did not move after a drag interaction');
+  await page.locator('#sequenceClear').click();
   await page.locator('#sequenceLabel').fill('Initial shape');
   await page.locator('#sequenceCapture').click();
   await page.locator('#formation').selectOption('4-3-3');
