@@ -442,7 +442,7 @@ const fs = require('fs');
   const assignedJson=await assignedJsonPromise,assignedJsonPath=await assignedJson.path(),assignedJsonData=JSON.parse(fs.readFileSync(assignedJsonPath,'utf8'));
   const assignedDetection=assignedJsonData.frames[0].detections.find(d=>d.trackletId==='T1');
   const opponentDetection=assignedJsonData.frames.flatMap(f=>f.detections).find(d=>d.trackletId==='T2');
-  if (assignedDetection?.assignedPlayerId!==qaPlayerOption || assignedDetection?.assignedPlayerName!=='QA Test Player' || assignedDetection?.assignedTeam!=='ours' || assignedDetection?.teamAssignmentSource!=='coach' || opponentDetection?.assignedTeam!=='opp' || opponentDetection?.teamAssignmentSource!=='coach') throw new Error('Coach-entered tracklet identity/team labels were not preserved in the detection JSON export');
+  if (assignedDetection?.assignedPlayerId!==qaPlayerOption || assignedDetection?.assignedPlayerName!=='QA Test Player' || assignedDetection?.assignedTeam!=='ours' || assignedDetection?.teamAssignmentSource!=='coach' || opponentDetection?.assignedTeam!=='opp' || opponentDetection?.teamAssignmentSource!=='coach' || assignedJsonData.cameraMotionShifts?.length!==3 || assignedJsonData.cameraMotionShifts[0].frameIndex!==0) throw new Error('Coach-entered tracklet identity/team labels were not preserved in the detection JSON export');
   if (await page.locator('#trackletReview').isHidden()) throw new Error('Coach identification review panel was not shown after tracklet association');
   const trackCsvPromise=page.waitForEvent('download');
   await page.locator('#exportDetectionsCsv').click();
