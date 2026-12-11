@@ -225,6 +225,38 @@ const { chromium } = require('playwright');
   await page.locator('#oppSearch').fill('');
   await page.locator('[data-page="tactics"]').click();
 
+  // Matchday Centre saves lineups, match events, half-time notes and player ratings.
+  await page.locator('[data-page="matchday"]').click();
+  await page.locator('#mdMatch').selectOption({label:"2026-12-10 • Men's vs QA Opponent"});
+  await page.locator('#mdTeam').selectOption("Men's");
+  await page.locator('#mdFormation').selectOption('4-2-3-1');
+  const qaMatchdayPlayer = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).players.find(p=>p.name==='QA Test Player').id);
+  await page.locator('#mdStartingXI').selectOption(qaMatchdayPlayer);
+  await page.locator('#mdPlan').fill('Press their right centre-back and attack the space behind the fullback');
+  await page.locator('#mdSetPieces').fill('Near-post screen on attacking corners');
+  await page.locator('#mdHalfNotes').fill('The press is working, but the midfield line is too deep');
+  await page.locator('#mdHalfChanges').fill('Move the 10 closer to the striker and introduce fresh wide legs');
+  await page.locator('#mdPostNotes').fill('Second-half pressure improved after the shape adjustment');
+  await page.locator('#mdEventMinute').fill('55');
+  await page.locator('#mdEventType').selectOption('Goal');
+  await page.locator('#mdEventPlayer').selectOption(qaMatchdayPlayer);
+  await page.locator('#mdEventNotes').fill('Low finish after a regain');
+  await page.locator('#addMatchdayEvent').click();
+  await page.locator('#mdRatingPlayer').selectOption(qaMatchdayPlayer);
+  await page.locator('#mdRating').selectOption('4');
+  await page.locator('#mdRatingNotes').fill('Strong pressing work and good forward runs');
+  await page.locator('#addMatchdayRating').click();
+  await page.locator('#saveMatchday').click();
+  let matchdayRecord = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).matchdays[0]);
+  if (!matchdayRecord || matchdayRecord.startingXI.length !== 1 || matchdayRecord.formation !== '4-2-3-1' || matchdayRecord.events[0].minute !== 55 || matchdayRecord.events[0].type !== 'Goal' || matchdayRecord.ratings[0].rating !== 4 || !matchdayRecord.halfChanges.includes('fresh wide legs')) throw new Error('Matchday Centre did not persist lineup, events, rating and half-time adjustments');
+  await page.locator('#matchdays').getByRole('button', {name:'Edit'}).click();
+  await page.locator('#mdPostNotes').fill('Updated post-match review');
+  if (await page.locator('#saveMatchday').textContent() !== 'Update matchday') throw new Error('Saved matchday did not enter edit mode');
+  await page.locator('#saveMatchday').click();
+  const updatedMatchdays = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).matchdays);
+  if (updatedMatchdays.length !== 1 || updatedMatchdays[0].id !== matchdayRecord.id || updatedMatchdays[0].postNotes !== 'Updated post-match review') throw new Error('Editing matchday created a duplicate or failed to update the record');
+  await page.locator('[data-page="tactics"]').click();
+
   // Tactical board: formation changes, saves, and persists a complete lineup.
   await page.locator('[data-page="tactics"]').click();
   await page.locator('#formation').selectOption('4-2-3-1');
