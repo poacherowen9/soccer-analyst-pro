@@ -103,7 +103,7 @@ const { chromium } = require('playwright');
 
   // Match report table must render the Assist column with matching row cells.
   await page.locator('[data-page="matches"]').click();
-  const reportMatchValue = await page.locator('#reportMatch option').nth(1).getAttribute('value');
+  const reportMatchValue = await page.locator('#reportMatch option').first().getAttribute('value');
   await page.locator('#reportMatch').selectOption(reportMatchValue);
   await page.locator('#makeReport').click();
   const reportHeaders = await page.locator('#report th').allTextContents();
