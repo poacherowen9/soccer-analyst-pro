@@ -161,8 +161,8 @@ const fs = require('fs');
   });
   if(possessionEstimateQa[0].team!=='ours'||possessionEstimateQa[0].source!=='ball-proximity-estimate'||possessionEstimateQa[1].team!=='opp'||possessionEstimateQa[1].source!=='explicit'||possessionEstimateQa[2].team||possessionEstimateQa[3].team) throw new Error('Tracking possession estimation did not preserve explicit labels, estimate only close ball control, and leave ambiguous frames unknown: '+JSON.stringify(possessionEstimateQa));
   const contestedPossessionQa=await page.evaluate(()=>{
-    const make=(homeX,awayX)=>({ball:{x:.5,y:.5},players:[{id:'h',side:'ours',x:homeX,y:.5},{id:'a',side:'opp',x:awayX,y:.5}]});
-    const contested=window.splEstimateBallProximityPossession(make(.51,.52));
+    const make=(homeX,awayX)=>({ball:{x:50,y:50},players:[{id:'h',side:'ours',x:homeX,y:50},{id:'a',side:'opp',x:awayX,y:50}]});
+    const contested=window.splEstimateBallProximityPossession(make(50,50.02));
     const clear=window.splEstimateBallProximityPossession(make(50,54));
     const tooFar=window.splEstimateBallProximityPossession(make(10,90));
     return{contested:contested.status,separation:contested.separationMeters,clear:clear.status,team:clear.team,tooFar:tooFar.status};
@@ -588,6 +588,9 @@ const fs = require('fs');
   await page.locator('#tsObjective').fill('Test objective');
   await page.locator('#modalSave').click();
   await page.locator('#trainingList').getByText('QA Training Session').waitFor();
+  await page.locator('#sbTitle').fill('Press as a connected unit');
+  await page.locator('#sbOutcome').fill('Players recognize pressing triggers and cover the next pass.');
+  await page.locator('#sbMatchDay').selectOption('MD-2');
   await page.locator('#sbPlayers').fill('15');
   await page.locator('#sbKeepers').fill('1');
   await page.locator('#sbDuration').fill('75');
@@ -597,7 +600,7 @@ const fs = require('fs');
   await page.locator('#generatedSession [data-drill]').first().waitFor();
   if (await page.locator('#generatedSession [data-drill]').count() !== 4) throw new Error('Smart session builder did not create four progressive practices');
   const generated = await page.evaluate(() => window.generatedTraining);
-  if (!generated || generated.players !== 15 || generated.keepers !== 1 || generated.drills.reduce((sum,d)=>sum+d.minutes,0) !== 75 || !generated.contextNote || !generated.objective || generated.drills.some(d=>!d.progressionDetail||!d.regression||!d.successCriteria||!d.keeperRole||!d.workRest)) {
+  if (!generated || generated.players !== 15 || generated.keepers !== 1 || generated.title !== 'Press as a connected unit' || generated.context !== 'MD-2' || generated.objective !== 'Players recognize pressing triggers and cover the next pass.' || generated.drills.reduce((sum,d)=>sum+d.minutes,0) !== 75 || !generated.contextNote || !generated.objective || generated.drills.some(d=>!d.progressionDetail||!d.regression||!d.successCriteria||!d.keeperRole||!d.workRest)) {
     throw new Error('Generated session did not preserve squad requirements, duration or detailed coaching content: '+JSON.stringify(generated));
   }
   if (await page.locator('#generatedSession').getByText('Goalkeeper involvement').count() !== 1 || await page.locator('#generatedSession').getByText('Success looks like').count() !== 1) throw new Error('Coaching detail cards were not rendered');
