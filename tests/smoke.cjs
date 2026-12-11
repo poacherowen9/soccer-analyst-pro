@@ -227,6 +227,8 @@ const fs = require('fs');
   await page.waitForFunction(() => document.getElementById('detectionResults').textContent.includes('1 person detections'));
   const detectionSummary = await page.locator('#detectionResults').innerText();
   if (!detectionSummary.includes('1 sports-ball detections') || await page.locator('#frameSampleGallery .detection-box').count() !== 2) throw new Error('Browser-local detection did not filter and render person and sports-ball boxes correctly');
+  const sampleTimes = await page.evaluate(() => ({full:buildFrameSampleTimes(5400,15),short:buildFrameSampleTimes(90,15)}));
+  if (sampleTimes.full.length !== 40 || sampleTimes.full[0] !== 0 || sampleTimes.full[sampleTimes.full.length-1] < 5399 || sampleTimes.short.length !== 7 || sampleTimes.short[1] !== 15) throw new Error('Frame sampler did not spread capped samples across the full match duration');
 
   await page.locator('[data-page="training"]').click();
   // The earlier IDP workflow leaves a player-specific search active. Clear it so this independent session test checks the full library.
