@@ -619,6 +619,7 @@ const fs = require('fs');
   await page.locator('#proLibraryTheme').selectOption('all');
   await page.locator('#proLibrarySearch').fill('Borussia');
   if(await page.locator('#proLibraryGrid article.session').count()!==3)throw new Error('Professional library search did not find all three Borussia Dortmund concepts');
+  await page.locator('#proLibrarySearch').fill('');
   await page.locator('#proLibraryTheme').selectOption('pressing');
   if(await page.locator('#proLibraryGrid article.session').count()!==2||!(await page.locator('#proLibraryGrid').innerText()).includes('NEC Nijmegen U19'))throw new Error('Expanded source library pressing filter failed');
   await page.locator('#proLibraryTheme').selectOption('all');
