@@ -349,3 +349,17 @@ Keep this as a research candidate only. Do not bundle the checkpoint, download i
 5. Measure player detection recall/precision and tracking HOTA, IDF1, ID switches and fragmentation against ground truth.
 
 Until those checks pass, retain the current generic COCO detector as an experimental frame-level baseline and the provider tracking-data importer as the route to actual player coordinates.
+
+
+## 15. Metrica Sports raw tracking CSV support
+
+The Video Analysis tracking importer now accepts the original Metrica Sports raw tracking CSV format. Select the Home and Away team files together. The importer reads the three-row Metrica header, extracts player IDs and normalized x/y coordinates, merges the two team files by timestamp, and retains the ball coordinates separately from player markers.
+
+To keep browser memory and localStorage use manageable, the current adapter samples one frame every five seconds. The imported tracking sequence can then be sampled evenly to at most 60 tactical steps for playback. The raw tracking CSV does not provide possession labels, so the app explicitly leaves possession phase as "not supplied" rather than guessing. Coaches can still use other authorized exports with a `possession_team` field for in-possession/out-of-possession estimates.
+
+Reference data format:
+- Metrica Sports sample-data repository: https://github.com/metrica-sports/sample-data
+- Example raw Home tracking file: https://github.com/metrica-sports/sample-data/blob/master/data/Sample_Game_1/Sample_Game_1_RawTrackingData_Home_Team.csv
+- Example raw Away tracking file: https://github.com/metrica-sports/sample-data/blob/master/data/Sample_Game_1/Sample_Game_1_RawTrackingData_Away_Team.csv
+
+The sample repository asks users to acknowledge Metrica Sports when using its data. This app implements a parser for the published file format; it does not bundle or redistribute the sample match data. Check the source repository's current terms before using its sample data outside development or research.
