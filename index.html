@@ -211,12 +211,39 @@ finishing:[
 {title:'Match-realistic finishing game',kind:'Transfer game',area:'Half pitch',objective:'Apply finishing decisions under realistic pressure and fatigue.',rules:'Normal game. Bonus point for a goal after a combination or cutback.',coach:'Attack near and far zones, follow rebounds and make decisions early.',steps:[{label:'Build the attack',pts:[[18,25,'A'],[38,40,'B'],[30,70,'C'],[60,35,'D'],[88,50,'G']]},{label:'Enter the final third',pts:[[25,25,'A'],[50,35,'B'],[42,68,'C'],[70,32,'D'],[88,50,'G']]},{label:'Attack the goal',pts:[[32,25,'A'],[62,35,'B'],[55,65,'C'],[78,40,'D'],[88,50,'G']]}]}
 ]};
 const focusNames={possession:'Possession & playing through pressure',pressing:'High pressing & pressing triggers',transition:'Attacking and defensive transitions',finishing:'Finishing & final-third decisions','build-up':'Build-up & playing forward',defending:'Defensive compactness & defending',wide:'Wide combinations & crossing','set-pieces':'Set pieces'};
+const focusBase={ 'build-up':'possession',defending:'pressing',wide:'possession','set-pieces':'finishing'};
+const focusOverrides={
+'build-up':[
+{title:'Build-up rondo: open the pitch',objective:'Create angles to play through the first pressing line.',rules:'Keep possession and score by finding a target beyond the pressing line.',coach:'Scan early, open the body, use the far side and move after releasing the ball.'},
+{title:'Three-zone progression game',objective:'Progress through midfield using support angles and third-player actions.',rules:'Teams must connect all three zones before scoring in the end zone.',coach:'Stretch the opponent, recognize when to play around pressure and support forward passes.'},
+{title:'Directional build-up against a press',objective:'Build from the goalkeeper and progress into advanced areas.',rules:'Build-up team starts with goalkeeper. Pressing team scores by winning possession and finishing quickly.',coach:'Create a spare player, split the first line and use the goalkeeper to change the point of attack.'},
+{title:'Match game: build and progress',objective:'Apply build-up principles against realistic pressure.',rules:'Bonus point for controlled progression from the defensive third into the attacking third.',coach:'Keep rest defence connected and select the right moment to play forward.'}
+],
+defending:[
+{title:'Defensive movement and cover warm-up',objective:'Coordinate approach, cover and balance around the ball.',rules:'Pairs move together as the ball is passed between targets.',coach:'Arrive under control, show play away from danger and communicate cover.'},
+{title:'Compactness rondo: protect the centre',objective:'Screen central passes and shift together as the ball moves.',rules:'Possession team scores by splitting defenders. Defending team scores by intercepting or forcing play wide.',coach:'Stay connected, screen forward lanes and shift as one unit.'},
+{title:'Unit defending: shift, cover and protect depth',objective:'Maintain compact lines while defending wide and central threats.',rules:'Attackers circulate and attempt to break lines; defenders win possession and counter to targets.',coach:'Protect the space between lines, track runners and keep the far side narrow.'},
+{title:'Defend the box and counter',objective:'Defend crosses and cutbacks before transitioning forward.',rules:'Attacking team serves from wide areas. Defenders clear, secure the second ball and counter to target gates.',coach:'Protect near and far posts, attack the ball and push out together after the clearance.'}
+],
+wide:[
+{title:'Wide receiving and delivery warm-up',objective:'Prepare body shape to receive wide and deliver accurately.',rules:'Players receive on the outside, take a positive touch and deliver to a target zone.',coach:'Check shoulder, receive forward when possible and vary delivery height and pace.'},
+{title:'Wide overload combinations',objective:'Create 2v1 and 3v2 situations through overlaps and underlaps.',rules:'Teams combine in wide channels before finding a target in the box.',coach:'Fix the defender, time the supporting run and choose between cross, cutback or combination.'},
+{title:'Wide-channel game to finish',objective:'Progress into wide areas and create high-quality final-third entries.',rules:'Goals count double after a wide combination or cutback into a scoring zone.',coach:'Switch play when the side is crowded and attack the box with coordinated runs.'},
+{title:'Match game: create from wide areas',objective:'Transfer wide attacking patterns into realistic match play.',rules:'Normal game. Bonus point for a goal created by a wide overload or delivery.',coach:'Balance the box, use width early and react to second balls.'}
+],
+'set-pieces':[
+{title:'Delivery and movement activation',objective:'Rehearse delivery technique and coordinated starting movements.',rules:'Groups rotate through corner, free-kick and wide-delivery stations.',coach:'Agree on delivery zones, timing and clear movement cues.'},
+{title:'Corner routines: first and second contact',objective:'Coordinate blockers, runners and second-ball protection.',rules:'Attackers use two agreed routines. Defenders clear and counter through target gates.',coach:'Disguise starting movements, attack the ball aggressively and secure the edge.'},
+{title:'Wide free-kick and defensive organization',objective:'Improve attacking movement and defensive assignment responsibilities.',rules:'Alternate attacking and defending teams on wide free kicks.',coach:'Check matchups, hold the line, attack delivery zones and organize rebounds.'},
+{title:'Set-piece competition and reset',objective:'Execute rehearsed routines under match-like pressure.',rules:'Teams alternate corners and free kicks; score for clean first contact or controlled second phase.',coach:'Communicate roles, deliver with purpose and reset quickly after each attempt.'}
+]};
+
 function generateSmartSession(){
 const players=Number($('sbPlayers').value),keepers=Number($('sbKeepers').value),duration=Number($('sbDuration').value),age=$('sbAge').value,focus=$('sbFocus').value;
 if(!Number.isInteger(players)||players<4||players>40)return alert('Enter between 4 and 40 available players.');
 if(!Number.isInteger(keepers)||keepers<0||keepers>Math.min(4,players))return alert('Check the goalkeeper count.');
 if(!Number.isInteger(duration)||duration<30||duration>180)return alert('Choose a session duration between 30 and 180 minutes.');
-let templates=drillBlueprints[focus]||drillBlueprints.possession;
+let templates=(drillBlueprints[focusBase[focus]||focus]||drillBlueprints.possession).map((d,i)=>focusOverrides[focus]?{...d,...focusOverrides[focus][i]}:d);
 let ratios=[.12,.28,.30,.30],mins=ratios.map(x=>Math.round(duration*x));mins[3]+=duration-mins.reduce((a,b)=>a+b,0);
 let area=$('sbSpace').value==='small'?'20 x 20m to 30 x 25m':$('sbSpace').value==='full'?'Full pitch, adapt by activity':'30 x 25m to half pitch';
 let equipment=$('sbEquipment').value.trim()||'Balls and cones';
@@ -226,7 +253,7 @@ let intensity=$('sbIntensity').value;
 let drills=templates.map((d,i)=>({...d,id:uid(),minutes:mins[i],players:players,keepers:keepers,area:i===3?area:d.area,equipment,teamSetup:i===0?players+' players in pairs / small groups':i===1?Math.floor(players/2)+'v'+Math.floor(players/2)+(odd?' with 1 rotating neutral':'')+(keepers?' with '+keepers+' goalkeeper(s) where relevant':'' ):i===2?'Adapt to '+players+' players; use neutral or rotating players to balance numbers':players+' players in a game format',ageNote,intensity,steps:d.steps.map(s=>({...s,pts:s.pts.map(p=>p.slice())}))}));
 let title=focusNames[focus]+' • '+players+' players';
 generatedTraining={id:uid(),title,team:'Both',date:new Date().toISOString().slice(0,10),duration,category:'Tactical',objective:'Improve '+focusNames[focus].toLowerCase()+' through progressive practices and realistic decision-making.',setup:'Players: '+players+' (goalkeepers: '+keepers+'). Age: '+age+'. Space: '+area+'. Equipment: '+equipment+'. Intensity: '+intensity+'.',plan:drills.map(d=>d.title+' ('+d.minutes+' min)\n'+d.objective+'\nOrganization: '+d.teamSetup+'. Area: '+d.area+'.\nRules: '+d.rules).join('\n\n'),review:drills.map(d=>d.title+': '+d.coach).join('\n')+'\n\nAdaptation: '+ageNote,drills,focus,players,keepers,age};
-walkStep=0;
+walkStep=0;window.generatedTraining=generatedTraining;
 renderGeneratedSession();
 $('saveGeneratedSession').disabled=false;
 }
