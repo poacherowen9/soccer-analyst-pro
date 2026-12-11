@@ -87,6 +87,12 @@ const { chromium } = require('playwright');
   if (keeperDown > 15) throw new Error('Attacking-down orientation should reverse the goalkeeper to the top');
   await page.locator('#formation').selectOption('4-1-4-1');
   if (await page.locator('#pitch .marker').count() !== 11) throw new Error('4-1-4-1 preset did not create 11 players');
+  await page.locator('#formation').selectOption('4-3-2-1');
+  if (await page.locator('#pitch .marker').count() !== 11) throw new Error('4-3-2-1 preset did not create 11 players');
+  const pitchRatio = await page.locator('#pitch').evaluate(el => el.getBoundingClientRect().height / el.getBoundingClientRect().width);
+  if (pitchRatio < 1.35) throw new Error('Tactical pitch should use a vertical, full-pitch orientation');
+  await page.locator('#formation').selectOption('5-2-3');
+  if (await page.locator('#pitch .marker').count() !== 11) throw new Error('5-2-3 preset did not create 11 players');
   await page.locator('#attackDirection').selectOption('up');
 
   await page.locator('[data-page="video"]').click();
