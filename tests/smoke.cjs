@@ -499,8 +499,10 @@ const fs = require('fs');
   if (!(await page.locator('#associateTracklets').isDisabled())) throw new Error('Tracklet association remained enabled after the sampled frames were cleared');
   if (!(await page.locator('#exportDetections').isDisabled())) throw new Error('Detection export remained enabled after the sampled frames were cleared');
   if (!(await page.locator('#exportDetectionsCsv').isDisabled())) throw new Error('Detection CSV export remained enabled after the sampled frames were cleared');
-  const sampleTimes = await page.evaluate(() => ({full:buildFrameSampleTimes(5400,15),short:buildFrameSampleTimes(90,15),highlight:buildFrameSampleTimes(30,1)}));
-  if (sampleTimes.full.length !== 40 || sampleTimes.full[0] !== 0 || sampleTimes.full[sampleTimes.full.length-1] < 5399 || sampleTimes.short.length !== 7 || sampleTimes.short[1] !== 15 || sampleTimes.highlight.length !== 31 || sampleTimes.highlight[1] !== 1) throw new Error('Frame sampler did not spread capped samples across the full match duration');
+  const sampleTimes = await page.evaluate(() => ({full:buildFrameSampleTimes(5400,15),short:buildFrameSampleTimes(90,15),highlight:buildFrameSampleTimes(30,1),focused:buildFrameSampleTimes(5400,1,40,120,150),focusedCapped:buildFrameSampleTimes(5400,1,40,300,500)}));
+  if (sampleTimes.full.length !== 40 || sampleTimes.full[0] !== 0 || sampleTimes.full[sampleTimes.full.length-1] < 5399 || sampleTimes.short.length !== 7 || sampleTimes.short[1] !== 15 || sampleTimes.highlight.length !== 31 || sampleTimes.highlight[1] !== 1 || sampleTimes.focused.length !== 31 || sampleTimes.focused[0] !== 120 || sampleTimes.focused.at(-1) !== 150 || sampleTimes.focusedCapped.length !== 40 || sampleTimes.focusedCapped[0] !== 300 || sampleTimes.focusedCapped.at(-1) < 499) throw new Error('Frame sampler did not honor focused clip windows and distribute capped samples within the selected segment');
+  const invalidClipStatus=await page.evaluate(()=>{const start=document.querySelector('#frameSampleStart'),end=document.querySelector('#frameSampleEnd');return !!start&&!!end&&start.value==='0'&&end.placeholder==='Video end'});
+  if(!invalidClipStatus)throw new Error('Focused clip sampling controls were not available');
 
   await page.locator('[data-page="training"]').click();
   // The earlier IDP workflow leaves a player-specific search active. Clear it so this independent session test checks the full library.
