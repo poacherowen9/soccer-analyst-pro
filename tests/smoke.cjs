@@ -467,6 +467,13 @@ const fs = require('fs');
   const videoCsvRows=videoTrackingText.trim().split(/\r?\n/).map(line=>line.slice(1,-1).split('","')),videoCsvHeaders=videoCsvRows[0],videoCsvRecords=videoCsvRows.slice(1).map(values=>Object.fromEntries(videoCsvHeaders.map((header,index)=>[header,values[index]||''])));
   const normalizedVideoTracking=await page.evaluate(rows=>normalizeTrackingRows(rows),videoCsvRecords);
   if(normalizedVideoTracking.length!==3||normalizedVideoTracking[0].players.length!==2||!normalizedVideoTracking[0].ball||new Set(normalizedVideoTracking[0].players.map(player=>player.side)).size!==2) throw new Error('Calibrated video CSV was not compatible with the tracking importer or did not preserve the detected ball: '+JSON.stringify(normalizedVideoTracking));
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#useVideoTracking').click();
+  await page.waitForFunction(()=>document.querySelector('#trackingStatus').textContent.includes('Loaded 3 calibrated video frames'));
+  const directVideoTracking=await page.evaluate(()=>db.trackingFrames);
+  if(directVideoTracking.length!==3||directVideoTracking[0].players.length!==2||!directVideoTracking[0].ball) throw new Error('One-click calibrated video import did not load the player and ball coordinates into the tracking analyzer: '+JSON.stringify(directVideoTracking));
+  await page.locator('[data-page="video"]').click();
+
 
   await page.locator('#runFrameDetection').click();
   await page.waitForFunction(() => document.querySelector('#detectionStatus')?.textContent?.startsWith('Detection complete.'));
