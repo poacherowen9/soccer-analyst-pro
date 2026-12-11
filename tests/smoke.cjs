@@ -67,6 +67,11 @@ const { chromium } = require('playwright');
   await page.waitForFunction(() => document.querySelector('#trackingStatus').textContent.includes('Imported'));
   const importedFrames = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).trackingFrames);
   if (!importedFrames || importedFrames.length !== 2 || importedFrames[0].players.length !== 3) throw new Error('Tracking CSV import did not group positions into timestamp frames: '+JSON.stringify(importedFrames));
+  await page.locator('#analyzeTracking').click();
+  const trackingReport = await page.locator('#trackingAnalysis').innerText();
+  if (!trackingReport.includes('Tracking movement analysis') || !trackingReport.includes('Our team') || !trackingReport.includes('p1')) {
+    throw new Error('Tracking movement analysis did not calculate team and player indicators: '+trackingReport);
+  }
   await page.locator('#trackingFrameSelect').selectOption('0');
   await page.locator('#applyTrackingFrame').click();
   await page.locator('#page-tactics').waitFor({state:'visible'});
