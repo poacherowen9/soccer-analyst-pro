@@ -262,16 +262,16 @@ const { chromium } = require('playwright');
   }
   const contributionTable = page.locator('#report table').filter({has:page.locator('th', {hasText:'Development plan'})});
   await contributionTable.getByRole('button', {name:'Create plan'}).click();
-  await page.locator('#mpFocus').fill('Scanning before receiving');
+  await page.locator('#mpFocus').fill('Match review: scanning before receiving');
   await page.locator('#mpTarget').fill('Scan before receiving in 8 of 10 observed opportunities');
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#modalSave').click();
-  const matchLinkedPlan = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).developmentPlans.find(p => p.focus === 'Scanning before receiving'));
+  const matchLinkedPlan = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).developmentPlans.find(p => p.focus === 'Match review: scanning before receiving'));
   if (!matchLinkedPlan || matchLinkedPlan.matchId !== reportMatchValue || !matchLinkedPlan.baseline.includes('QA event note') || !matchLinkedPlan.target.includes('8 of 10')) {
     throw new Error('Match report did not create a development plan with linked factual evidence: '+JSON.stringify(matchLinkedPlan));
   }
   await page.locator('[data-page="players"]').click();
-  const linkedPlanCard = page.locator('#developmentPlans article.session').filter({hasText:'Scanning before receiving'});
+  const linkedPlanCard = page.locator('#developmentPlans article.session').filter({hasText:'Match review: scanning before receiving'});
   try {
     await linkedPlanCard.first().waitFor({state:'visible', timeout:5000});
   } catch {
@@ -281,13 +281,13 @@ const { chromium } = require('playwright');
   if (await linkedPlanCard.count() !== 1) throw new Error('Expected one match-linked development plan card, found '+await linkedPlanCard.count()+'.');
   page.once('dialog', dialog => dialog.accept());
   await page.evaluate(() => {
-    const plan = JSON.parse(localStorage.getItem('spl-workspace-v1')).developmentPlans.find(p => p.focus === 'Scanning before receiving');
+    const plan = JSON.parse(localStorage.getItem('spl-workspace-v1')).developmentPlans.find(p => p.focus === 'Match review: scanning before receiving');
     if (!plan) throw new Error('Match-linked development plan disappeared before training generation.');
     createTrainingFromDevelopmentPlan(plan.id);
   });
   const matchLinkedSession = await page.evaluate(() => {
     const workspace = JSON.parse(localStorage.getItem('spl-workspace-v1'));
-    const plan = workspace.developmentPlans.find(p => p.focus === 'Scanning before receiving');
+    const plan = workspace.developmentPlans.find(p => p.focus === 'Match review: scanning before receiving');
     return workspace.training.find(x => x.developmentPlanId === plan?.id);
   });
   if (!matchLinkedSession || matchLinkedSession.sourceMatchId !== reportMatchValue || !String(matchLinkedSession.sourceEvidence||'').includes('QA event note')) {
