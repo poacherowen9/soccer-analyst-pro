@@ -114,6 +114,29 @@ const { chromium } = require('playwright');
     throw new Error('Tactical board did not save the selected formation and 11-player shape');
   }
 
+  // Tactical shape analysis separates the 10 outfield players into defensive-to-attacking lines.
+  await page.locator('#tacticalPhase').selectOption('In possession');
+  await page.locator('#analyzeShape').click();
+  if (!(await page.locator('#shapeResult').innerText()).includes('4-2-3-1')) {
+    throw new Error('In-possession tactical shape was not inferred from the pitch markers');
+  }
+  await page.locator('#saveShape').click();
+  let tacticalSnapshots = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).tacticalSnapshots);
+  if (tacticalSnapshots.length !== 1 || tacticalSnapshots[0].phase !== 'In possession' || tacticalSnapshots[0].formation !== '4-2-3-1') {
+    throw new Error('In-possession tactical snapshot was not persisted correctly: '+JSON.stringify(tacticalSnapshots));
+  }
+  await page.locator('#formation').selectOption('4-4-2');
+  await page.locator('#tacticalPhase').selectOption('Out of possession');
+  await page.locator('#analyzeShape').click();
+  if (!(await page.locator('#shapeResult').innerText()).includes('4-4-2')) {
+    throw new Error('Out-of-possession tactical shape was not inferred correctly');
+  }
+  await page.locator('#saveShape').click();
+  tacticalSnapshots = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).tacticalSnapshots);
+  if (tacticalSnapshots.length !== 2 || tacticalSnapshots[0].phase !== 'Out of possession') {
+    throw new Error('Out-of-possession tactical snapshot was not saved');
+  }
+
   // GPS entry validation and persistence.
   await page.locator('[data-page="physical"]').click();
   const gpsPlayer = await page.locator('#gPlayer option').nth(1).getAttribute('value');
