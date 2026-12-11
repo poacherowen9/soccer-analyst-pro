@@ -158,6 +158,15 @@ const fs = require('fs');
   });
   const phaseShapeRows=(await page.locator('#trackingAnalysis table').first().locator('tr').allTextContents()).map(row=>row.replace(/\s+/g,' ').trim());
   if (!phaseShapeRows.includes('Our team In possession 4-2-3-1 1') || !phaseShapeRows.includes('Our team Out of possession 4-2-3-1 1') || !phaseShapeRows.includes('Opponent In possession 4-4-2 1') || !phaseShapeRows.includes('Opponent Out of possession 4-4-2 1')) throw new Error('Tracking analysis did not separate each team\'s estimated formation by supplied possession phase: '+phaseShapeRows.join(' | '));
+  await page.locator('[data-page="video"]').click();
+  await page.locator('#trackingAttackDirection').selectOption('down');
+  await page.evaluate(() => {
+    db.trackingFrames=db.trackingFrames.map(frame=>({...frame,players:frame.players.map(player=>({...player,y:100-player.y}))}));
+    analyzeTrackingData();
+  });
+  const reverseDirectionRows=(await page.locator('#trackingAnalysis table').first().locator('tr').allTextContents()).map(row=>row.replace(/\s+/g,' ').trim());
+  if (!reverseDirectionRows.includes('Our team In possession 4-2-3-1 1') || !reverseDirectionRows.includes('Opponent In possession 4-4-2 1') || !(await page.locator('#trackingAnalysis').innerText()).includes('attacks toward the bottom')) throw new Error('Tracking formation estimates did not respect the selected coordinate attacking direction');
+  await page.locator('[data-page="tactics"]').click();
 
 
   // Tactical presets must include the expanded shape library and respect the selected attacking direction.
