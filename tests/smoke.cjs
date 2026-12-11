@@ -369,7 +369,7 @@ const fs = require('fs');
   await page.locator('#exportDetectionsCsv').click();
   const detectionCsv=await detectionCsvPromise,detectionCsvPath=await detectionCsv.path(),detectionCsvText=fs.readFileSync(detectionCsvPath,'utf8');
   if (detectionCsv.suggestedFilename()!=='frame-detections.csv' || !detectionCsvText.includes('"timestamp_seconds","frame_width","frame_height","class","confidence","xmin_percent","ymin_percent","xmax_percent","ymax_percent","tracklet_id"') || !detectionCsvText.includes('"15","640","360","person","0.91","10","20","25","75",""') || !detectionCsvText.includes('"15","640","360","sports ball","0.82","45","40","48","45",""')) throw new Error('Detection CSV export did not preserve each timestamped detection and its bounding box coordinates');
-  const kitColourQa=await page.evaluate(async()=>{
+  await page.evaluate(()=>{
     const canvas=document.createElement('canvas');canvas.width=100;canvas.height=100;const ctx=canvas.getContext('2d');
     ctx.fillStyle='#777777';ctx.fillRect(0,0,100,100);
     ctx.fillStyle='#1e40af';ctx.fillRect(10,20,30,50);
@@ -432,12 +432,12 @@ const fs = require('fs');
   const assignedJson=await assignedJsonPromise,assignedJsonPath=await assignedJson.path(),assignedJsonData=JSON.parse(fs.readFileSync(assignedJsonPath,'utf8'));
   const assignedDetection=assignedJsonData.frames[0].detections.find(d=>d.trackletId==='T1');
   const opponentDetection=assignedJsonData.frames.flatMap(f=>f.detections).find(d=>d.trackletId==='T2');
-  if (assignedDetection?.assignedPlayerId!==qaPlayerOption || assignedDetection?.assignedPlayerName!=='QA Test Player' || assignedDetection?.assignedTeam!=='ours' || opponentDetection?.assignedTeam!=='opp') throw new Error('Coach-entered tracklet identity/team labels were not preserved in the detection JSON export');
+  if (assignedDetection?.assignedPlayerId!==qaPlayerOption || assignedDetection?.assignedPlayerName!=='QA Test Player' || assignedDetection?.assignedTeam!=='ours' || assignedDetection?.teamAssignmentSource!=='coach' || opponentDetection?.assignedTeam!=='opp' || opponentDetection?.teamAssignmentSource!=='coach') throw new Error('Coach-entered tracklet identity/team labels were not preserved in the detection JSON export');
   if (await page.locator('#trackletReview').isHidden()) throw new Error('Coach identification review panel was not shown after tracklet association');
   const trackCsvPromise=page.waitForEvent('download');
   await page.locator('#exportDetectionsCsv').click();
   const trackCsv=await trackCsvPromise,trackCsvPath=await trackCsv.path(),trackCsvText=fs.readFileSync(trackCsvPath,'utf8');
-  if (!trackCsvText.includes('"T1"') || !trackCsvText.includes('"T2"') || !trackCsvText.includes('"assigned_player_id"') || !trackCsvText.includes('"assigned_player_name"') || !trackCsvText.includes('"assigned_team"') || !trackCsvText.includes('"'+qaPlayerOption+'","QA Test Player","ours"') || !trackCsvText.includes('"opp"')) throw new Error('Tracklet identifiers and coach-entered roster labels were not included in the detection CSV export');
+  if (!trackCsvText.includes('"T1"') || !trackCsvText.includes('"T2"') || !trackCsvText.includes('"assigned_player_id"') || !trackCsvText.includes('"assigned_player_name"') || !trackCsvText.includes('"assigned_team"') || !trackCsvText.includes('"team_assignment_source"') || !trackCsvText.includes('"'+qaPlayerOption+'","QA Test Player","ours","coach"') || !trackCsvText.includes('"opp"')) throw new Error('Tracklet identifiers and coach-entered roster labels were not included in the detection CSV export');
   await page.locator('#runFrameDetection').click();
   await page.waitForFunction(() => document.querySelector('#detectionStatus')?.textContent?.startsWith('Detection complete.'));
   const resetLabels=await page.evaluate(()=>({assignments:Object.keys(window.splTrackletAssignments||{}),teams:Object.keys(window.splTrackletTeams||{}),panel:getComputedStyle(document.querySelector('#trackletReview')).display}));
