@@ -389,6 +389,8 @@ const fs = require('fs');
   await page.locator('#runFrameDetection').click();
   await page.waitForFunction(() => document.querySelector('#detectionStatus')?.textContent?.startsWith('Detection complete.'));
   if (await page.locator('#associateTracklets').isDisabled()) throw new Error('Short-gap tracklet association was not enabled after frame detection');
+  const optimalAssignment=await page.evaluate(()=>minimumCostTrackAssignment([[.1,.2],[.11,.9]],.5));
+  if(JSON.stringify(optimalAssignment)!=='[1,0]') throw new Error('Tracklet matcher did not find the globally lower-cost one-to-one assignment: '+JSON.stringify(optimalAssignment));
   await page.locator('#associateTracklets').click();
   const trackletData=await page.evaluate(()=>({tracks:window.splDetectionTracks.map(t=>({id:t.id,count:t.observations.length})),people:window.splSampledFrames.map(f=>f.detections.filter(d=>d.label==='person').map(d=>d.trackletId)),balls:window.splSampledFrames.map(f=>f.detections.filter(d=>d.label==='sports ball').map(d=>d.trackletId))}));
   if (trackletData.tracks.length!==4 || trackletData.tracks.filter(t=>t.count===2).length!==2 || trackletData.tracks.filter(t=>t.count===1).length!==2 || trackletData.people[0][0]!==trackletData.people[1][0] || trackletData.people[0][1]!==trackletData.people[1][1] || trackletData.people[2][0]===trackletData.people[1][0] || trackletData.balls.some(frame=>frame.some(Boolean))) throw new Error('Short-gap association did not preserve two provisional tracklets and break continuity across a long sample gap: '+JSON.stringify(trackletData));
