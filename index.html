@@ -472,7 +472,7 @@ function buildCalibratedVideoTrackingData(){
    const imagePoint={x:(Number(box.xmin)+Number(box.xmax))/2+correction.dx,y:Number(box.ymax)+correction.dy};
    const pitchPoint=mapImagePointToPitch(imagePoint,calibration.homography);if(!pitchPoint||pitchPoint.x< -2||pitchPoint.x>102||pitchPoint.y< -2||pitchPoint.y>102){outside++;return}
    const clampedX=Math.max(0,Math.min(100,pitchPoint.x)),clampedY=Math.max(0,Math.min(100,pitchPoint.y)),playerId=window.splTrackletAssignments[d.trackletId],player=db.players.find(p=>p.id===playerId);
-   rows.push([frame.sec,player?.name||window.splTrackletCustomLabels[d.trackletId]||d.trackletId,side==='ours'?'home':'away',(clampedX/100).toFixed(5),(clampedY/100).toFixed(5),player?.number||'',d.trackletId,Number(d.score)||0,window.splTrackletTeamSources[d.trackletId]||'',d.role||'person']);playerRows++;
+   rows.push([frame.sec,player?.name||window.splTrackletCustomLabels[d.trackletId]||d.trackletId,side==='ours'?'home':'away',(clampedX/100).toFixed(5),(clampedY/100).toFixed(5),player?.number||'',d.trackletId,Number(d.score)||0,window.splTrackletTeamSources[d.trackletId]||'',resolveTrackletRole(d)]);playerRows++;
   });
  });
  if(rows.length===1)return{error:'No exportable positions. Assign tracklets to our team or opponent, then try again.'};
@@ -486,7 +486,7 @@ function exportCalibratedVideoTracking(){
 function useCalibratedVideoTracking(){
  const data=buildCalibratedVideoTrackingData();if(data.error){$('pitchCalibrationStatus').textContent=data.error;return}
  if(!confirm('Load '+data.playerRows+' player positions and '+data.ballRows+' ball positions into the tracking analyzer? This replaces the currently imported tracking frames.'))return;
- const records=data.rows.slice(1).map(row=>({timestamp:row[0],player_id:row[1],team:row[2],x:row[3],y:row[4],jersey:row[5]}));
+ const records=data.rows.slice(1).map(row=>({timestamp:row[0],player_id:row[1],team:row[2],x:row[3],y:row[4],jersey:row[5],role:row[9]}));
  try{
   const frames=normalizeTrackingRows(records);db.trackingFrames=frames;save();renderTrackingFrames();show('data');
   $('trackingStatus').textContent='Loaded '+frames.length+' calibrated video frames with '+data.playerRows+' player positions and '+data.ballRows+' ball positions. Possession estimates are only available where both teams and a nearby ball position are present.';
