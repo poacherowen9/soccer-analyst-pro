@@ -30,7 +30,7 @@ const { chromium } = require('playwright');
   await page.locator('#page-training').waitFor({state:'visible'});
   const linkedSession = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).training[0]);
   if (!linkedSession || linkedSession.developmentPlanId !== savedPlan.id || linkedSession.developmentPlayerId !== savedPlan.playerId || linkedSession.category !== 'Individual development') throw new Error('Development plan did not create a linked individual training session');
-  if (!linkedSession.plan.includes('Scanning') && !linkedSession.plan.includes('scanning')) throw new Error('Generated individual session did not adapt to the development focus');
+  if (!linkedSession.plan.includes('shoulder checks')) throw new Error('Generated individual session did not adapt to the development focus');
   if (!linkedSession.objective.includes(savedPlan.target)) throw new Error('Generated training session did not preserve the measurable player target');
 
   await page.locator('[data-page="recruiting"]').click();
