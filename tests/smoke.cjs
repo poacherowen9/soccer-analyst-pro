@@ -230,6 +230,8 @@ const fs = require('fs');
   ]);
   await page.locator('#importTracking').click();
   await page.waitForFunction(()=>document.querySelector('#trackingStatus').textContent.includes('Metrica frames'));
+  const metricaMissingCoordinateQa=await page.evaluate(()=>{const csv=',,,Home,,Home,,\n,,,1,,2,,\nPeriod,Frame,Time [s],Player1,,Player2,,Ball,\n1,1,0.04,0.5,0.8,,, ,\n';const rows=parseMetricaTrackingCsv(csv);return{rows:rows.map(r=>({id:r.player_id,x:r.x,y:r.y,isBall:!!r.isBall})),ghostAtOrigin:rows.some(r=>r.x===0&&r.y===0),ballPresent:rows.some(r=>r.isBall)}});
+  if(metricaMissingCoordinateQa.rows.length!==1||metricaMissingCoordinateQa.rows[0].id!=='1'||metricaMissingCoordinateQa.ghostAtOrigin||metricaMissingCoordinateQa.ballPresent)throw new Error('Metrica parser converted missing coordinate cells into false zero-position players or ball: '+JSON.stringify(metricaMissingCoordinateQa));
   const metricaFrames=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')).trackingFrames);
   if(metricaFrames.length!==5||metricaFrames[0].players.length!==4||metricaFrames[0].players.filter(p=>p.side==='ours').length!==2||metricaFrames[0].players.filter(p=>p.side==='opp').length!==2||!metricaFrames[0].ball||metricaFrames[0].ball.x!==50||metricaFrames[0].timestamp!==0.04||metricaFrames.at(-1).timestamp!==2855.76) throw new Error('Metrica raw tracking parser did not merge both teams, sample timestamps and ball coordinates: '+JSON.stringify(metricaFrames.slice(0,1)));
   await page.locator('#trackingFrameSelect').selectOption('0');
