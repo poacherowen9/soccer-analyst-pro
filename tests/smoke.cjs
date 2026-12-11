@@ -502,6 +502,16 @@ const fs = require('fs');
   await page.locator('#exportBoard').click();
   const pressExport=await pressExportPromise,pressExportPath=await pressExport.path(),pressExportSvg=fs.readFileSync(pressExportPath,'utf8');
   if (!pressExportSvg.includes('stroke="#ff6b6b"') || !pressExportSvg.includes('stroke-dasharray="4 2"') || !pressExportSvg.includes('marker-end="url(#arrow)"')) throw new Error('Press-trigger arrow styling was not preserved in the exported SVG');
+  if (await page.locator('[data-draw="zone"]').count() !== 1) throw new Error('Tactical zone / overload drawing tool is missing');
+  await page.locator('[data-draw="zone"]').click();
+  await page.locator('#pitch').click({position:{x:pitchBox.width*0.24,y:pitchBox.height*0.28}});
+  await page.locator('#pitch').click({position:{x:pitchBox.width*0.66,y:pitchBox.height*0.48}});
+  if (await page.locator('#lineSvg rect[data-mode="zone"]').count() !== 1) throw new Error('Tactical zone was not rendered as a translucent pitch area');
+  const zoneExportPromise=page.waitForEvent('download');
+  await page.locator('#exportBoard').click();
+  const zoneExport=await zoneExportPromise,zoneExportPath=await zoneExport.path(),zoneExportSvg=fs.readFileSync(zoneExportPath,'utf8');
+  if (!zoneExportSvg.includes('<rect data-mode="zone"') || !zoneExportSvg.includes('fill-opacity=".18"')) throw new Error('Tactical zone was not preserved in the exported SVG');
+
   await page.locator('#boards button').filter({hasText:'Copy'}).first().click();
   let savedBoards = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).boards);
   if (savedBoards.length !== 2 || savedBoards[0].title !== 'QA Pressing Shape copy') throw new Error('Saved board copy did not persist');
