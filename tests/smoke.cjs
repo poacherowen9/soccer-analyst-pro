@@ -448,6 +448,23 @@ const fs = require('fs');
   await page.locator('#exportDetectionsCsv').click();
   const trackCsv=await trackCsvPromise,trackCsvPath=await trackCsv.path(),trackCsvText=fs.readFileSync(trackCsvPath,'utf8');
   if (!trackCsvText.includes('"T1"') || !trackCsvText.includes('"T2"') || !trackCsvText.includes('"assigned_player_id"') || !trackCsvText.includes('"assigned_player_name"') || !trackCsvText.includes('"assigned_team"') || !trackCsvText.includes('"team_assignment_source"') || !trackCsvText.includes('"'+qaPlayerOption+'","QA Test Player","ours","coach"') || !trackCsvText.includes('"opp"')) throw new Error('Tracklet identifiers and coach-entered roster labels were not included in the detection CSV export');
+  await page.locator('#pitchCalibrationFrame').selectOption('0');
+  await page.locator('#pitchCalibrationPreview').waitFor({state:'visible'});
+  const pitchCornersQa=await page.evaluate(()=>{
+    const svg=document.querySelector('#pitchCalibrationOverlay'),rect=svg.getBoundingClientRect();
+    [[.01,.01],[.99,.01],[.99,.99],[.01,.99]].forEach(([x,y])=>svg.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:rect.left+rect.width*x,clientY:rect.top+rect.height*y})));
+    return {count:window.splPitchCalibrationPoints.length,status:document.querySelector('#pitchCalibrationStatus').textContent};
+  });
+  if(pitchCornersQa.count!==4) throw new Error('Four-corner pitch calibration did not capture all four clicks: '+JSON.stringify(pitchCornersQa));
+  await page.locator('#savePitchCalibration').click();
+  await page.waitForFunction(()=>document.querySelector('#pitchCalibrationStatus').textContent.includes('calibration saved'));
+  if(await page.locator('#exportVideoTracking').isDisabled()) throw new Error('Calibrated video tracking export did not enable after saving the four pitch corners');
+  const videoTrackingDownloadPromise=page.waitForEvent('download');
+  await page.locator('#exportVideoTracking').click();
+  const videoTrackingDownload=await videoTrackingDownloadPromise,videoTrackingPath=await videoTrackingDownload.path(),videoTrackingText=fs.readFileSync(videoTrackingPath,'utf8');
+  const ourPosition=videoTrackingText.match(/"0","QA Test Player","home","([0-9.]+)","([0-9.]+)"/);
+  if(videoTrackingDownload.suggestedFilename()!=='video-tracking-data.csv'||!videoTrackingText.includes('"timestamp","player_id","team","x","y"')||!ourPosition||Number(ourPosition[1])<.14||Number(ourPosition[1])>.2||Number(ourPosition[2])<.43||Number(ourPosition[2])>.52||!videoTrackingText.includes('"T2","away"')) throw new Error('Calibrated video tracking CSV did not export the expected roster-linked home and opponent coordinates: '+videoTrackingText);
+
   await page.locator('#runFrameDetection').click();
   await page.waitForFunction(() => document.querySelector('#detectionStatus')?.textContent?.startsWith('Detection complete.'));
   const resetLabels=await page.evaluate(()=>({assignments:Object.keys(window.splTrackletAssignments||{}),teams:Object.keys(window.splTrackletTeams||{}),panel:getComputedStyle(document.querySelector('#trackletReview')).display}));
