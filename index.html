@@ -178,7 +178,7 @@ function analyzeTrackingData(){
    tracks.get(key).push({timestamp:Number(f.timestamp),x,y,label:p.label});
   });
   teamNames.forEach(team=>{
-   const ps=(f.players||[]).filter(p=>(p.side==='opp'?'opp':'ours')===team&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y)));
+   const ps=[],framePlayerIds=new Set();(f.players||[]).forEach((p,index)=>{if((p.side==='opp'?'opp':'ours')!==team||!Number.isFinite(Number(p.x))||!Number.isFinite(Number(p.y)))return;const identity=String(p.id??p.label??('row-'+index));if(framePlayerIds.has(identity))return;framePlayerIds.add(identity);ps.push(p)});
    if(!ps.length)return;
    const x=ps.map(p=>Number(p.x)),y=ps.map(p=>Number(p.y)),cx=x.reduce((a,b)=>a+b,0)/x.length,cy=y.reduce((a,b)=>a+b,0)/y.length;
    stats[team].frames++;stats[team].players+=ps.length;stats[team].width.push(Math.max(...x)-Math.min(...x));stats[team].length.push(Math.max(...y)-Math.min(...y));
