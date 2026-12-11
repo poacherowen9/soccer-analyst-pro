@@ -642,11 +642,14 @@ function mergeTrackletsAfterReview(earlierId,laterId){
  if(!Number.isFinite(aEnd)||!Number.isFinite(bStart)||bStart<=aEnd||bStart-aEnd>12)return{ok:false,reason:'Only non-overlapping segments separated by 12 seconds or less can be joined.'};
  const framesA=new Set(a.map(o=>Number(o.frameIndex)).filter(Number.isFinite));
  if(b.some(o=>framesA.has(Number(o.frameIndex))))return{ok:false,reason:'The segments contain overlapping sampled frames.'};
+ const earlierRole=window.splTrackletRoles?.[earlierId]||earlier.role,laterRole=window.splTrackletRoles?.[laterId]||later.role;
+ if(!compatibleTrackletRole(earlierRole,laterRole))return{ok:false,reason:'The segments have incompatible player roles.'};
  const pairs=[['player',window.splTrackletAssignments],['team',window.splTrackletTeams],['role',window.splTrackletRoles],['label',window.splTrackletCustomLabels]];
  for(const [name,map] of pairs){const left=map?.[earlierId],right=map?.[laterId];if(left&&right&&left!==right)return{ok:false,reason:'The segments have conflicting coach-assigned '+name+' labels.'};}
  earlier.observations=[...a,...b];
  if(!earlier.role||earlier.role==='person')earlier.role=later.role||earlier.role;
  for(const [name,map] of pairs){if(map?.[laterId]&&!map[earlierId])map[earlierId]=map[laterId];if(map)delete map[laterId];}
+ const teamSources=window.splTrackletTeamSources||{};if(teamSources[laterId]&&!teamSources[earlierId])teamSources[earlierId]=teamSources[laterId];delete teamSources[laterId];window.splTrackletTeamSources=teamSources;
  for(const frame of window.splSampledFrames||[])for(const detection of frame.detections||[])if(detection.trackletId===laterId)detection.trackletId=earlierId;
  window.splDetectionTracks=tracks.filter(t=>t.id!==laterId);
  renderDetectedFrameGallery();renderTrackletReview();
