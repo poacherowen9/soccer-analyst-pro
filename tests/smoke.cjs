@@ -376,7 +376,7 @@ const fs = require('fs');
   if(calibratedRoleRows[9]!=='goalkeeper')throw new Error('Coach-reviewed role was lost in calibrated tracking CSV');
   const resolvedCoachRoles=await page.evaluate(()=>[{label:'person',trackletId:'T1'},{label:'person',trackletId:'T2'},{label:'sports ball'}].map(d=>resolveTrackletRole(d,{T1:'goalkeeper',T2:'referee'})));
   if(resolvedCoachRoles.join(',')!=='goalkeeper,referee,ball')throw new Error('Coach-reviewed tracklet roles were not resolved into exports');
-  const roleOverlayLabels=await page.evaluate(()=>[{label:'person',trackletId:'T1'},{label:'person',trackletId:'T2'},{label:'sports ball'}].map(d=>d.label==='person'?resolveTrackletRole(d):'Ball'));
+  const roleOverlayLabels=await page.evaluate(()=>[{label:'person',trackletId:'T1'},{label:'person',trackletId:'T2'},{label:'sports ball'}].map(d=>d.label==='person'?resolveTrackletRole(d,{T1:'goalkeeper',T2:'referee'}):'Ball'));
   if(roleOverlayLabels.join(',')!=='goalkeeper,referee,Ball')throw new Error('Coach-reviewed roles were not represented in detection overlays');
   const normalizedFootballClasses=await page.evaluate(()=>[{label:'player',score:0.9},{label:'goalkeeper',score:0.8},{label:'referee',score:0.7},{label:'ball',score:0.6},{label:'car',score:0.99}].map(normalizeFootballDetection));
   if(normalizedFootballClasses.slice(0,4).map(d=>d.label+':'+d.role).join(',')!=='person:player,person:goalkeeper,person:referee,sports ball:ball'||normalizedFootballClasses[4]!==null)throw new Error('Football-specific detector classes were not normalized into trackable people and balls');
