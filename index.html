@@ -353,16 +353,14 @@ async function associateFrameDetections(){
   d.trackletId=track.id;
  };
  const match=(candidates,unmatchedTracks,persons,frame,frameIndex,usedDetections)=>{
-  const costs=unmatchedTracks.map(track=>candidates.map(di=>{
-   const d=persons[di],box=d.box||{},predicted=predict(track,frame.sec,frameIndex),geometry=trackletAssociationGeometry(predicted,box);d._associationGeometry=geometry;
-   return !compatibleTrackletRole(track.role,d.role)||!geometry.plausible?1e6:geometry.cost;
-  }));
+  const geometries=unmatchedTracks.map(track=>candidates.map(di=>{const d=persons[di],box=d.box||{},predicted=predict(track,frame.sec,frameIndex);return trackletAssociationGeometry(predicted,box)}));
+  const costs=unmatchedTracks.map((track,trackIndex)=>candidates.map((di,candidateIndex)=>{const d=persons[di],geometry=geometries[trackIndex][candidateIndex];return !compatibleTrackletRole(track.role,d.role)||!geometry.plausible?1e6:geometry.cost}));
   const assignment=minimumCostTrackAssignment(costs,.5),usedTracks=new Set();
   assignment.forEach((candidateIndex,trackIndex)=>{
    if(candidateIndex<0)return;
    const track=unmatchedTracks[trackIndex],di=candidates[candidateIndex];
    if(usedDetections.has(di))return;
-   update(track,persons[di],frameIndex,frame.sec,persons[di]._associationGeometry||null);
+   update(track,persons[di],frameIndex,frame.sec,geometries[trackIndex][candidateIndex]);
    usedTracks.add(track.id);usedDetections.add(di);
   });
   return usedTracks;
