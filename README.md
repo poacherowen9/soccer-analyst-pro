@@ -81,6 +81,12 @@ Video sampling: the browser can extract up to 40 frames per run from a selected 
 
 Detection evidence coverage: the video detector reports how many sampled frames contained people and/or a ball, and records per-frame inference failures separately from frames where no target was detected. JSON exports include the same coverage summary and frame-level error details.
 
+## Provisional ball movement and pass review
+
+After running ball tracing, each provisional ball track includes sampled screen-space movement summaries: cumulative path length, net displacement, observed duration, average speed, largest gap between observations, and a coarse compass direction. Units are percentages of the video frame, not metres, pitch distance, or physical speed. The measurements do not correct for camera zoom, pan, perspective, or changes in frame sampling rate. Gaps and ambiguous detections remain review limitations.
+
+The possible-pass review is deliberately conservative. It only suggests a sequence when adjacent ball observations are close in time, sufficiently confident and unambiguous, and near two different coach-identified players assigned to the same team. Proximity at two sampled instants cannot prove possession, a pass, or the absence of intervening touches. Suggestions are not added to match statistics as confirmed events. Coaches must verify the footage. Sparse samples can miss passes entirely.
+
 ## SoccerTrack v2 evaluation data
 
 The project now includes a streaming converter for the released SoccerTrack v2 GSR annotations. The source JSON files can be multi-gigabyte COCO-style objects, so do not open them in a text editor or load them into memory as one JSON object. Install the free `ijson` Python package, download a held-out test match from the official dataset, and convert one half at a time:
