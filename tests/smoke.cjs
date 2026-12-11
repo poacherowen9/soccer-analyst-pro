@@ -286,7 +286,7 @@ const fs = require('fs');
   await page.locator('#events').getByRole('button', { name: 'Create clip' }).first().waitFor();
   if (await page.locator('#clipPreRoll').inputValue() !== '8' || await page.locator('#clipPostRoll').inputValue() !== '8') throw new Error('Event clip controls did not load their safe default context window');
   await page.evaluate(id => createEventClip(id), taggedEvent.id);
-  if (!(await page.locator('#clipStatus').innerText()).includes('Load a browser-readable local video')) throw new Error('Event clipper did not clearly reject a missing video source');
+  if (!(await page.locator('#eventClipStatus').innerText()).includes('Load a browser-readable local video')) throw new Error('Event clipper did not clearly reject a missing video source');
   await page.evaluate(() => { db.players.push({id:'qa-receiver',name:'QA Receiver',team:"Men's",position:'Forward',year:'Sophomore',number:'9'}); save(); });
   await page.locator('#etype').selectOption('Successful pass');
   await page.locator('#eplayer').selectOption(playerValue);
