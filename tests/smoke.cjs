@@ -214,6 +214,7 @@ const { chromium } = require('playwright');
   await page.locator('#sequencePlay').click();
   await page.waitForTimeout(1300);
   if (!(await page.locator('#sequenceStatus').textContent()).includes('Step 2 of 2')) throw new Error('Animated tactical sequence did not play through to the final step');
+  if (await page.locator('#formation').inputValue() !== '4-3-3') throw new Error('Animated tactical sequence did not update the formation selector to the final step');
   await page.locator('#sequencePrev').click();
   if (await page.locator('#formation').inputValue() !== '4-2-3-1') throw new Error('Tactical sequence did not return to its first step');
   await page.locator('#boardName').fill('QA Pressing Shape');
