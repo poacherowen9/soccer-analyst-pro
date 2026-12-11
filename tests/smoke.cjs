@@ -13,6 +13,18 @@ const { chromium } = require('playwright');
   await page.locator('#pPos').fill('Midfielder');
   await page.locator('#modalSave').click();
   await page.locator('#players').getByText('QA Test Player').waitFor();
+  await page.locator('#addDevPlan').click();
+  await page.locator('#dpPlayer').selectOption({label:'QA Test Player • Midfielder'});
+  await page.locator('#dpFocus').fill('Scanning before receiving');
+  await page.locator('#dpBaseline').fill('Often receives without checking shoulder');
+  await page.locator('#dpTarget').fill('Scan at least twice before receiving in 8 of 10 observed opportunities');
+  await page.locator('#dpDue').fill('2027-01-15');
+  await page.locator('#dpProgress').fill('35');
+  await page.locator('#dpNotes').fill('Review in next match');
+  await page.locator('#modalSave').click();
+  await page.locator('#developmentPlans').getByText('Scanning before receiving').waitFor();
+  const savedPlan = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).developmentPlans[0]);
+  if (!savedPlan || savedPlan.progress !== 35 || savedPlan.target.indexOf('8 of 10') < 0) throw new Error('Player development plan did not persist its measurable target and progress');
 
   await page.locator('[data-page="recruiting"]').click();
   await page.locator('#page-recruiting button').first().click();
