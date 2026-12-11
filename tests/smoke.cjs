@@ -976,7 +976,7 @@ const fs = require('fs');
   await page.locator('#coachPackMatch').selectOption(reportMatchValue);
   await page.locator('#buildCoachPack').click();
   const teamPackText = await page.locator('#coachPackOutput').innerText();
-  if (!teamPackText.includes('Team meeting pack') || !teamPackText.includes('Starting XI') || !teamPackText.includes('QA Test Player') || !teamPackText.includes('Pressing trigger on backward pass')) throw new Error('Team meeting pack did not combine matchday, player and opposition information');
+  if (!teamPackText.includes('Team meeting pack') || !teamPackText.includes('Starting XI') || !teamPackText.includes('QA Test Player') || !teamPackText.includes('Pressing trigger on backward pass') || !teamPackText.includes('Build-up and defensive evidence')) throw new Error('Team meeting pack did not combine matchday, player and opposition information');
   await page.locator('#coachPackType').selectOption('individual');
   await page.locator('#coachPackPlayer').selectOption(qaMatchdayPlayer);
   await page.locator('#buildCoachPack').click();
