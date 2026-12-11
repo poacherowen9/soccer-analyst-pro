@@ -231,6 +231,20 @@ const { chromium } = require('playwright');
   savedBoards = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).boards);
   if (savedBoards.length !== 1) throw new Error('Saved board deletion did not persist');
 
+  // Full-pitch and half-pitch views project the same stored coordinates without losing players.
+  await page.locator('#formation').selectOption('4-3-3');
+  await page.locator('#pitchView').selectOption('top');
+  const attackingHalfCount = await page.locator('#pitch .marker').count();
+  if (attackingHalfCount < 1 || attackingHalfCount >= 11) throw new Error('Attacking-half view did not filter players to the visible half');
+  const attackingHalfRatio = await page.locator('#pitch').evaluate(el => el.getBoundingClientRect().height / el.getBoundingClientRect().width);
+  if (attackingHalfRatio < 0.8 || attackingHalfRatio > 1.2) throw new Error('Half-pitch view did not use a wider half-field layout');
+  await page.locator('#pitchView').selectOption('bottom');
+  const defensiveHalfCount = await page.locator('#pitch .marker').count();
+  if (defensiveHalfCount < 1 || defensiveHalfCount >= 11) throw new Error('Defensive-half view did not filter players to the visible half');
+  await page.locator('#pitchView').selectOption('full');
+  if (await page.locator('#pitch .marker').count() !== 11) throw new Error('Returning to full pitch did not restore all 11 players');
+  await page.locator('#formation').selectOption('4-2-3-1');
+
   // Tactical shape analysis separates the 10 outfield players into defensive-to-attacking lines.
   await page.locator('#tacticalPhase').selectOption('In possession');
   await page.locator('#analyzeShape').click();
