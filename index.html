@@ -294,7 +294,7 @@ function renderDetectedFrameGallery(){let gallery=$('frameSampleGallery');galler
   persons.forEach((d,di)=>{const score=Number(d.score)||0;if(score>=highThreshold)high.push(di);else if(score>=lowThreshold)low.push(di);});
   const matchedHigh=match(high,validActive,persons,frame,frameIndex,usedDetections);
   const matchedLow=match(low,validActive.filter(t=>!matchedHigh.has(t.id)),persons,frame,frameIndex,usedDetections);
-  const nextActive=validActive.filter(t=>!matchedHigh.has(t.id)&&!matchedLow.has(t.id));
+  const nextActive=validActive.slice();
   persons.forEach((d,di)=>{
    if(usedDetections.has(di)||!high.includes(di))return;
    const id='T'+nextId++,track={id,lastBox:d.box||{},lastSec:frame.sec,velocity:{x:0,y:0},observations:[{frameIndex,timestampSeconds:frame.sec,confidence:Number(d.score)||0,boxPercent:{...(d.box||{})}}]};
