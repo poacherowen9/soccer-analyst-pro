@@ -307,9 +307,9 @@ const fs = require('fs');
   if (!(await page.locator('#shotHeatmap').innerText()).includes('1 coordinate-tagged attempts')) throw new Error('Shot heat map did not render the saved coordinate-tagged attempt');
   const passingPatternsQa=await page.evaluate(()=>{
     const rows=[
-      {type:'Pass',outcome:'Successful',player:'A',assist:'B',sec:10,team:'Our team',phase:'Build-up',zone:'Middle third',source:'coach-confirmed-ball-pass'},
-      {type:'Pass',outcome:'Successful',player:'B',assist:'C',sec:14,team:'Our team',phase:'Attacking transition',zone:'Attacking third'},
-      {type:'Pass',outcome:'Successful',player:'A',assist:'B',sec:25,team:'Our team',phase:'Build-up',zone:'Wide left'},
+      {type:'Pass',outcome:'Successful',player:'A',assist:'B',sec:10,team:'Our team',matchId:'M1',period:'1st half',phase:'Build-up',zone:'Middle third',source:'coach-confirmed-ball-pass'},
+      {type:'Pass',outcome:'Successful',player:'B',assist:'C',sec:14,team:'Our team',matchId:'M1',period:'1st half',phase:'Attacking transition',zone:'Attacking third'},
+      {type:'Pass',outcome:'Successful',player:'A',assist:'B',sec:25,team:'Our team',matchId:'M1',period:'1st half',phase:'Build-up',zone:'Wide left'},
       {type:'Pass',outcome:'Unsuccessful',player:'C',assist:'A',sec:27,team:'Our team'},
       {type:'Pass',outcome:'Successful',player:'C',assist:'C',sec:29,team:'Our team'}
     ];
