@@ -200,3 +200,50 @@ A promising independent reference is Fut Traffic, a local football-analysis proj
 ### Current hard blocker
 
 No match video has been supplied for end-to-end validation. The app can now sample frames from a readable local/direct video, but browser cross-origin restrictions can block remote direct URLs and embedded YouTube/Hudl/Veo/Spiideo players are not treated as readable frame sources. The next detector stage must be benchmarked on a permitted sample clip before it is represented as functional.
+
+
+## 10. Hudl Fan broadcast access: authorized integration decision
+
+Reviewed 2026-12-11 using the supplied player diagnostic log and Hudl's public support material.
+
+### What the supplied log establishes
+
+- The Hudl Fan page initialized a BlueFrame/Video.js player for a broadcast and loaded HLS media.
+- The player reported a media duration of 8,225.733 seconds (about 2 hours, 17 minutes).
+- The log shows that playback reached the `playing` state and that the player selected an HLS playlist.
+- The diagnostic output includes token-bearing media URLs. Those URLs are deliberately not copied into this repository, tests, issue reports or application storage. Treat them as sensitive, potentially short-lived playback credentials.
+
+This is evidence that the supplied browser session could play the broadcast. It is **not** evidence of a supported public API, permission for a third-party app to reuse the stream URL, stable URL lifetime, or browser CORS access.
+
+### Official access boundary
+
+Hudl's public Hudl Fan livestream FAQ says that a viewer cannot currently receive a copy of a livestream to keep indefinitely. It also says on-demand availability is controlled by the broadcasting school or organization, and that some broadcasts may be geographically restricted due to distribution rights.
+
+Sources:
+- Hudl Fan Livestream FAQs: https://hudl.my.site.com/support/s/article/livestream-faq-hudl-fan?language=en_US
+- View a Livestream: https://support.hudl.com/s/article/view-a-livestream-hudl-fan?language=en_US
+
+A publicly viewable or shared watch page is not, by itself, authorization for Soccer Performance Lab to extract, proxy, download, retain or redistribute the underlying media. Do not reverse-engineer player requests, replay token-bearing URLs, circumvent geographic/PPV restrictions, or automate a signed-in session to obtain media. Do not store the diagnostic log's token-bearing URLs.
+
+### Permitted next steps
+
+1. Keep the existing Hudl watch-page link support as an external/embed-only source.
+2. Ask Hudl or the broadcast owner for a documented API, SDK, downloadable export, or written permission for third-party frame analysis. Only implement a documented and authorized method.
+3. If the owner provides an authorized downloadable file or direct media URL with rights for analysis, use the existing browser-readable frame sampler and test CORS/codec support normally.
+4. If an authorized provider tracking export is available, use the existing CSV/JSON tracking importer instead of extracting video.
+5. If neither approved route exists, report the limitation clearly and continue building/test-driving the analysis engine with openly licensed sample footage or user-provided footage whose rights permit analysis.
+
+No Hudl HLS integration is approved for implementation until an authorized access route is documented. The presence of an HLS playlist in a browser diagnostic log does not change this decision.
+
+## 11. Soccer-specific detector candidate: checkpoint and data-rights gate
+
+A public Hugging Face project, RFDETR-Soccernet, describes an RF-DETR model fine-tuned for ball, player, referee and goalkeeper detection and reports its model card as Apache-2.0:
+https://huggingface.co/julianzu9612/RFDETR-Soccernet
+
+This is a more relevant candidate for soccer footage than an off-the-shelf COCO detector, but it is not yet approved for bundling or production use. Before adoption, verify the exact checkpoint files, their provenance and license, the applicable SoccerNet dataset terms, model architecture/version compatibility, ONNX export, browser runtime compatibility, model size and performance on a permitted sample clip. A model card's code/weight license must not be treated as overriding restrictions attached to training data or evaluation footage.
+
+The general RF-DETR project documents Apache-2.0 licensing for its Nano through Large detection models and supports ONNX export:
+- https://github.com/roboflow/rf-detr
+- https://github.com/roboflow/rf-detr/blob/develop/docs/exports/onnx.md
+
+These are architecture/runtime references, not proof that a generic COCO checkpoint will detect soccer-specific objects reliably. No weights or remote inference service are added by this research update.
