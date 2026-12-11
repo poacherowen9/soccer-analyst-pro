@@ -37,6 +37,8 @@ const { chromium } = require('playwright');
   await page.locator('#enotes').fill('QA event note');
   await page.locator('#saveEvent').click();
   await page.locator('#events').getByText('QA event note').waitFor();
+  const taggedEvent = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).events.find(e => e.notes === 'QA event note'));
+  if (!taggedEvent || taggedEvent.matchId !== matchValue) throw new Error('Event was not saved against the selected match: ' + JSON.stringify({expected:matchValue,actual:taggedEvent?.matchId,event:taggedEvent}));
   const headers = await page.locator('#events th').allTextContents();
   if (!headers.includes('Assist') || !headers.includes('Match')) throw new Error('Event timeline headers are incomplete');
 
@@ -107,8 +109,11 @@ const { chromium } = require('playwright');
   await page.locator('#reportMatch').selectOption(reportMatchValue);
   await page.locator('#makeReport').click();
   const reportHeaders = await page.locator('#report th').allTextContents();
-  if (!reportHeaders.includes('Assist') || await page.locator('#report tbody tr').first().locator('td').count() !== 8) {
-    throw new Error('Match report columns do not align with event rows');
+  const reportRowCount = await page.locator('#report tbody tr').count();
+  const reportCellCount = reportRowCount ? await page.locator('#report tbody tr').first().locator('td').count() : 0;
+  if (!reportHeaders.includes('Assist') || reportCellCount !== 8) {
+    const details = await page.locator('#report').innerText();
+    throw new Error('Match report columns do not align with event rows: ' + JSON.stringify({reportHeaders,reportRowCount,reportCellCount,details}));
   }
 
   await page.reload({ waitUntil: 'networkidle' });
