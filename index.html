@@ -381,7 +381,7 @@ async function associateFrameDetections(){
   });
   active=nextActive;
  });
- window.splDetectionTracks=tracks.map(t=>({id:t.id,observations:t.observations}));
+ window.splDetectionTracks=tracks.map(t=>({id:t.id,role:t.role||'person',observations:t.observations}));
  renderDetectedFrameGallery();
  const linked=tracks.filter(t=>t.observations.length>1),obs=tracks.reduce((n,t)=>n+t.observations.length,0);
  const cameraCompensated=cameraShifts.filter((shift,index)=>index>0&&Math.abs(shift.dxPercent)+Math.abs(shift.dyPercent)>0).length;
