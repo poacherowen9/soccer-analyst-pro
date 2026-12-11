@@ -224,6 +224,10 @@ const { chromium } = require('playwright');
   if (board.formation !== '4-2-3-1' || board.markers.length !== 11 || board.title !== 'QA Pressing Shape' || !board.steps || board.steps.length !== 2) {
     throw new Error('Tactical board did not save the selected formation and 11-player shape');
   }
+  const tacticalDownloadPromise = page.waitForEvent('download');
+  await page.locator('#exportBoard').click();
+  const tacticalDownload = await tacticalDownloadPromise;
+  if (tacticalDownload.suggestedFilename() !== 'tactical-board.svg') throw new Error('Tactical board SVG export did not create the expected file');
 
   // Tactical drawing tools create directional arrows and saved boards can be copied or deleted.
   if (await page.locator('[data-draw="arrow"]').count() !== 1 || await page.locator('[data-draw="defend"]').count() !== 1) {
