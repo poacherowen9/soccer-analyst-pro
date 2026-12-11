@@ -280,26 +280,64 @@ function renderDetectedFrameGallery(){let gallery=$('frameSampleGallery');galler
  for(let j=1;j<=n;j++){const row=p[j]-1,col=j-1;if(row>=0&&row<rows&&col<cols&&matrix[row][col]<unmatchedCost)result[row]=col}
  return result;
 }
+async function estimateCameraMotionShifts(frames){
+ const width=64,height=36,edges=[];
+ for(const frame of frames){
+  try{
+   const img=new Image();img.src=frame.image;
+   if(img.decode)await img.decode();else await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject});
+   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,width,height);
+   const rgba=ctx.getImageData(0,0,width,height).data,gray=new Float32Array(width*height),edge=new Float32Array(width*height);
+   for(let i=0,p=0;i<gray.length;i++,p+=4)gray[i]=rgba[p]*.299+rgba[p+1]*.587+rgba[p+2]*.114;
+   let texture=0;
+   for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){const i=y*width+x,gx=gray[i+1]-gray[i-1],gy=gray[i+width]-gray[i-width];edge[i]=Math.hypot(gx,gy);texture+=edge[i]}
+   edges.push({edge,texture:texture/((width-2)*(height-2))});
+  }catch{edges.push(null)}
+ }
+ const shifts=[{dxPercent:0,dyPercent:0,confidence:0,cost:0}];
+ for(let frameIndex=1;frameIndex<frames.length;frameIndex++){
+  const prev=edges[frameIndex-1],curr=edges[frameIndex];
+  if(!prev||!curr||prev.texture<2||curr.texture<2){shifts.push({dxPercent:0,dyPercent:0,confidence:0,cost:Infinity});continue}
+  let best=Infinity,second=Infinity,bestDx=0,bestDy=0;
+  for(let dy=-7;dy<=7;dy++)for(let dx=-9;dx<=9;dx++){
+   let total=0,count=0;
+   for(let y=5;y<height-5;y+=2)for(let x=5;x<width-5;x+=2){
+    const px=x-dx,py=y-dy;if(px<1||px>=width-1||py<1||py>=height-1)continue;
+    total+=Math.abs(curr.edge[y*width+x]-prev.edge[py*width+px]);count++;
+   }
+   const cost=count?total/count:Infinity;
+   if(cost<best){second=best;best=cost;bestDx=dx;bestDy=dy}else if(cost<second)second=cost;
+  }
+  const confidence=Number.isFinite(second)?(second-best)/Math.max(second,1):0;
+  if(best>24||confidence<.06)shifts.push({dxPercent:0,dyPercent:0,confidence,cost:best});
+  else shifts.push({dxPercent:bestDx/width*100,dyPercent:bestDy/height*100,confidence,cost:best});
+ }
+ return shifts;
+}
 function associateFrameDetections(){
  if(!window.splDetectionComplete)return alert('Run frame detection before associating tracklets.');
  const frames=window.splSampledFrames||[],maxGapSeconds=4,tracks=[];
  const highThreshold=Number($('detectionThreshold').value)||0.35,lowThreshold=0.1;
+ $('detectionStatus').textContent='Estimating background movement between sampled frames before linking players…';
+ const cameraShifts=await estimateCameraMotionShifts(frames);
+ const cameraShiftBetween=(from,to)=>{let dx=0,dy=0;for(let i=Math.max(1,from+1);i<=to;i++){dx+=cameraShifts[i]?.dxPercent||0;dy+=cameraShifts[i]?.dyPercent||0}return{dx,dy}};
  let active=[],nextId=1;
  const center=b=>({x:(b.xmin+b.xmax)/2,y:(b.ymin+b.ymax)/2});
  const shift=(b,dx,dy)=>({xmin:b.xmin+dx,ymin:b.ymin+dy,xmax:b.xmax+dx,ymax:b.ymax+dy});
  const iou=(a,b)=>{let x1=Math.max(a.xmin,b.xmin),y1=Math.max(a.ymin,b.ymin),x2=Math.min(a.xmax,b.xmax),y2=Math.min(a.ymax,b.ymax),inter=Math.max(0,x2-x1)*Math.max(0,y2-y1),areaA=Math.max(0,a.xmax-a.xmin)*Math.max(0,a.ymax-a.ymin),areaB=Math.max(0,b.xmax-b.xmin)*Math.max(0,b.ymax-b.ymin);return inter/Math.max(.0001,areaA+areaB-inter)};
  const distance=(a,b)=>{let ca=center(a),cb=center(b);return Math.hypot(ca.x-cb.x,ca.y-cb.y)/Math.sqrt(20000)};
- const predict=(track,sec)=>{let dt=Math.max(0,sec-track.lastSec),dx=track.velocity.x*dt,dy=track.velocity.y*dt;return shift(track.lastBox,dx,dy)};
+ const predict=(track,sec,frameIndex)=>{let dt=Math.max(0,sec-track.lastSec),camera=cameraShiftBetween(track.lastFrameIndex,frameIndex),dx=track.velocity.x*dt+camera.dx,dy=track.velocity.y*dt+camera.dy;return shift(track.lastBox,dx,dy)};
  const update=(track,d,frameIndex,sec)=>{
-  const next=d.box||{},old=center(track.lastBox),now=center(next),dt=Math.max(.001,sec-track.lastSec);
-  track.velocity={x:(now.x-old.x)/dt,y:(now.y-old.y)/dt};
-  track.lastBox=next;track.lastSec=sec;
+  const next=d.box||{},old=center(track.lastBox),now=center(next),dt=Math.max(.001,sec-track.lastSec),camera=cameraShiftBetween(track.lastFrameIndex,frameIndex);
+  track.velocity={x:(now.x-old.x-camera.dx)/dt,y:(now.y-old.y-camera.dy)/dt};
+  track.lastBox=next;track.lastSec=sec;track.lastFrameIndex=frameIndex;
   track.observations.push({frameIndex,timestampSeconds:sec,confidence:Number(d.score)||0,boxPercent:{...next}});
   d.trackletId=track.id;
  };
  const match=(candidates,unmatchedTracks,persons,frame,frameIndex,usedDetections)=>{
   const costs=unmatchedTracks.map(track=>candidates.map(di=>{
-   const d=persons[di],box=d.box||{},predicted=predict(track,frame.sec),overlap=iou(predicted,box),dist=distance(predicted,box);
+   const d=persons[di],box=d.box||{},predicted=predict(track,frame.sec,frameIndex),overlap=iou(predicted,box),dist=distance(predicted,box);
    return overlap>=.02||dist<=.08?dist*.65+(1-overlap)*.35:1e6;
   }));
   const assignment=minimumCostTrackAssignment(costs,.5),usedTracks=new Set();
@@ -323,7 +361,7 @@ function associateFrameDetections(){
   const nextActive=validActive.slice();
   persons.forEach((d,di)=>{
    if(usedDetections.has(di)||!high.includes(di))return;
-   const id='T'+nextId++,track={id,lastBox:d.box||{},lastSec:frame.sec,velocity:{x:0,y:0},observations:[{frameIndex,timestampSeconds:frame.sec,confidence:Number(d.score)||0,boxPercent:{...(d.box||{})}}]};
+   const id='T'+nextId++,track={id,lastBox:d.box||{},lastSec:frame.sec,lastFrameIndex:frameIndex,velocity:{x:0,y:0},observations:[{frameIndex,timestampSeconds:frame.sec,confidence:Number(d.score)||0,boxPercent:{...(d.box||{})}}]};
    d.trackletId=id;tracks.push(track);nextActive.push(track);
   });
   active=nextActive;
@@ -331,8 +369,9 @@ function associateFrameDetections(){
  window.splDetectionTracks=tracks.map(t=>({id:t.id,observations:t.observations}));
  renderDetectedFrameGallery();
  const linked=tracks.filter(t=>t.observations.length>1),obs=tracks.reduce((n,t)=>n+t.observations.length,0);
- $('detectionResults').textContent='Created '+tracks.length+' provisional person tracklets across '+obs+' observations • '+linked.length+' tracklet(s) matched across multiple sampled frames. High-confidence detections are matched first; lower-confidence detections can recover an existing track but cannot start one. Associations use motion-predicted boxes and expire after 4 seconds.';
- $('detectionStatus').textContent='Two-stage, motion-aware association complete. Tracklet labels are temporary visual links, not verified player identities. Team labels are coach-entered or provisional kit-colour suggestions that require review; jersey numbers are not recognized. Camera movement and occlusion can still cause errors.';
+ const cameraCompensated=cameraShifts.filter((shift,index)=>index>0&&Math.abs(shift.dxPercent)+Math.abs(shift.dyPercent)>0).length;
+ $('detectionResults').textContent='Created '+tracks.length+' provisional person tracklets across '+obs+' observations • '+linked.length+' tracklet(s) matched across multiple sampled frames. High-confidence detections are matched first; lower-confidence detections can recover an existing track but cannot start one. Matching uses global one-to-one assignment, motion prediction and '+cameraCompensated+' estimated camera-pan correction(s); tracklets expire after 4 seconds.';
+ $('detectionStatus').textContent='Two-stage, motion-aware association complete. Translation-only background-motion correction is applied when the sampled frames contain enough stable visual detail; zoom, rotation and complex camera movement are not corrected. Tracklet labels are not verified player identities. Team labels are coach-entered or provisional kit-colour suggestions requiring review; jersey numbers are not recognized.';
  renderTrackletReview();$('suggestKitTeams').disabled=!tracks.length;$('kitColorStatus').textContent=tracks.length?'Choose both shirt colours, then request suggestions for unclassified tracklets.':'No person tracklets are available to classify.';
 }
 function renderTrackletReview(){
