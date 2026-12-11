@@ -239,8 +239,14 @@ const fs = require('fs');
   await page.locator('#exportDetections').click();
   const detectionExport=await detectionExportPromise,detectionExportPath=await detectionExport.path(),detectionExportData=JSON.parse(fs.readFileSync(detectionExportPath,'utf8'));
   if (detectionExport.suggestedFilename()!=='frame-detections.json' || detectionExportData.model!=='onnx-community/rfdetr_nano-ONNX' || detectionExportData.frames.length!==1 || detectionExportData.frames[0].timestampSeconds!==15 || detectionExportData.frames[0].detections.length!==2 || detectionExportData.frames[0].image) throw new Error('Detection JSON export did not preserve timestamped boxes without embedding frame images');
+  if (await page.locator('#exportDetectionsCsv').isDisabled()) throw new Error('Detection CSV export was not enabled after successful inference');
+  const detectionCsvPromise=page.waitForEvent('download');
+  await page.locator('#exportDetectionsCsv').click();
+  const detectionCsv=await detectionCsvPromise,detectionCsvPath=await detectionCsv.path(),detectionCsvText=fs.readFileSync(detectionCsvPath,'utf8');
+  if (detectionCsv.suggestedFilename()!=='frame-detections.csv' || !detectionCsvText.includes('timestamp_seconds,frame_width,frame_height,class,confidence,xmin_percent,ymin_percent,xmax_percent,ymax_percent') || !detectionCsvText.includes('15,640,360,person,0.91,10,20,25,75') || !detectionCsvText.includes('15,640,360,sports ball,0.82,45,40,48,45')) throw new Error('Detection CSV export did not preserve each timestamped detection and its bounding box coordinates');
   await page.evaluate(() => clearFrameSamples());
   if (!(await page.locator('#exportDetections').isDisabled())) throw new Error('Detection export remained enabled after the sampled frames were cleared');
+  if (!(await page.locator('#exportDetectionsCsv').isDisabled())) throw new Error('Detection CSV export remained enabled after the sampled frames were cleared');
   const sampleTimes = await page.evaluate(() => ({full:buildFrameSampleTimes(5400,15),short:buildFrameSampleTimes(90,15)}));
   if (sampleTimes.full.length !== 40 || sampleTimes.full[0] !== 0 || sampleTimes.full[sampleTimes.full.length-1] < 5399 || sampleTimes.short.length !== 7 || sampleTimes.short[1] !== 15) throw new Error('Frame sampler did not spread capped samples across the full match duration');
 
