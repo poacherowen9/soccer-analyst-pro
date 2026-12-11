@@ -1191,6 +1191,29 @@ const fs = require('fs');
     throw new Error('Training session did not preserve its originating match and evidence: '+JSON.stringify(matchLinkedSession));
   }
 
+  // Direct-video CORS fallback preserves playback, while unsupported local files show a clear error.
+  const videoSourceQa=await page.evaluate(()=>{
+    const video=document.querySelector('#vid'),url=document.querySelector('#url'),status=document.querySelector('#videoStatus');
+    const originalLoad=video.load;
+    video.load=()=>{};
+    url.value='https://video.example.test/match.mp4';
+    loadVideoUrl();
+    const initialCors=video.crossOrigin;
+    video.onerror();
+    const fallback={initialCors,activeCors:video.crossOrigin,fallbackFlag:window.splVideoCorsFallback,status:status.textContent};
+    video.load=originalLoad;
+    return fallback;
+  });
+  if(videoSourceQa.initialCors!=='anonymous'||videoSourceQa.activeCors!==null||!videoSourceQa.fallbackFlag||!videoSourceQa.status.includes('Retrying playback-only mode'))throw new Error('Direct-video CORS fallback did not preserve playback-only mode: '+JSON.stringify(videoSourceQa));
+  const localVideoErrorQa=await page.evaluate(async()=>{
+    const input=document.querySelector('#file'),video=document.querySelector('#vid'),status=document.querySelector('#videoStatus'),transfer=new DataTransfer();
+    transfer.items.add(new File(['not a video'],'invalid-match.mp4',{type:'video/mp4'}));
+    input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+    await new Promise(resolve=>{if(status.textContent.includes('could not be decoded'))return resolve();const observer=new MutationObserver(()=>{if(status.textContent.includes('could not be decoded')){observer.disconnect();resolve()}});observer.observe(status,{childList:true,subtree:true,characterData:true});setTimeout(()=>{observer.disconnect();resolve()},3000)});
+    return {status:status.textContent,samplingDisabled:document.querySelector('#sampleFrames').disabled};
+  });
+  if(!localVideoErrorQa.status.includes('could not be decoded')||!localVideoErrorQa.samplingDisabled)throw new Error('Unsupported local video did not show a clear decode error: '+JSON.stringify(localVideoErrorQa));
+
   // Frame sampling must wait for the browser to present a decoded frame after seeking.
   const decodedFrameQa=await page.evaluate(async()=>{
     const presented=await waitForDecodedVideoFrame({
