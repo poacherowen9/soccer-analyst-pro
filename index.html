@@ -90,12 +90,12 @@ async function attachEmbeddedPlayer(info){clearEmbeddedPlayer();embeddedProvider
 function videoEmbedInfo(raw){let u;try{u=new URL(raw)}catch{return null}if(!['http:','https:'].includes(u.protocol))return null;let host=u.hostname.toLowerCase();if(host.startsWith('www.'))host=host.slice(4);let parts=u.pathname.split('/').filter(Boolean);if(host==='youtu.be'){let id=parts[0];return id?{provider:'YouTube',src:'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)}:null}if(['youtube.com','m.youtube.com','music.youtube.com','youtube-nocookie.com'].includes(host)){let id=u.searchParams.get('v')||(parts.length>1&&['embed','shorts','live'].includes(parts[0])?parts[1]:null);return id?{provider:'YouTube',src:'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)}:null}if(host==='vimeo.com'||host==='player.vimeo.com'){let id=parts.find(p=>p!==''&&Number.isInteger(Number(p)));return id?{provider:'Vimeo',src:'https://player.vimeo.com/video/'+id}:null}if(host==='drive.google.com'||host==='docs.google.com'){let marker=parts.indexOf('d');let id=marker>=0?parts[marker+1]:u.searchParams.get('id');return id?{provider:'Google Drive',src:'https://drive.google.com/file/d/'+encodeURIComponent(id)+'/preview'}:null}if(host==='hudl.com'||host.endsWith('.hudl.com')){if(host==='hudl.com'||host==='fan.hudl.com'||host==='app.hudl.com')return {provider:'Hudl',src:u.href,external:true}}if(host==='veo.co'||host.endsWith('.veo.co'))return {provider:'Veo',src:u.href,external:true};if(host==='spiideo.com'||host.endsWith('.spiideo.com')||host==='spiideo.net'||host.endsWith('.spiideo.net'))return {provider:'Spiideo',src:u.href,external:true};return null}
 function renderTrackingFrames(){
  const sel=$('trackingFrameSelect');if(!sel)return;
- const frames=db.trackingFrames||[],previous=sel.value,possessionLabel=f=>f.possessionTeam==='ours'?'Our team in possession':f.possessionTeam==='opp'?'Opponent in possession':'Possession not supplied';
+ const frames=db.trackingFrames||[],previous=sel.value,possessionLabel=f=>f.possessionSource==='ball-proximity-estimate'?(f.possessionTeam==='ours'?'Estimated: our team nearest to ball':'Estimated: opponent nearest to ball'):f.possessionTeam==='ours'?'Our team in possession':f.possessionTeam==='opp'?'Opponent in possession':'Possession not supplied';
  sel.innerHTML=frames.length?frames.map((f,i)=>'<option value="'+i+'">'+fmt(f.timestamp)+' • '+f.players.length+' players • '+possessionLabel(f)+'</option>').join(''):'<option value="">No tracking frames imported</option>';
  if(previous&&frames[Number(previous)])sel.value=previous;
  $('applyTrackingFrame').disabled=!frames.length;$('trackingToSequence').disabled=frames.length<2;
- const labelled=frames.filter(f=>f.possessionTeam==='ours'||f.possessionTeam==='opp').length;
- $('trackingSummary').textContent=frames.length?frames.length+' coordinate frames stored locally; '+labelled+' include an explicit possession label. Select a frame and send it to the tactical board.':'No tracking frames imported yet.';
+ const explicit=frames.filter(f=>f.possessionSource==='explicit'||(f.possessionTeam&&!f.possessionSource)).length,estimated=frames.filter(f=>f.possessionSource==='ball-proximity-estimate').length;
+ $('trackingSummary').textContent=frames.length?frames.length+' coordinate frames stored locally; '+explicit+' have explicit possession labels and '+estimated+' have cautious ball-proximity estimates. Estimates require both teams and a tracked player within 3 m of the ball. Select a frame and send it to the tactical board.':'No tracking frames imported yet.';
 }
 function parseMetricaTrackingCsv(text,sampleInterval=5){
  const lines=String(text).replace(/^\uFEFF/,'').split(/\r?\n/).filter(line=>line.trim()!=='');if(lines.length<4)throw new Error('Metrica raw tracking CSV needs three header rows and at least one data row.');
@@ -123,9 +123,16 @@ function normalizeTrackingRows(rows){
   const player={id:playerId,label:String(r.jersey??r.number??playerId),side:/opp|opponent|away|2/.test(team)?'opp':'ours',x,y};
   const possessionTeam=/opp|opponent|away|2/.test(rawPossession)?'opp':/ours|our|home|1/.test(rawPossession)?'ours':'';
   if(possessionTeam&&frame.possessionTeam&&frame.possessionTeam!==possessionTeam)throw new Error('Conflicting possession_team values at timestamp '+timestamp+'. Use one possession team per frame.');
-  if(possessionTeam)frame.possessionTeam=possessionTeam;frame.players.push(player);
+  if(possessionTeam){frame.possessionTeam=possessionTeam;frame.possessionSource='explicit'}frame.players.push(player);
  });
- return [...frames.values()].sort((a,b)=>a.timestamp-b.timestamp);
+ const normalized=[...frames.values()].sort((a,b)=>a.timestamp-b.timestamp);
+ normalized.forEach(frame=>{
+  if(frame.possessionTeam||!frame.ball)return;
+  const sides=new Set(frame.players.map(p=>p.side));if(!sides.has('ours')||!sides.has('opp'))return;
+  const nearest=frame.players.map(player=>({player,distance:Math.hypot((player.x-frame.ball.x)*.68,(player.y-frame.ball.y)*1.05)})).sort((a,b)=>a.distance-b.distance)[0];
+  if(nearest&&nearest.distance<=3){frame.possessionTeam=nearest.player.side;frame.possessionSource='ball-proximity-estimate';frame.possessionDistanceMeters=Number(nearest.distance.toFixed(2))}
+ });
+ return normalized;
 }
 $('importTracking').onclick=async()=>{
  const files=Array.from($('trackingFile').files||[]);if(!files.length)return alert('Choose a tracking CSV or JSON file.');
@@ -177,7 +184,7 @@ function analyzeTrackingData(){
    stats[team].frames++;stats[team].players+=ps.length;stats[team].width.push(Math.max(...x)-Math.min(...x));stats[team].length.push(Math.max(...y)-Math.min(...y));
    stats[team].spread.push(ps.reduce((n,p)=>n+Math.hypot(Number(p.x)-cx,Number(p.y)-cy),0)/ps.length);stats[team].cx.push(cx);stats[team].cy.push(cy);
    const shape=inferTrackingFormation(ps,team);
-   if(shape){const phase=f.possessionTeam==='ours'||f.possessionTeam==='opp'?(team===f.possessionTeam?'In possession':'Out of possession'):'Phase not supplied',key=phase+'|'+shape.formation;shapeCounts[team][key]=(shapeCounts[team][key]||0)+1}
+   if(shape){const estimated=f.possessionSource==='ball-proximity-estimate',phase=f.possessionTeam==='ours'||f.possessionTeam==='opp'?(team===f.possessionTeam?(estimated?'Estimated in possession':'In possession'):(estimated?'Estimated out of possession':'Out of possession')):'Phase not supplied',key=phase+'|'+shape.formation;shapeCounts[team][key]=(shapeCounts[team][key]||0)+1}
   });
  });
  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,meters=(dx,dy)=>Math.hypot(dx*.68,dy*1.05);
