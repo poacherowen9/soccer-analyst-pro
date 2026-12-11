@@ -203,11 +203,24 @@ const { chromium } = require('playwright');
   await page.locator('#formation').selectOption('QA Custom Shape');
   if (await page.locator('#pitch .marker').count() !== 11) throw new Error('Saved custom formation did not recreate 11 markers');
   await page.locator('#formation').selectOption('4-2-3-1');
+  await page.locator('#sequenceCapture').click();
+  await page.locator('#formation').selectOption('4-3-3');
+  await page.locator('#sequenceCapture').click();
+  if (await page.locator('#sequenceList button').count() !== 2) throw new Error('Tactical sequence did not capture two steps');
+  await page.locator('#sequencePrev').click();
+  if (await page.locator('#formation').inputValue() !== '4-2-3-1') throw new Error('Previous tactical step did not restore the first formation');
+  await page.locator('#sequenceNext').click();
+  if (await page.locator('#formation').inputValue() !== '4-3-3') throw new Error('Next tactical step did not restore the second formation');
+  await page.locator('#sequencePlay').click();
+  await page.waitForTimeout(1300);
+  if (!(await page.locator('#sequenceStatus').textContent()).includes('Step 2 of 2')) throw new Error('Animated tactical sequence did not play through to the final step');
+  await page.locator('#sequencePrev').click();
+  if (await page.locator('#formation').inputValue() !== '4-2-3-1') throw new Error('Tactical sequence did not return to its first step');
   await page.locator('#boardName').fill('QA Pressing Shape');
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#saveBoard').click();
   const board = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).boards[0]);
-  if (board.formation !== '4-2-3-1' || board.markers.length !== 11 || board.title !== 'QA Pressing Shape') {
+  if (board.formation !== '4-2-3-1' || board.markers.length !== 11 || board.title !== 'QA Pressing Shape' || !board.steps || board.steps.length !== 2) {
     throw new Error('Tactical board did not save the selected formation and 11-player shape');
   }
 
