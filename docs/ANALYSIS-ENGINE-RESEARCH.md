@@ -247,3 +247,18 @@ The general RF-DETR project documents Apache-2.0 licensing for its Nano through 
 - https://github.com/roboflow/rf-detr/blob/develop/docs/exports/onnx.md
 
 These are architecture/runtime references, not proof that a generic COCO checkpoint will detect soccer-specific objects reliably. No weights or remote inference service are added by this research update.
+
+
+## 12. Additional soccer detector checkpoint review
+
+A further checkpoint candidate was found on Hugging Face: `OrbitalLab/mova-rfdetr-soccernet-v1`. Its model card lists an MIT license, but the model is gated behind acceptance of conditions and sharing contact information. The listed checkpoint is approximately 541 MB. This is not suitable for silently bundling into a public static site: access conditions, provenance, downstream dataset rights, redistribution permission, model architecture compatibility and download burden all require explicit review. It is not adopted.
+
+Reference: https://huggingface.co/OrbitalLab/mova-rfdetr-soccernet-v1/tree/main
+
+The newer RF-DETR documentation confirms ONNX export is supported and that raw ONNX outputs require model-specific decoding and preprocessing. It does not establish that an arbitrary soccer fine-tune can be dropped into ONNX Runtime Web unchanged. A browser deployment must validate input size, preprocessing, output tensor semantics, runtime opset/operator support, memory use, and inference latency on ordinary consumer hardware.
+
+References:
+- https://rfdetr.roboflow.com/latest/exports/basics/
+- https://github.com/roboflow/rf-detr/blob/develop/docs/exports/onnx.md
+
+Decision: keep the detector as a gated research candidate; do not add 541 MB model weights, external inference calls, hidden credentials, or user-data uploads. Prioritize a small, verified, openly redistributable checkpoint and a browser-native proof of concept on permitted footage.
