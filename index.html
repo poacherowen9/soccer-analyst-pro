@@ -315,7 +315,7 @@ async function estimateCameraMotionShifts(frames){
  }
  return shifts;
 }
-function associateFrameDetections(){
+async function associateFrameDetections(){
  if(!window.splDetectionComplete)return alert('Run frame detection before associating tracklets.');
  const frames=window.splSampledFrames||[],maxGapSeconds=4,tracks=[];
  const highThreshold=Number($('detectionThreshold').value)||0.35,lowThreshold=0.1;
