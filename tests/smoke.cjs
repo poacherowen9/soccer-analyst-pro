@@ -416,6 +416,15 @@ const fs = require('fs');
   if (await page.locator('#associateTracklets').isDisabled()) throw new Error('Short-gap tracklet association was not enabled after frame detection');
   const optimalAssignment=await page.evaluate(()=>minimumCostTrackAssignment([[.1,.2],[.11,.9]],.5));
   if(JSON.stringify(optimalAssignment)!=='[1,0]') throw new Error('Tracklet matcher did not find the globally lower-cost one-to-one assignment: '+JSON.stringify(optimalAssignment));
+  const cameraMotionQa=await page.evaluate(async()=>{
+    const base=document.createElement('canvas');base.width=100;base.height=60;const ctx=base.getContext('2d');
+    ctx.fillStyle='#444444';ctx.fillRect(0,0,100,60);let seed=12345;
+    for(let y=0;y<60;y+=4)for(let x=0;x<100;x+=4){seed=(seed*1664525+1013904223)>>>0;const v=seed%256;ctx.fillStyle='rgb('+v+','+((v*3)%256)+','+((v*7)%256)+')';ctx.fillRect(x,y,4,4)}
+    const shifted=document.createElement('canvas');shifted.width=100;shifted.height=60;const shiftedCtx=shifted.getContext('2d');shiftedCtx.fillStyle='#444444';shiftedCtx.fillRect(0,0,100,60);shiftedCtx.drawImage(base,6,0);
+    const shifts=await estimateCameraMotionShifts([{image:base.toDataURL('image/png'),width:100,height:60},{image:shifted.toDataURL('image/png'),width:100,height:60}]);
+    return shifts[1];
+  });
+  if(!(cameraMotionQa.dxPercent>2)||Math.abs(cameraMotionQa.dyPercent)>4||cameraMotionQa.confidence<.06) throw new Error('Camera-motion estimator did not recover a clear synthetic rightward camera pan: '+JSON.stringify(cameraMotionQa));
   await page.locator('#associateTracklets').click();
   await page.waitForFunction(()=>document.querySelector('#detectionStatus').textContent.startsWith('Two-stage, motion-aware association complete.'));
   const trackletData=await page.evaluate(()=>({tracks:window.splDetectionTracks.map(t=>({id:t.id,count:t.observations.length})),people:window.splSampledFrames.map(f=>f.detections.filter(d=>d.label==='person').map(d=>d.trackletId)),balls:window.splSampledFrames.map(f=>f.detections.filter(d=>d.label==='sports ball').map(d=>d.trackletId))}));
