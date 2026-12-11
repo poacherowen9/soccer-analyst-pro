@@ -1089,7 +1089,7 @@ return '<svg viewBox="0 0 100 100" role="img" aria-label="'+esc(drill.title)+' w
 }
 function renderInspirationSequence(inspiration){
  if(!inspiration?.adaptation)return '';
- const stages=String(inspiration.adaptation).split(/;\\s*|\\s+then\\s+/i).map(x=>x.trim()).filter(Boolean);
+ const stages=String(inspiration.adaptation).split(/;\s*|\s+then\s+/i).map(x=>x.trim()).filter(Boolean);
  if(!stages.length)return '';
  return '<div class="card inspiration-sequence" style="margin-top:12px"><h3 class="title">Source-informed practice sequence</h3><p class="hint">An independently written coaching sequence based on the published concept summary. These are adaptation stages, not the source club’s original session cards or diagrams.</p><ol>'+stages.map((stage,i)=>'<li style="margin:8px 0"><b>Stage '+(i+1)+':</b> '+esc(stage)+'</li>').join('')+'</ol></div>';
 }
