@@ -271,9 +271,15 @@ const { chromium } = require('playwright');
     throw new Error('Match report did not create a development plan with linked factual evidence: '+JSON.stringify(matchLinkedPlan));
   }
   await page.locator('[data-page="players"]').click();
-  await page.locator('#developmentPlans').getByRole('button', {name:'Build training session'}).last().click();
-  const matchLinkedSession = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).training.find(x => x.developmentPlanId === JSON.parse(localStorage.getItem('spl-workspace-v1')).developmentPlans.find(p => p.focus === 'Scanning before receiving').id));
-  if (!matchLinkedSession || matchLinkedSession.sourceMatchId !== reportMatchValue || !matchLinkedSession.sourceEvidence.includes('QA event note')) {
+  const linkedPlanCard = page.locator('#developmentPlans article.session').filter({hasText:'Scanning before receiving'});
+  if (await linkedPlanCard.count() !== 1) throw new Error('Could not isolate the development plan created from match evidence.');
+  await linkedPlanCard.getByRole('button', {name:'Build training session'}).click();
+  const matchLinkedSession = await page.evaluate(() => {
+    const workspace = JSON.parse(localStorage.getItem('spl-workspace-v1'));
+    const plan = workspace.developmentPlans.find(p => p.focus === 'Scanning before receiving');
+    return workspace.training.find(x => x.developmentPlanId === plan?.id);
+  });
+  if (!matchLinkedSession || matchLinkedSession.sourceMatchId !== reportMatchValue || !String(matchLinkedSession.sourceEvidence||'').includes('QA event note')) {
     throw new Error('Training session did not preserve its originating match and evidence: '+JSON.stringify(matchLinkedSession));
   }
 
