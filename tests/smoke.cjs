@@ -195,6 +195,14 @@ const { chromium } = require('playwright');
   // Tactical board: formation changes, saves, and persists a complete lineup.
   await page.locator('[data-page="tactics"]').click();
   await page.locator('#formation').selectOption('4-2-3-1');
+  await page.locator('#boardName').fill('QA Custom Shape');
+  await page.locator('#saveFormation').click();
+  if (await page.locator('#formation option[data-custom]').count() !== 1) throw new Error('Custom formation was not added to the formation library');
+  const customFormation = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).customFormations[0]);
+  if (!customFormation || customFormation.name !== 'QA Custom Shape' || customFormation.points.length !== 11) throw new Error('Custom formation did not persist 11 player coordinates');
+  await page.locator('#formation').selectOption('QA Custom Shape');
+  if (await page.locator('#pitch .marker').count() !== 11) throw new Error('Saved custom formation did not recreate 11 markers');
+  await page.locator('#formation').selectOption('4-2-3-1');
   await page.locator('#boardName').fill('QA Pressing Shape');
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#saveBoard').click();
