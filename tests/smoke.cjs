@@ -100,9 +100,14 @@ const fs = require('fs');
   if (!reviewed.developmentPlans[0].reviews || reviewed.developmentPlans[0].reviews.length !== 1 || reviewed.developmentPlans[0].reviews[0].progress !== 50 || !reviewed.developmentPlans[0].reviews[0].notes.includes('scanned before most receiving actions')) throw new Error('Structured development review history was not saved');
   if (await page.locator('#developmentPlans summary').filter({hasText:'Review history (1)'}).count() !== 1) throw new Error('Development plan review history was not rendered');
   if (!reviewed.training[0].reviewedAt) throw new Error('Training review timestamp was not saved');
-  const idpReportPromise=page.waitForEvent('download');
-  await page.locator('#developmentPlans').getByRole('button',{name:'Export report'}).click();
-  const idpReport=await idpReportPromise,idpReportPath=await idpReport.path(),idpReportHtml=fs.readFileSync(idpReportPath,'utf8');
+  const idpReportButton=page.locator('#developmentPlans').getByRole('button',{name:'Export report'}).first();
+  const idpReportDebug=await idpReportButton.evaluate(el=>{const state=JSON.parse(localStorage.getItem('spl-workspace-v1'));return {handler:el.getAttribute('onclick'),functionType:typeof exportDevelopmentPlanReport,planCount:state.developmentPlans.length,planId:state.developmentPlans[0]?.id}});
+  if (!idpReportDebug.handler || idpReportDebug.functionType!=='function' || !idpReportDebug.handler.includes(idpReportDebug.planId)) throw new Error('IDP report action was not wired to a saved plan: '+JSON.stringify(idpReportDebug));
+  let idpReportDialog='';page.once('dialog',async dialog=>{idpReportDialog=dialog.message();await dialog.accept()});
+  const idpReportPromise=page.waitForEvent('download',{timeout:7000});
+  await idpReportButton.click();
+  let idpReport;try{idpReport=await idpReportPromise}catch(e){throw new Error('IDP report click did not start a download. Dialog: '+idpReportDialog+'. Debug: '+JSON.stringify(idpReportDebug)+'. '+e.message)}
+  const idpReportPath=await idpReport.path(),idpReportHtml=fs.readFileSync(idpReportPath,'utf8');
   if (idpReport.suggestedFilename()!=='idp-qa-test-player-report.html' || !idpReportHtml.includes('Individual Development Plan') || !idpReportHtml.includes('QA Test Player') || !idpReportHtml.includes('Scanning and awareness') || !idpReportHtml.includes('I try to scan before the pass arrives') || !idpReportHtml.includes('scanned before most receiving actions') || !idpReportHtml.includes('Training review history')) throw new Error('Printable IDP report did not preserve the player, ratings, reflection, and linked training review evidence');
   if (!idpReportHtml.includes('player&#39;s age, maturity, role and competition context')) throw new Error('Printable IDP report did not safely render the coach interpretation note');
 
