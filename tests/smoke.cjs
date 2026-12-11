@@ -175,6 +175,28 @@ const fs = require('fs');
   await page.locator('[data-page="tactics"]').click();
   await page.locator('#attackDirection').selectOption('up');
 
+  // Metrica raw Home/Away CSV pairs are downsampled, merged by timestamp and retain ball coordinates.
+  const metricaHome=',,,Home,,Home,,\\n,,,1,,2,,\\nPeriod,Frame,Time [s],Player1,,Player2,,Ball,\\n1,1,0.04,0.5,0.8,0.4,0.7,0.5,0.5\\n1,2,5.04,0.51,0.79,0.41,0.69,0.55,0.52\\n1,3,10.04,0.52,0.78,0.42,0.68,0.6,0.55\\n';
+  const metricaAway=',,,Away,,Away,,\\n,,,9,,10,,\\nPeriod,Frame,Time [s],Player9,,Player10,,Ball,\\n1,1,0.04,0.3,0.2,0.6,0.3,0.5,0.5\\n1,2,5.04,0.31,0.21,0.61,0.31,0.55,0.52\\n1,3,10.04,0.32,0.22,0.62,0.32,0.6,0.55\\n';
+  await page.locator('[data-page="video"]').click();
+  await page.locator('#trackingFile').setInputFiles([
+    {name:'Sample_Game_1_RawTrackingData_Home_Team.csv',mimeType:'text/csv',buffer:Buffer.from(metricaHome)},
+    {name:'Sample_Game_1_RawTrackingData_Away_Team.csv',mimeType:'text/csv',buffer:Buffer.from(metricaAway)}
+  ]);
+  await page.locator('#importTracking').click();
+  await page.waitForFunction(()=>document.querySelector('#trackingStatus').textContent.includes('Metrica frames'));
+  const metricaFrames=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')).trackingFrames);
+  if(metricaFrames.length!==3||metricaFrames[0].players.length!==4||metricaFrames[0].players.filter(p=>p.side==='ours').length!==2||metricaFrames[0].players.filter(p=>p.side==='opp').length!==2||!metricaFrames[0].ball||metricaFrames[0].ball.x!==50||metricaFrames[0].timestamp!==0.04) throw new Error('Metrica raw tracking parser did not merge both teams, sample timestamps and ball coordinates: '+JSON.stringify(metricaFrames.slice(0,1)));
+  await page.locator('#trackingFrameSelect').selectOption('0');
+  await page.locator('#applyTrackingFrame').click();
+  if(await page.locator('#pitch .marker').count()!==4||await page.locator('#pitch .ball-marker').count()!==1) throw new Error('Metrica tracking frame did not render both teams and the ball on the Tactical Pad');
+  await page.locator('[data-page="video"]').click();
+  await page.locator('#trackingToSequence').click();
+  const metricaSequence=await page.evaluate(()=>tacticalSteps.map(step=>({ball:step.ballPosition,markers:step.markers.length,phase:step.phase})));
+  if(metricaSequence.length!==3||metricaSequence.some(step=>!step.ball||step.markers!==4||step.phase!=='Possession not supplied')) throw new Error('Metrica frames did not preserve ball and player positions in tactical sequence steps: '+JSON.stringify(metricaSequence));
+  await page.locator('[data-page="tactics"]').click();
+  await page.locator('#attackDirection').selectOption('up');
+
   // Tactical presets must include the expanded shape library and respect the selected attacking direction.
   await page.locator('#formation').selectOption('3-4-3');
   if (await page.locator('#pitch .marker').count() !== 11) throw new Error('3-4-3 preset did not create 11 players');
