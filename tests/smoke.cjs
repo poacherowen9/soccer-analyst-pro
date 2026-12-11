@@ -417,6 +417,7 @@ const fs = require('fs');
   const optimalAssignment=await page.evaluate(()=>minimumCostTrackAssignment([[.1,.2],[.11,.9]],.5));
   if(JSON.stringify(optimalAssignment)!=='[1,0]') throw new Error('Tracklet matcher did not find the globally lower-cost one-to-one assignment: '+JSON.stringify(optimalAssignment));
   await page.locator('#associateTracklets').click();
+  await page.waitForFunction(()=>document.querySelector('#detectionStatus').textContent.startsWith('Two-stage, motion-aware association complete.'));
   const trackletData=await page.evaluate(()=>({tracks:window.splDetectionTracks.map(t=>({id:t.id,count:t.observations.length})),people:window.splSampledFrames.map(f=>f.detections.filter(d=>d.label==='person').map(d=>d.trackletId)),balls:window.splSampledFrames.map(f=>f.detections.filter(d=>d.label==='sports ball').map(d=>d.trackletId))}));
   if (trackletData.tracks.length!==4 || trackletData.tracks.filter(t=>t.count===2).length!==2 || trackletData.tracks.filter(t=>t.count===1).length!==2 || trackletData.people[0][0]!==trackletData.people[1][0] || trackletData.people[0][1]!==trackletData.people[1][1] || trackletData.people[2][0]===trackletData.people[1][0] || trackletData.balls.some(frame=>frame.some(Boolean))) throw new Error('Short-gap association did not preserve two provisional tracklets and break continuity across a long sample gap: '+JSON.stringify(trackletData));
   const trackletPlayerSelect=page.locator('#trackletReview select[data-tracklet-id="T1"]');
@@ -906,7 +907,7 @@ const fs = require('fs');
 
   // Confidence-aware player association should recover a low-confidence middle frame without spawning a duplicate track.
   await page.locator('[data-page="video"]').click();
-  const trackingQa=await page.evaluate(()=>{
+  const trackingQa=await page.evaluate(async()=>{
     const box=(x)=>({xmin:x,ymin:10,xmax:x+10,ymax:35});
     window.splDetectionComplete=true;
     window.splDetectionTracks=[];
@@ -917,7 +918,7 @@ const fs = require('fs');
       {sec:2,image:'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=',detections:[{label:'person',score:.88,box:box(12)}]}
     ];
     document.querySelector('#detectionThreshold').value='0.35';
-    associateFrameDetections();
+    await associateFrameDetections();
     return {trackCount:window.splDetectionTracks.length,observations:window.splDetectionTracks[0]?.observations.length,ids:window.splSampledFrames.map(f=>f.detections[0].trackletId)};
   });
   if(trackingQa.trackCount!==1||trackingQa.observations!==3||new Set(trackingQa.ids).size!==1) throw new Error('Two-stage player tracking failed to recover a low-confidence detection across three frames: '+JSON.stringify(trackingQa));
