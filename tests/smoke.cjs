@@ -30,11 +30,10 @@ const { chromium } = require('playwright');
   await page.locator('#matches').getByText('QA Opponent').waitFor();
 
   await page.locator('[data-page="video"]').click();
-  await page.locator('#eplayer').selectOption({ label: /QA Test Player/ }).catch(async () => {
-    const value = await page.locator('#eplayer option').nth(1).getAttribute('value');
-    await page.locator('#eplayer').selectOption(value);
-  });
-  await page.locator('#eMatch').selectOption({ label: /QA Opponent/ });
+  const playerValue = await page.locator('#eplayer option').nth(1).getAttribute('value');
+  await page.locator('#eplayer').selectOption(playerValue);
+  const matchValue = await page.locator('#eMatch option').nth(1).getAttribute('value');
+  await page.locator('#eMatch').selectOption(matchValue);
   await page.locator('#enotes').fill('QA event note');
   await page.locator('#saveEvent').click();
   await page.locator('#events').getByText('QA event note').waitFor();
