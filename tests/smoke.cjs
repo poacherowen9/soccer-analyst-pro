@@ -192,6 +192,37 @@ const { chromium } = require('playwright');
   if (!savedGenerated || savedGenerated.players !== 15 || savedGenerated.drills.length !== 4) throw new Error('Generated session did not save complete drill data to the training library');
 
 
+  // Opposition intelligence reports capture phases, tendencies, key players and evidence, and remain editable.
+  await page.locator('[data-page="opposition"]').click();
+  await page.locator('#oppName').fill('QA Pressing Opponent');
+  await page.locator('#oppDate').fill('2026-12-11');
+  await page.locator('#oppFormation').fill('4-2-3-1');
+  await page.locator('#oppOutFormation').fill('4-4-2');
+  await page.locator('#oppBuildUp').fill('Short goal-kick build-up through the double pivot');
+  await page.locator('#oppPressing').fill('Pressing trigger on backward pass to right centre-back');
+  await page.locator('#oppBlock').fill('Compact mid-block with narrow central lanes');
+  await page.locator('#oppTransitions').fill('Counter quickly into the left channel');
+  await page.locator('#oppKeyPlayers').fill('No. 10 receives between lines and turns forward');
+  await page.locator('#oppStrengths').fill('Fast wide transitions');
+  await page.locator('#oppWeaknesses').fill('Space behind advanced fullbacks');
+  await page.locator('#oppSetPieces').fill('Near-post corner screen');
+  await page.locator('#oppPlan').fill('Press the back pass and attack space behind fullbacks');
+  await page.locator('#oppEvidence').fill('12:30 first half, 37:10 second half');
+  await page.locator('#oppConfidence').selectOption('High');
+  await page.locator('#saveOpp').click();
+  let oppositionReport = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).opposition[0]);
+  if (!oppositionReport || oppositionReport.formation !== '4-2-3-1' || oppositionReport.outFormation !== '4-4-2' || !oppositionReport.pressing.includes('backward pass') || !oppositionReport.keyPlayers.includes('No. 10') || oppositionReport.confidence !== 'High') throw new Error('Opposition intelligence report did not persist its tactical detail');
+  await page.locator('#opposition').getByRole('button', {name:'Edit'}).click();
+  await page.locator('#oppWeaknesses').fill('Space behind both fullbacks');
+  if (await page.locator('#saveOpp').textContent() !== 'Update report') throw new Error('Editing an opposition report did not switch to update mode');
+  await page.locator('#saveOpp').click();
+  const updatedOpposition = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).opposition);
+  if (updatedOpposition.length !== 1 || updatedOpposition[0].id !== oppositionReport.id || updatedOpposition[0].weaknesses !== 'Space behind both fullbacks') throw new Error('Editing an opposition report created a duplicate or failed to save changes');
+  await page.locator('#oppSearch').fill('between lines');
+  if (await page.locator('#opposition .session').count() !== 1) throw new Error('Opposition report search did not find the key-player observation');
+  await page.locator('#oppSearch').fill('');
+  await page.locator('[data-page="tactics"]').click();
+
   // Tactical board: formation changes, saves, and persists a complete lineup.
   await page.locator('[data-page="tactics"]').click();
   await page.locator('#formation').selectOption('4-2-3-1');
