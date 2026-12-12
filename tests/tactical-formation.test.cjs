@@ -60,4 +60,49 @@ const thresholdConsensus=estimateMatchShape({teamId:'home',frames:[shapedFrame(0
 assert.equal(thresholdConsensus.formations.inPossession.status,'estimated');
 assert.equal(thresholdConsensus.formations.inPossession.dominantShapeFrameShare,.6);
 
+const coordinateFixtures=[
+  ['4-2-3-1',[[10,14],[12,37],[13,63],[14,86],[33,38],[34,62],[52,17],[53,50],[54,83],[74,50]]],
+  ['4-4-2',[[12,13],[14,37],[15,63],[16,87],[35,14],[36,38],[37,62],[38,86],[58,39],[60,61]]],
+  ['3-4-3',[[13,25],[15,50],[16,75],[35,10],[36,37],[37,63],[38,90],[58,18],[59,50],[60,82]]],
+  ['3-5-2',[[13,25],[15,50],[16,75],[35,8],[36,30],[37,50],[38,70],[39,92],[59,39],[60,61]]]
+];
+function coordinateFrame(timestamp,coordinates,possession='home'){return{timestamp,possessionTeamId:possession,players:coordinates.map(([x,y],i)=>({id:'c'+i,teamId:'home',x:x+((timestamp+i)%3-1)*.5,y:y+((timestamp+2*i)%3-1),role:'outfield'}))};}
+for(const [expected,coordinates] of coordinateFixtures){
+  const varied=estimateMatchShape({teamId:'home',frames:[0,1,2].map(t=>coordinateFrame(t,coordinates))});
+  assert.equal(varied.formations.inPossession.shape,expected);
+  assert.equal(varied.formations.inPossession.status,'estimated');
+}
+const coordinates=coordinateFixtures[0][1];
+const interrupted=estimateMatchShape({teamId:'home',opponentTeamId:'away',frames:[
+  coordinateFrame(0,coordinates),{...coordinateFrame(1,coordinates),players:coordinateFrame(1,coordinates).players.slice(1)},
+  {...coordinateFrame(2,coordinates,null),players:coordinateFrame(2,coordinates).players.map((p,i)=>i===9?{...p,id:'substitute'}:p)},
+  coordinateFrame(3,coordinates,'away'),coordinateFrame(4,coordinates)
+]});
+assert.equal(interrupted.frames[1].playerCount,9);
+assert.equal(interrupted.frames[2].playerCount,10);
+assert.equal(interrupted.formations.inPossession.status,'estimated');
+assert.equal(interrupted.formations.outOfPossession.status,'insufficient_evidence');
+assert.deepEqual(interrupted.transitions.map(t=>t.type),['transition_to_attack']);
+const borderlineFrames=[0,1,2].map(t=>frame(t,'home',[10,11,12,13,25,26,27,45,46,47]));
+const borderline=estimateMatchShape({teamId:'home',frames:borderlineFrames});
+assert.equal(borderline.frames[0].reason,'ambiguous_line_separation');
+assert.equal(borderline.formations.inPossession.status,'ambiguous');
+assert.equal(borderline.formations.inPossession.shape,null);
+assert.equal(borderline.formations.inPossession.ambiguousFrames,3);
+const excessive=estimateMatchShape({teamId:'home',frames:[0,1,2].map(t=>frame(t,'home',[0,1,20,21,40,41,60,61,80,81]))});
+assert.equal(excessive.frames[0].reason,'excess_line_clusters');
+assert.equal(excessive.formations.inPossession.status,'ambiguous');
+assert.equal(excessive.formations.inPossession.shape,null);
+const mixedAmbiguity=estimateMatchShape({teamId:'home',frames:[frame(0),frame(1),frame(2),borderlineFrames[0],borderlineFrames[1]].map((f,i)=>({...f,timestamp:i}))});
+assert.equal(mixedAmbiguity.formations.inPossession.status,'estimated');
+assert.equal(mixedAmbiguity.formations.inPossession.dominantShapeFrameShare,.6);
+const mostlyAmbiguous=estimateMatchShape({teamId:'home',frames:[frame(0),frame(1),frame(2),...borderlineFrames].map((f,i)=>({...f,timestamp:i}))});
+assert.equal(mostlyAmbiguous.formations.inPossession.status,'ambiguous');
+assert.equal(mostlyAmbiguous.formations.inPossession.reason,'ambiguous_line_structure');
+const tooFewClear=estimateMatchShape({teamId:'home',frames:[frame(0),frame(1),borderlineFrames[0]].map((f,i)=>({...f,timestamp:i}))});
+assert.equal(tooFewClear.formations.inPossession.status,'insufficient_evidence');
+const roundedThreshold=estimateMatchShape({teamId:'home',frames:Array.from({length:1000},(_,i)=>shapedFrame(i,i<598?[4,3,3]:[4,4,2]))});
+assert.equal(roundedThreshold.formations.inPossession.dominantShapeFrameShare,.6);
+assert.equal(roundedThreshold.formations.inPossession.status,'ambiguous');
+
 console.log('Tactical formation engine tests passed.');
