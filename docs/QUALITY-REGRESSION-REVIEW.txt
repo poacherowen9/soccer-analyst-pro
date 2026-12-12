@@ -1,0 +1,113 @@
+Independent quality and regression review
+=========================================
+Reviewed baseline: main 85aef8f881f0f4e2b8f7de496f710b55471cb5c7
+Review date: 2026-12-12. The task branch initially had the same tree as
+that commit. Upcoming feature PRs were still in progress and were not
+reviewed; their eventual changes require a separate review.
+
+Priority 1: stored workspace can be silently overwritten
+-------------------------------------------------------
+Evidence: /home/runner/work/soccer-analyst-pro/soccer-analyst-pro/index.html:199-200
+The loader replaces malformed JSON with a blank workspace, replaces any
+non-array collection with an empty array, and discards unknown top-level
+fields. The next successful save overwrites the original localStorage value.
+This can turn a recoverable malformed or newer-format workspace into permanent
+loss. A normal valid workspace is not shown to be affected.
+
+Reproduce in a disposable browser profile: set localStorage key
+spl-workspace-v1 to {"players":[],"matches":{"recoverable":"original"},
+"futureCollection":[{"id":"preserve-me"}]}, reload, then add a player.
+Inspect the key: matches is now [] and futureCollection is gone. For invalid
+JSON, the same reload and subsequent save replaces the entire raw value.
+Do not perform this experiment on a real workspace.
+
+Regression proposal: seed malformed JSON, a non-array collection and an
+unknown collection in separate browser cases. Reload and attempt an ordinary
+edit; assert an actionable warning and that the original bytes remain
+recoverable rather than being silently overwritten. Also retain valid and
+older-workspace hydration tests. Existing reload coverage uses valid data:
+/home/runner/work/soccer-analyst-pro/soccer-analyst-pro/tests/smoke.cjs:1915-1921.
+
+Priority 1: Pages artifact contains test dependencies and repository content
+----------------------------------------------------------------------------
+Evidence: /home/runner/work/soccer-analyst-pro/soccer-analyst-pro/.github/workflows/pages.yml:35-38,48-51.
+The workflow installs Playwright into the checkout and uploads the whole
+checkout as the site. The pinned upload-pages-artifact action archives its
+input excluding .git and .github, not node_modules:
+https://github.com/actions/upload-pages-artifact/blob/56afc609e74202658d3ffba0e8f6dda462b719fa/action.yml
+Thus test dependencies, tests, scripts, and other non-hidden repository files
+are included in the Pages artifact, increasing deployment size and exposing
+files that are not needed for the site. No secret exposure is asserted.
+
+Reproduce: execute the install step in a disposable checkout, then apply the
+action's tar command to path "." and list the archive: node_modules/playwright
+and tests are present. Proposed check: inspect the actual uploaded artifact
+and assert that a deliberate static-site allowlist is present and
+node_modules, tests and scripts are absent while all application assets work.
+
+Priority 2: modal dialogs are inaccessible to keyboard and screen-reader users
+-----------------------------------------------------------------------------
+Evidence: /home/runner/work/soccer-analyst-pro/soccer-analyst-pro/index.html:197,203-204.
+Reproduce: activate Overview > New match with a keyboard. The form appears but
+focus is not moved into it, and its container has no dialog role or accessible
+name; background controls remain in the accessibility tree. The match form's
+labels also lack associations with their inputs. Tab navigation can leave the
+form and Escape is not handled by the modal code.
+Regression proposal: open each modal by keyboard; assert a named modal dialog,
+associated control names, initial focus inside, contained Tab/Shift+Tab,
+Escape dismissal and focus return to the opener.
+
+Priority 2: generated player assessment controls lack meaningful names
+----------------------------------------------------------------------
+Evidence: /home/runner/work/soccer-analyst-pro/soccer-analyst-pro/player-idp.html:82.
+Reproduce: open the player self-assessment, select Central Midfielder and
+inspect the generated skill ratings and comments in the accessibility tree.
+Each skill name is plain bold text, not an associated label for its select;
+the comment field has only a generic placeholder, not a skill-specific label.
+Regression proposal: assert every generated rating and comment control has a
+distinct accessible name containing its skill and purpose for each position.
+
+Priority 2: standalone engine tests are not run by either workflow
+-----------------------------------------------------------------
+Evidence: /home/runner/work/soccer-analyst-pro/soccer-analyst-pro/.github/workflows/pages.yml:29-45,
+/home/runner/work/soccer-analyst-pro/soccer-analyst-pro/.github/workflows/weekly-quality-audit.yml:27-45,
+and /home/runner/work/soccer-analyst-pro/soccer-analyst-pro/tests/player-performance.test.cjs:1-27.
+Both workflows run the Python evaluator and browser smoke test, but neither
+invokes the standalone engine assertions. Their syntax check extracts only the
+first inline script from index.html, not the standalone engine or other pages.
+Reproduce: inspect the workflow steps or deliberately break an engine
+assertion in a disposable checkout: neither workflow invokes that test file.
+Regression proposal: run the existing engine test in both workflows and
+validate JavaScript for each shipped application entry point.
+
+Priority 3: assessment date uses UTC rather than local calendar date
+--------------------------------------------------------------------
+Evidence: /home/runner/work/soccer-analyst-pro/soccer-analyst-pro/player-idp.html:83-84.
+Reproduce with browser timezone America/Los_Angeles and a frozen clock at
+2026-12-12 00:30 UTC: the local date is December 11, but the default review
+date is December 12 and is included in the downloaded response if unchanged.
+Regression proposal: freeze time on both sides of UTC/local midnight and assert
+the displayed and exported dates, including a positive-offset timezone.
+
+Smoke and deployment context
+----------------------------
+The smoke suite exercises record creation, imports, backup validation and
+valid reload persistence, including the player self-assessment. It stubs the
+YouTube and Vimeo API scripts
+(/home/runner/work/soccer-analyst-pro/soccer-analyst-pro/tests/smoke.cjs:7-9),
+so its passing result does not establish real provider playback or seeking.
+Consider an optional, separately reported integration check with controlled
+public fixtures and explicit network-failure handling; keep deterministic
+offline checks as the merge gate.
+
+The workflow deploys only non-PR runs on main after the build succeeds, uses
+read-only default permissions, and grants Pages write permissions to deploy
+only. Main's run 48997145981 for the reviewed commit succeeded:
+https://github.com/poacherowen9/soccer-analyst-pro/actions/runs/48997145981
+This is a point-in-time result, not a guarantee about future runs.
+
+Claims review: the reviewed README describes detection as experimental and
+explicitly disclaims automatic player identity
+(/home/runner/work/soccer-analyst-pro/soccer-analyst-pro/README.md:67-73).
+No specific unsupported product claim was confirmed in this review; this is
+not an exhaustive verification of every product claim.
