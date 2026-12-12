@@ -101,6 +101,56 @@ class FakeVideo extends EventTarget {
   assert.equal(lowRateResult.timestampSourceCounts['request-video-frame-callback'], 9);
   assert.equal(lowRateInferenceCalls, 4, 'duplicate presented frames must not be inferred twice');
 
+
+  const hashAbortController = new AbortController();
+  const abortingCrypto = { subtle: { digest: async (algorithm, bytes) => {
+    const digest = await webcrypto.subtle.digest(algorithm, bytes);
+    hashAbortController.abort();
+    return digest;
+  } } };
+  await assert.rejects(
+    runner.sha256File(file, abortingCrypto, 64 * 1024, hashAbortController.signal),
+    error => error.name === 'AbortError'
+  );
+
+  const pausePlan = planner.createPlan({ durationSeconds: 2, targetFps: 1, chunkSeconds: 5 });
+  const pauseVideo = new FakeVideo(2), pauseRecords = new Map();
+  const pauseStore = { async get(key) { return pauseRecords.get(key) || null; }, async put(record) { pauseRecords.set(record.key, structuredClone(record)); } };
+  let paused = false, releasePause;
+  let pauseReached;
+  const reachedPause = new Promise(resolve => { pauseReached = resolve; });
+  const pauseRun = runner.runVideoAnalysis({
+    video: pauseVideo, file, plan: pausePlan, engine: planner, store: pauseStore, cryptoProvider: webcrypto,
+    captureFrame: async () => ({ width: 640, height: 360 }),
+    inferFrame: async () => { paused = true; return { detections: [] }; },
+    isPaused: () => paused,
+    waitWhilePaused: () => new Promise(resolve => { releasePause = () => { paused = false; resolve(); }; pauseReached(); })
+  });
+  await reachedPause;
+  assert.equal(paused, true);
+  releasePause();
+  const pauseResult = await pauseRun;
+  assert.equal(pauseResult.status, 'complete', 'a paused run must resume from its current chunk and finish');
+
+  const cancelController = new AbortController();
+  const cancelVideo = new FakeVideo(2), cancelRecords = new Map();
+  const cancelStore = { async get(key) { return cancelRecords.get(key) || null; }, async put(record) { cancelRecords.set(record.key, structuredClone(record)); } };
+  let cancelPaused = false, cancelWaitStarted;
+  const cancelReachedPause = new Promise(resolve => { cancelWaitStarted = resolve; });
+  const cancelRun = runner.runVideoAnalysis({
+    video: cancelVideo, file, plan: pausePlan, engine: planner, store: cancelStore, cryptoProvider: webcrypto,
+    signal: cancelController.signal, captureFrame: async () => ({ width: 640, height: 360 }),
+    inferFrame: async () => { cancelPaused = true; return { detections: [] }; },
+    isPaused: () => cancelPaused,
+    waitWhilePaused: () => new Promise(resolve => {
+      cancelReachedPause();
+      cancelController.signal.addEventListener('abort', () => { cancelPaused = false; resolve(); }, { once: true });
+    })
+  });
+  await cancelReachedPause;
+  cancelController.abort();
+  await assert.rejects(cancelRun, error => error.name === 'AbortError');
+
   console.log('Sequential local video runner tests passed.');
 })().catch(error => {
   console.error(error);
