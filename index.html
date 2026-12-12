@@ -2529,7 +2529,7 @@ $('exportSkillCornerDynamicEvents')?.addEventListener('click',()=>{if(!skillCorn
 $('exportSkillCornerPhases')?.addEventListener('click',()=>{if(!skillCornerDynamicState)return;statsBombDownloadCsv('skillcorner-'+skillCornerDynamicState.match.id+'-phases-of-play.csv',skillCornerDynamicState.phases)});
 $('exportSkillCornerCoachReport')?.addEventListener('click',skillCornerDownloadCoachReport);
 
-let splFullMatchAbortController=null,splFullMatchPaused=false,splFullMatchResumeResolver=null,,splFullMatchLastRun=null;
+let splFullMatchAbortController=null,splFullMatchPaused=false,splFullMatchResumeResolver=null,splFullMatchLastRun=null;
 function updateFullMatchPlan(){
  const host=$('fullMatchPlanStatus');if(!host)return;
  const file=window.splSourceVideoFile;
