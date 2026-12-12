@@ -1670,6 +1670,46 @@ const fs = require('fs');
   await page.locator('#exportSkillCornerOpenData').click();
   if(!(await page.locator('#skillCornerOpenDataStatus').innerText()).includes('No matching players'))throw new Error('SkillCorner empty-filter export did not provide a useful message');
   await page.locator('#skillCornerSearch').fill('');
+  await page.route('https://raw.githubusercontent.com/SkillCorner/opendata/master/data/**',route=>{
+    const url=route.request().url();
+    if(url.endsWith('/matches.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
+      {id:2017461,date_time:'2025-05-17T09:35:00Z',home_team:{short_name:'Melbourne V FC'},away_team:{short_name:'Auckland FC'},home_score:0,away_score:1}
+    ])});
+    if(url.endsWith('/2017461_match.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({
+      id:2017461,date_time:'2025-05-17T09:35:00Z',home_team:{short_name:'Melbourne V FC'},away_team:{short_name:'Auckland FC'},home_score:0,away_score:1
+    })});
+    if(url.endsWith('/2017461_dynamic_events.csv'))return route.fulfill({status:200,contentType:'text/csv',body:[
+      'event_type,event_subtype,player_name,team_shortname,player_in_possession_name,duration,distance_covered,speed_avg,xthreat,pass_epv_total,overall_pressure_start,overall_pressure_end,minute_start,second_start,period,team_in_possession_phase_type,team_out_of_possession_phase_type,first_line_break_type,pass_distance',
+      'off_ball_run,run_ahead_of_the_ball,Z. Machach,Melbourne V FC,B. Hamill,1.6,8.86,20.61,0.008,,,,12,34,1,direct,defending_direct,first,',
+      'player_possession,,B. Hamill,Melbourne V FC,,1.4,,,0.005,0.12,no_pressure,high_pressure,12,35,1,direct,defending_direct,,29.29',
+      'passing_option,,J. Inserra,Melbourne V FC,B. Hamill,0.2,,,0.0001,,,,12,35,1,direct,defending_direct,,',
+      'on_ball_engagement,pressure,G. May,Auckland FC,B. Hamill,2.2,,, ,,,12,36,1,direct,defending_direct,,'
+    ].join('\n')});
+    if(url.endsWith('/2017461_phases_of_play.csv'))return route.fulfill({status:200,contentType:'text/csv',body:[
+      'team_in_possession_shortname,team_in_possession_phase_type,team_out_of_possession_phase_type,duration,team_possession_loss_in_phase,team_possession_lead_to_shot,team_possession_lead_to_goal,team_in_possession_width_start,team_in_possession_width_end,team_in_possession_length_start,team_in_possession_length_end',
+      'Melbourne V FC,build_up,medium_block,8.9,false,true,false,40,42,42,52',
+      'Auckland FC,transition,defending_transition,5.2,true,false,false,35,38,50,55'
+    ].join('\n')});
+    return route.fulfill({status:404,body:'not found'});
+  });
+  await page.locator('#loadSkillCornerMatchIndex').click();
+  await page.waitForFunction(()=>document.querySelector('#skillCornerDynamicMatch')?.options.length===2);
+  await page.locator('#skillCornerDynamicMatch').selectOption('2017461');
+  await page.locator('#loadSkillCornerDynamicMatch').click();
+  await page.waitForFunction(()=>document.querySelector('#skillCornerDynamicResults')?.innerText.includes('Melbourne V FC 0-1 Auckland FC'));
+  const skillDynamicText=await page.locator('#skillCornerDynamicResults').innerText();
+  if(!skillDynamicText.includes('Off-ball runs')||!skillDynamicText.includes('Z. Machach')||!skillDynamicText.includes('build_up')||!skillDynamicText.includes('medium_block')||!skillDynamicText.includes('20.6 m/s'))throw new Error('SkillCorner dynamic events and phases analysis failed: '+skillDynamicText.slice(0,1800));
+  await page.locator('#skillCornerDynamicType').selectOption('off_ball_run');
+  const filteredSkillEvents=await page.locator('#skillCornerDynamicResults').innerText();
+  if(!filteredSkillEvents.includes('Z. Machach')||filteredSkillEvents.includes('G. May'))throw new Error('SkillCorner dynamic event type filter failed');
+  const skillDynamicCsvPromise=page.waitForEvent('download');
+  await page.locator('#exportSkillCornerDynamicEvents').click();
+  const skillDynamicCsv=fs.readFileSync(await (await skillDynamicCsvPromise).path(),'utf8');
+  if(!skillDynamicCsv.includes('run_ahead_of_the_ball')||!skillDynamicCsv.includes('Z. Machach'))throw new Error('SkillCorner filtered dynamic event CSV export failed');
+  const skillPhaseCsvPromise=page.waitForEvent('download');
+  await page.locator('#exportSkillCornerPhases').click();
+  const skillPhaseCsv=fs.readFileSync(await (await skillPhaseCsvPromise).path(),'utf8');
+  if(!skillPhaseCsv.includes('medium_block')||!skillPhaseCsv.includes('build_up'))throw new Error('SkillCorner phases CSV export failed');
   await page.route('https://raw.githubusercontent.com/hudl/open-data/master/data/**',route=>{
     const url=route.request().url();
     if(url.endsWith('/competitions.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
