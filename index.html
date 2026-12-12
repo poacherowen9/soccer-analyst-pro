@@ -1363,7 +1363,62 @@ function renderMatchday(){let select=$('mdMatch');if(!select)return;let current=
 function saveLoadEntry(){let player=$('loadPlayer').value,date=$('loadDate').value,duration=Number($('loadDuration').value),rpe=Number($('loadRpe').value),minutes=Number($('loadMinutes').value);if(!player)return alert('Select a player.');if(!date)return alert('Choose the session date.');if(!Number.isFinite(duration)||duration<1||duration>300)return alert('Duration must be between 1 and 300 minutes.');if(!Number.isFinite(rpe)||rpe<1||rpe>10)return alert('Session RPE must be between 1 and 10.');if(!Number.isFinite(minutes)||minutes<0||minutes>150)return alert('Match minutes must be between 0 and 150.');let item={id:uid(),player,date,activity:$('loadActivity').value,duration,rpe,load:duration*rpe,minutesPlayed:minutes,attendance:$('loadAttendance').value,availability:$('loadAvailability').value,notes:$('loadNotes').value.trim(),createdAt:new Date().toISOString()};db.loadEntries.unshift(item);$('loadNotes').value='';$('loadEntryStatus').textContent='Saved '+item.load+' sRPE load units ('+duration+' min × RPE '+rpe+').';save()}function renderLoadData(){let entries=db.loadEntries||[],playerSelect=$('loadPlayer');if(!playerSelect)return;let selected=playerSelect.value;playerSelect.innerHTML='<option value="">Select player</option>'+db.players.map(p=>'<option value="'+p.id+'">'+esc(p.name)+' • '+esc(p.team)+'</option>').join('');if(db.players.some(p=>p.id===selected))playerSelect.value=selected;if(!$('loadDate').value)$('loadDate').value=new Date().toISOString().slice(0,10);let today=new Date();today.setHours(0,0,0,0);let start7=today.getTime()-6*86400000,prevStart=today.getTime()-13*86400000,prevEnd=start7-1,day=e=>new Date(e.date+'T00:00:00').getTime(),current=entries.filter(e=>day(e)>=start7&&day(e)<=today.getTime()),previous=entries.filter(e=>day(e)>=prevStart&&day(e)<=prevEnd),totalCurrent=current.reduce((s,e)=>s+(+e.load||(+e.duration||0)*(+e.rpe||0)),0),totalPrevious=previous.reduce((s,e)=>s+(+e.load||(+e.duration||0)*(+e.rpe||0)),0),present=entries.filter(e=>['Present','Late','Modified'].includes(e.attendance)).length,attendance=entries.length?Math.round(present/entries.length*100):0;let summary='<div class="grid three"><div><b>'+current.length+'</b><small class="muted"> Sessions, last 7 days</small></div><div><b>'+totalCurrent+'</b><small class="muted"> sRPE load, last 7 days</small></div><div><b>'+attendance+'%</b><small class="muted"> Attendance recorded</small></div></div>';if(totalPrevious>0&&totalCurrent>totalPrevious*1.5)summary+='<p class="notice" style="margin-top:10px">Large week-on-week load increase recorded. Review the context, player feedback and schedule. This is not an injury-risk prediction.</p>';let rows=db.players.map(p=>{let own=entries.filter(e=>e.player===p.id).sort((a,b)=>b.date.localeCompare(a.date)),recent=own.filter(e=>day(e)>=start7&&day(e)<=today.getTime()),prior=own.filter(e=>day(e)>=prevStart&&day(e)<=prevEnd),load=recent.reduce((s,e)=>s+(+e.load||(+e.duration||0)*(+e.rpe||0)),0),priorLoad=prior.reduce((s,e)=>s+(+e.load||(+e.duration||0)*(+e.rpe||0)),0),minutes=recent.reduce((s,e)=>s+(+e.minutesPlayed||0),0),latest=own[0];return '<tr><td>'+esc(p.name)+'</td><td>'+recent.length+'</td><td>'+load+'</td><td>'+minutes+'</td><td>'+esc(latest?.availability||'Not recorded')+'</td><td>'+(priorLoad>0&&load>priorLoad*1.5?'<span class="tag">Review context</span>':'—')+'</td></tr>'}).filter((r,i)=>db.players.length>0);$('loadOverview').innerHTML=entries.length?summary+table(['Player','Sessions 7d','sRPE load 7d','Match min 7d','Latest availability','Trend'],rows):'<div class="empty">Add workload entries to build the overview.</div>';$('loadEntries').innerHTML=entries.length?table(['Date','Player','Activity','Duration','RPE','sRPE load','Minutes','Attendance','Availability','Notes',''],entries.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30).map(e=>'<tr><td>'+esc(e.date)+'</td><td>'+esc(db.players.find(p=>p.id===e.player)?.name||'Unknown')+'</td><td>'+esc(e.activity)+'</td><td>'+e.duration+'</td><td>'+e.rpe+'</td><td>'+e.load+'</td><td>'+e.minutesPlayed+'</td><td>'+esc(e.attendance)+'</td><td>'+esc(e.availability)+'</td><td>'+esc(e.notes||'')+'</td><td><button class="btn danger" onclick="remove(\'loadEntries\',\''+e.id+'\')">×</button></td></tr>')):'<div class="empty">No workload entries recorded.</div>'}$('saveLoadEntry').onclick=saveLoadEntry;function renderGps(){let a=db.gps,avg=k=>a.length?(a.reduce((s,x)=>s+(+x[k]||0),0)/a.length).toFixed(1):'—';$('gCount').textContent=a.length;$('gDist').textContent=avg('distance');$('gSpeed').textContent=avg('top');$('gRpe').textContent=avg('rpe');$('gpsList').innerHTML=a.length?table(['Date','Player','Distance','Top speed','HSR','RPE',''],a.slice(0,20).map(g=>'<tr><td>'+esc(g.date)+'</td><td>'+esc(db.players.find(p=>p.id===g.player)?.name||'Unknown')+'</td><td>'+g.distance+'</td><td>'+g.top+'</td><td>'+g.hsr+'</td><td>'+g.rpe+'</td><td><button class="btn danger" onclick="remove(\'gps\',\''+g.id+'\')">×</button></td></tr>')):'<div class="empty">No physical data yet.</div>'}
 $('backup').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({schemaVersion:1,...db},null,2)],{type:'application/json'}));a.download='soccer-performance-lab-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)};
 $('restore').onclick=async()=>{let f=$('restoreFile').files[0];if(!f)return alert('Choose a backup file.');try{const parsed=JSON.parse(await f.text()),keys=Object.keys(blank()),required=keys.filter(k=>k!=='clips');if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||(parsed.schemaVersion!==undefined&&parsed.schemaVersion!==1)||required.some(k=>!Array.isArray(parsed[k]))||(parsed.clips!==undefined&&!Array.isArray(parsed.clips)))throw new Error('Backup structure is invalid.');const restored=Object.fromEntries(keys.map(k=>[k,Array.isArray(parsed[k])?parsed[k]:[]]));if(!confirm('This replaces current local data. Continue?'))return;db=restored;save();alert('Backup restored.')}catch(e){alert('Backup not restored: '+(e.message||'invalid backup file')+'. Your current data has been kept.')}};
-$('importCsv').onclick=async()=>{let f=$('csvFile').files[0];if(!f)return alert('Choose a CSV file.');let lines=(await f.text()).trim().split(/\r?\n/).map(r=>r.split(',').map(v=>v.replace(/^"|"$/g,''))),h=lines.shift().map(x=>x.toLowerCase()),idx=k=>h.indexOf(k.toLowerCase());let n=0;lines.forEach(r=>{let p=db.players.find(x=>x.name.toLowerCase()===String(r[idx('player')]||'').toLowerCase());if(!p)return;db.gps.push({id:uid(),player:p.id,date:r[idx('date')]||'',distance:+r[idx('distance')]||0,top:+r[idx('topspeed')]||0,hsr:+r[idx('hsr')]||0,rpe:+r[idx('rpe')]||0});n++});save();$('csvStatus').textContent='Imported '+n+' rows. Rows without matching roster names were skipped.'};
+function parseCsvRows(source){
+ const input=String(source??'').replace(/^\\uFEFF/,'');
+ const rows=[];let row=[],field='',quoted=false;
+ for(let i=0;i<input.length;i++){
+  const ch=input[i];
+  if(quoted){
+   if(ch==='"'&&input[i+1]==='"'){field+='"';i++}
+   else if(ch==='"')quoted=false;
+   else field+=ch;
+  }else if(ch==='"'&&field==='')quoted=true;
+  else if(ch===','){row.push(field);field=''}
+  else if(ch==='\\n'||ch==='\\r'){
+   if(ch==='\\r'&&input[i+1]==='\\n')i++;
+   row.push(field);field='';
+   if(row.some(value=>String(value).trim()!==''))rows.push(row);
+   row=[];
+  }else field+=ch;
+ }
+ if(quoted)throw new Error('CSV contains an unclosed quoted field.');
+ if(field!==''||row.length){row.push(field);if(row.some(value=>String(value).trim()!==''))rows.push(row)}
+ return rows;
+}
+function normalizeGpsCsvHeader(value){return String(value??'').replace(/^\\uFEFF/,'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+$('importCsv').onclick=async()=>{
+ const file=$('csvFile').files[0];if(!file){$('csvStatus').textContent='Choose a CSV file first.';return}
+ const button=$('importCsv');button.disabled=true;
+ try{
+  const rows=parseCsvRows(await file.text());
+  if(rows.length<2)throw new Error('The CSV must contain a header and at least one data row.');
+  const headers=rows.shift().map(normalizeGpsCsvHeader),find=aliases=>headers.findIndex(h=>aliases.includes(h));
+  const columns={
+   player:find(['player','playername','athlete','athletename','name']),
+   date:find(['date','sessiondate','activitydate']),
+   distance:find(['distance','totaldistance','distancem','totaldistancem']),
+   top:find(['topspeed','maxtopspeed','maxspeed','maxvelocity','maxvelocityms','maxvelocitymps']),
+   hsr:find(['hsr','hsrdistance','highspeeddistance','highspeedrunningdistance']),
+   rpe:find(['rpe','ratingofperceivedexertion'])
+  };
+  const missing=['player','distance','top','hsr','rpe'].filter(key=>columns[key]<0);
+  if(missing.length)throw new Error('Missing required columns: '+missing.join(', ')+'. Expected player, distance, topSpeed, hsr and rpe; date is optional.');
+  let imported=0,skippedPlayer=0,skippedValues=0;
+  rows.forEach(row=>{
+   const name=String(row[columns.player]??'').trim();
+   const player=db.players.find(p=>String(p.name||'').trim().toLowerCase()===name.toLowerCase());
+   if(!player){skippedPlayer++;return}
+   const number=key=>{const raw=String(row[columns[key]]??'').trim();if(!raw)return NaN;const value=Number(raw);return Number.isFinite(value)?value:NaN};
+   const distance=number('distance'),top=number('top'),hsr=number('hsr'),rpe=number('rpe');
+   if([distance,top,hsr,rpe].some(v=>!Number.isFinite(v)||v<0)||rpe>10){skippedValues++;return}
+   db.gps.push({id:uid(),player:player.id,date:columns.date>=0?String(row[columns.date]??'').trim():'',distance,top,hsr,rpe,source:'CSV'});
+   imported++;
+  });
+  if(imported)save();
+  $('csvStatus').textContent='Imported '+imported+' records. Skipped '+skippedPlayer+' rows with unmatched players and '+skippedValues+' rows with missing or invalid metrics.';
+ }catch(error){$('csvStatus').textContent='Import stopped: '+(error.message||'invalid CSV')+'. No records were imported.'}
+ finally{button.disabled=false}
+};
 $('teamFilter').onchange=renderPlayers;$('playerSearch').oninput=renderPlayers;$('prospectFilter').onchange=renderProspects;$('prospectSearch').oninput=renderProspects;$('gDate').value=new Date().toISOString().slice(0,10);resetPitch();render();
 
 /* v2: reliable event metadata, analytics, training library, CSV and backup safeguards */
