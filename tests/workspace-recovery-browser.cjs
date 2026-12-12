@@ -25,8 +25,8 @@ const assert = require('node:assert/strict');
         page.locator('#workspaceRecoveryNotice').getByRole('button', { name: 'Download original saved data' }).click()
       ]);
       assert.equal(download.suggestedFilename(), 'soccer-performance-lab-recovery-raw.txt');
-      await page.locator('#workspaceRecoveryNotice').getByRole('button', { name: 'Reset workspace after backup' }).click();
       page.once('dialog', dialog => dialog.accept());
+      await page.locator('#workspaceRecoveryNotice').getByRole('button', { name: 'Reset workspace after backup' }).click();
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1'))), await page.evaluate(() => db));
       assert.equal(await page.locator('#workspaceRecoveryNotice').count(), 0);
       await context.close();
