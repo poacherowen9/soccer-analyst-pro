@@ -218,6 +218,13 @@ const fs = require('fs');
   const tacticalReportQa=await page.locator('#trackingAnalysis').innerText();
   if(!tacticalReportQa.toLowerCase().includes('coach briefing summary')||!tacticalReportQa.toLowerCase().includes('evidence-led coach briefing')||!tacticalReportQa.toLowerCase().includes('possession phase and transitions')||!tacticalReportQa.toLowerCase().includes('team shape across match segments')||!tacticalReportQa.toLowerCase().includes('explicit possession changes')||!tacticalReportQa.toLowerCase().includes('match segment')) throw new Error('Match-level tactical report omitted phase, transition or time-segment analysis: '+tacticalReportQa);
   if(await page.locator('#exportTrackingAnalysis').isDisabled()) throw new Error('Tracking analysis CSV export remained disabled after a successful analysis');
+  const trackingCsvPromise=page.waitForEvent('download');
+  await page.locator('#exportTrackingAnalysis').click();
+  const trackingCsv=await trackingCsvPromise;
+  if(trackingCsv.suggestedFilename()!=='soccer-performance-lab-tactical-analysis.csv') throw new Error('Tactical analysis export used an unexpected filename: '+trackingCsv.suggestedFilename());
+  const trackingCsvText=fs.readFileSync(await trackingCsv.path(),'utf8');
+  if(!trackingCsvText.includes('timestamp_seconds,team,players_tracked,formation_estimate')||!trackingCsvText.includes('ours')||!trackingCsvText.includes('opp')||!trackingCsvText.includes('mean_nearest_teammate_distance_m')) throw new Error('Tactical CSV did not include timestamped team metrics and both team records: '+trackingCsvText.slice(0,1200));
+
   await page.locator('#trackingFrameSelect').selectOption('0');
   await page.locator('#applyTrackingFrame').click();
   await page.locator('#page-tactics').waitFor({state:'visible'});
