@@ -1,0 +1,232 @@
+'use strict';
+
+/*
+ * Local, sequential browser-video processing runner.
+ * Detection/tracking are injected adapters: this module never labels a detection
+ * as a roster identity and never uploads video or frames.
+ */
+(function (root) {
+  const DEFAULT_TIMEOUT_MS = 15000;
+  const STORAGE_DB = 'soccer-performance-lab-local-analysis';
+  const STORAGE_VERSION = 1;
+  const STORAGE_STORE = 'video-chunks';
+
+  function abortError() {
+    const error = new Error('Video processing was cancelled.');
+    error.name = 'AbortError';
+    return error;
+  }
+
+  function throwIfAborted(signal) {
+    if (signal?.aborted) throw abortError();
+  }
+
+  function waitForEvent(target, successEvent, failureEvents, timeoutMs, signal) {
+    return new Promise((resolve, reject) => {
+      let timer;
+      const clean = () => {
+        clearTimeout(timer);
+        target.removeEventListener(successEvent, onSuccess);
+        for (const [name] of failureEvents) target.removeEventListener(name, onFailure);
+        signal?.removeEventListener('abort', onAbort);
+      };
+      const onSuccess = event => { clean(); resolve(event); };
+      const onFailure = event => {
+        clean();
+        reject(new Error(event?.message || 'Video decoder failed while seeking.'));
+      };
+      const onAbort = () => { clean(); reject(abortError()); };
+      target.addEventListener(successEvent, onSuccess, { once: true });
+      for (const [name] of failureEvents) target.addEventListener(name, onFailure, { once: true });
+      signal?.addEventListener('abort', onAbort, { once: true });
+      timer = setTimeout(() => {
+        clean();
+        reject(new Error('Timed out waiting for video decoder event: ' + successEvent));
+      }, timeoutMs);
+    });
+  }
+
+  async function seekVideo(video, timestampSeconds, options = {}) {
+    const signal = options.signal;
+    throwIfAborted(signal);
+    const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const target = Math.min(Math.max(0, timestampSeconds), Math.max(0, video.duration - 0.001));
+    if (Math.abs(video.currentTime - target) < 0.0005 && video.readyState >= 2) {
+      return { requestedTime: timestampSeconds, actualTime: video.currentTime };
+    }
+    const wait = waitForEvent(video, 'seeked', [['error']], timeoutMs, signal);
+    video.currentTime = target;
+    await wait;
+    throwIfAborted(signal);
+    if (video.error) throw new Error('Video decoder reported an error.');
+    return { requestedTime: timestampSeconds, actualTime: video.currentTime };
+  }
+
+  function captureVideoFrame(video, canvasFactory) {
+    const canvas = canvasFactory ? canvasFactory() : document.createElement('canvas');
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+    if (!width || !height) throw new Error('Video has no decoded frame dimensions.');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { alpha: false, willReadFrequently: false });
+    if (!context) throw new Error('Could not create a local video frame canvas.');
+    context.drawImage(video, 0, 0, width, height);
+    return { canvas, width, height };
+  }
+
+  async function sha256File(file, cryptoProvider = globalThis.crypto) {
+    if (!file || typeof file.arrayBuffer !== 'function') throw new TypeError('A local video File is required.');
+    if (!cryptoProvider?.subtle?.digest) throw new Error('This browser does not support local SHA-256 hashing.');
+    const digest = await cryptoProvider.subtle.digest('SHA-256', await file.arrayBuffer());
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  function openLocalStore(indexedDBProvider = globalThis.indexedDB) {
+    if (!indexedDBProvider) return Promise.reject(new Error('IndexedDB is unavailable; local resumable storage cannot be enabled.'));
+    return new Promise((resolve, reject) => {
+      const request = indexedDBProvider.open(STORAGE_DB, STORAGE_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(STORAGE_STORE)) db.createObjectStore(STORAGE_STORE, { keyPath: 'key' });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Could not open local analysis storage.'));
+    });
+  }
+
+  function createIndexedDbStore(db) {
+    function transaction(mode, operation) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORAGE_STORE, mode);
+        const store = tx.objectStore(STORAGE_STORE);
+        let result;
+        try { result = operation(store); } catch (error) { reject(error); return; }
+        tx.oncomplete = () => resolve(result?.result);
+        tx.onerror = () => reject(tx.error || new Error('Local checkpoint transaction failed.'));
+        tx.onabort = () => reject(tx.error || new Error('Local checkpoint transaction was aborted.'));
+      });
+    }
+    return {
+      get(key) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORAGE_STORE, 'readonly');
+          const request = tx.objectStore(STORAGE_STORE).get(key);
+          request.onsuccess = () => resolve(request.result || null);
+          request.onerror = () => reject(request.error);
+        });
+      },
+      put(record) { return transaction('readwrite', store => store.put(record)); },
+      close() { db.close(); }
+    };
+  }
+
+  function makeStorageKey(videoSha256, planKey, chunkIndex) {
+    return [videoSha256, planKey, chunkIndex].join(':');
+  }
+
+  async function runVideoAnalysis(options) {
+    const {
+      video, file, plan, engine, inferFrame, onProgress = () => {},
+      signal, isPaused = () => false, waitWhilePaused = async () => {},
+      store, captureFrame = captureVideoFrame, timeoutMs = DEFAULT_TIMEOUT_MS
+    } = options || {};
+    if (!video || typeof video.addEventListener !== 'function') throw new TypeError('A browser video element is required.');
+    if (!engine || typeof engine.getChunk !== 'function' || typeof engine.remainingChunks !== 'function') throw new TypeError('The video processing planner is required.');
+    if (typeof inferFrame !== 'function') throw new TypeError('A local frame inference adapter is required.');
+    if (!store || typeof store.get !== 'function' || typeof store.put !== 'function') throw new TypeError('A local checkpoint store is required.');
+    if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error('Wait until video metadata has loaded before processing.');
+    if (Math.abs(video.duration - plan.durationSeconds) > 0.25) throw new Error('The loaded video duration does not match the processing plan.');
+
+    const videoSha256 = await sha256File(file);
+    const checkpointKey = 'checkpoint:' + videoSha256 + ':' + plan.planKey;
+    let checkpoint = await store.get(checkpointKey);
+    if (checkpoint && engine.validateCheckpoint(plan, videoSha256, checkpoint).valid !== true) {
+      throw new Error('Stored checkpoint does not match this video and processing plan.');
+    }
+    if (!checkpoint) checkpoint = engine.createCheckpoint(plan, videoSha256, []);
+
+    const totalSamples = plan.sampleCount;
+    let completedSamples = checkpoint.completedChunkIndices.reduce((sum, index) => sum + engine.getChunk(plan, index).sampleCount, 0);
+    const completedChunks = new Set(checkpoint.completedChunkIndices);
+    onProgress({ status: 'running', completedSamples, totalSamples, completedChunks: completedChunks.size, totalChunks: plan.chunkCount, coverage: totalSamples ? completedSamples / totalSamples : 0 });
+
+    for (const chunkIndex of engine.remainingChunks(plan, checkpoint)) {
+      throwIfAborted(signal);
+      while (isPaused()) {
+        onProgress({ status: 'paused', completedSamples, totalSamples, completedChunks: completedChunks.size, totalChunks: plan.chunkCount });
+        await waitWhilePaused();
+        throwIfAborted(signal);
+      }
+
+      const chunk = engine.getChunk(plan, chunkIndex);
+      const observations = [];
+      for (const sample of chunk.samples) {
+        throwIfAborted(signal);
+        while (isPaused()) {
+          onProgress({ status: 'paused', completedSamples, totalSamples, completedChunks: completedChunks.size, totalChunks: plan.chunkCount });
+          await waitWhilePaused();
+          throwIfAborted(signal);
+        }
+        const timing = await seekVideo(video, sample.timestampSeconds, { signal, timeoutMs });
+        const frame = await captureFrame(video);
+        const inference = await inferFrame(frame, {
+          sampleIndex: sample.sampleIndex,
+          chunkIndex,
+          requestedTimestampSeconds: sample.timestampSeconds,
+          decodedTimestampSeconds: timing.actualTime,
+          sourceDurationSeconds: plan.durationSeconds,
+          videoSha256,
+          coordinateSpace: 'source-video-pixels'
+        });
+        observations.push({
+          sampleIndex: sample.sampleIndex,
+          requestedTimestampSeconds: sample.timestampSeconds,
+          decodedTimestampSeconds: timing.actualTime,
+          width: frame.width ?? video.videoWidth,
+          height: frame.height ?? video.videoHeight,
+          inference: inference ?? null
+        });
+        completedSamples++;
+        onProgress({ status: 'running', completedSamples, totalSamples, completedChunks: completedChunks.size, totalChunks: plan.chunkCount, currentChunk: chunkIndex, currentTimestampSeconds: timing.actualTime, coverage: totalSamples ? completedSamples / totalSamples : 0 });
+      }
+
+      const chunkRecord = {
+        key: makeStorageKey(videoSha256, plan.planKey, chunkIndex),
+        videoSha256,
+        planKey: plan.planKey,
+        chunkIndex,
+        firstSampleIndex: chunk.firstSampleIndex,
+        sampleCount: chunk.sampleCount,
+        observations
+      };
+      await store.put(chunkRecord);
+      checkpoint = engine.completeChunk(plan, videoSha256, checkpoint, chunkIndex);
+      checkpoint.updatedAt = new Date().toISOString();
+      await store.put({ key: checkpointKey, ...checkpoint });
+      completedChunks.add(chunkIndex);
+      onProgress({ status: 'running', completedSamples, totalSamples, completedChunks: completedChunks.size, totalChunks: plan.chunkCount, coverage: totalSamples ? completedSamples / totalSamples : 0 });
+    }
+
+    const complete = completedChunks.size === plan.chunkCount && completedSamples === totalSamples;
+    const result = {
+      status: complete ? 'complete' : 'incomplete',
+      videoSha256,
+      planKey: plan.planKey,
+      processedSamples: completedSamples,
+      expectedSamples: totalSamples,
+      processedFrameCoverage: totalSamples ? completedSamples / totalSamples : 0,
+      processedCadenceFps: plan.targetFps,
+      chunkCount: plan.chunkCount,
+      completedChunkCount: completedChunks.size,
+      identityStatus: 'not_established_by_frame_runner',
+      trackingStatus: 'not_performed_by_frame_runner'
+    };
+    onProgress(result);
+    return result;
+  }
+
+  const api = { seekVideo, captureVideoFrame, sha256File, openLocalStore, createIndexedDbStore, makeStorageKey, runVideoAnalysis };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.SoccerVideoAnalysisRunner = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
