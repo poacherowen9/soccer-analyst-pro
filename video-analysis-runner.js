@@ -82,14 +82,17 @@
     throwIfAborted(signal);
     const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     const target = Math.min(Math.max(0, timestampSeconds), Math.max(0, video.duration - 0.001));
-    if (!(Math.abs(video.currentTime - target) < 0.0005 && video.readyState >= 2)) {
+    const alreadyDecoded = Math.abs(video.currentTime - target) < 0.0005 && video.readyState >= 2;
+    if (!alreadyDecoded) {
       const wait = waitForEvent(video, 'seeked', [['error']], timeoutMs, signal);
       video.currentTime = target;
       await wait;
     }
     throwIfAborted(signal);
     if (video.error) throw new Error('Video decoder reported an error.');
-    const presented = await waitForPresentedVideoFrame(video, target, { signal, timeoutMs });
+    const presented = alreadyDecoded
+      ? { mediaTime: Number(video.currentTime), source: 'already-decoded-current-time' }
+      : await waitForPresentedVideoFrame(video, target, { signal, timeoutMs });
     return { requestedTime: timestampSeconds, actualTime: presented.mediaTime, timestampSource: presented.source, seekPositionSeconds: Number(video.currentTime) };
   }
 
