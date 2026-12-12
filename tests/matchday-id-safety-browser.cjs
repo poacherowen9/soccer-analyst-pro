@@ -114,7 +114,7 @@ const assert = require('node:assert/strict');
       const button = $('report').querySelector('[data-report-action="create-player-plan"]');
       return button ? { matchId: button.dataset.matchId, playerId: button.dataset.playerId, inline: button.hasAttribute('onclick'), images: $('report').querySelectorAll('img').length } : null;
     });
-    assert.deepEqual(reportAction, { matchId: hostileId, playerId: hostileId, inline: false, images: 0 });
+    assert.deepEqual(reportAction, { matchId: hostileId, playerId: id, inline: false, images: 0 });
     assert.equal(await page.locator('#report .shot-dot').count(), 0, 'malformed imported shot coordinates must not enter CSS styles');
     assert.equal(await page.evaluate(() => safeExternalUrl('javascript:alert(1)')), '#', 'non-HTTP source links must be rejected');
     assert.equal(await page.evaluate(() => safeExternalUrl('https://example.com/source')), 'https://example.com/source', 'ordinary HTTPS source links should remain usable');
@@ -141,17 +141,17 @@ const assert = require('node:assert/strict');
     assert.equal(training.inlineHandlers, 0, 'saved training actions must not use inline JavaScript');
     assert.equal(training.images, 0, 'hostile training IDs must not create HTML elements');
     const hostileValue = '<img src=x onerror=window.__storedValueXss=1>';
-    const persistedValues = await page.evaluate(value => {
+    const persistedValues = await page.evaluate((value, id) => {
       db.developmentPlans = [{
-        id: 'qa-plan', playerId: hostileId, focus: 'Technical', status: 'Active', progress: 20,
+        id: 'qa-plan', playerId: id, focus: 'Technical', status: 'Active', progress: 20,
         cornerRatings: { technical: { coach: value, player: value } },
         skillRatings: { 'First touch': { coach: value, player: value, evidence: value } },
         ratingHistory: [{ date: '2026-12-12', cornerRatings: { technical: { coach: value, player: value } }, skillRatings: { 'First touch': { coach: value, player: value } } }],
         reviews: [], playerAssessment: null
       }];
       renderDevelopmentPlans();
-      matchdayEvents.splice(0, matchdayEvents.length, { id: 'qa-event', minute: value, type: 'Goal', playerId: hostileId, notes: value });
-      matchdayRatings.splice(0, matchdayRatings.length, { playerId: hostileId, rating: value, notes: value });
+      matchdayEvents.splice(0, matchdayEvents.length, { id: 'qa-event', minute: value, type: 'Goal', playerId: id, notes: value });
+      matchdayRatings.splice(0, matchdayRatings.length, { playerId: id, rating: value, notes: value });
       renderMatchdayLists();
       db.loadEntries = [{ id: 'qa-load', player: hostileId, date: '2026-12-12', activity: value, duration: value, rpe: value, load: value, minutesPlayed: value, attendance: value, availability: value, notes: value }];
       db.gps = [{ id: 'qa-gps', player: hostileId, date: '2026-12-12', distance: value, top: value, hsr: value, rpe: value }];
@@ -162,7 +162,7 @@ const assert = require('node:assert/strict');
         xss: window.__storedValueXss,
         escapedText: containers.map(id => $(id).textContent.includes(value))
       };
-    }, hostileValue);
+    }, hostileValue, hostileId);
     assert.equal(persistedValues.images, 0, 'persisted numeric-looking values must not create HTML elements');
     assert.equal(persistedValues.xss, undefined, 'persisted rating and workload values must not execute HTML');
     assert.ok(persistedValues.escapedText.every(Boolean), 'hostile values should remain visible as literal text');
