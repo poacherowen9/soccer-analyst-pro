@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {estimateMatchShape}=require('../tactical-formation-engine');
+function players(xs){return xs.map((x,i)=>({id:'p'+i,teamId:'home',x,y:8+i*8,role:'outfield'}));}
+function frame(t,possession='home',xs=[12,15,18,21,42,45,48,72,75,78]){return{timestamp:t,possessionTeamId:possession,players:players(xs)};}
+const r=estimateMatchShape({teamId:'home',opponentTeamId:'away',frames:[frame(0),frame(1),frame(2),frame(3,'away'),frame(4,'away'),frame(5)]});
+assert.equal(r.formations.inPossession.shape,'4-3-3');assert.equal(r.formations.outOfPossession.shape,'4-3-3');assert.deepEqual(r.transitions.map(x=>x.type),['transition_to_defend','transition_to_attack']);assert.equal(r.evidence.confidence,1);
+const few=estimateMatchShape({teamId:'home',frames:[0,1,2].map(t=>frame(t,'home',[10,20,30,40,50,60,70]))});assert.equal(few.formations.inPossession.shape,null);assert.equal(few.frames[0].reason,'insufficient_player_positions');assert.equal(few.evidence.confidence,null);
+const missing=estimateMatchShape({teamId:'home',frames:[0,1,2].map(t=>({...frame(t),players:players([10,20,30,40,50,60,70,80,90]).map((p,i)=>i===0?{...p,id:null}:p)}))});assert.equal(missing.formations.inPossession.shape,null);
+const sub=estimateMatchShape({teamId:'home',frames:[0,1,2].map(t=>({...frame(t),players:players([10,15,20,25,45,50,55,75,80,85]).map((p,i)=>t===1&&i===9?{...p,id:'sub9'}:p)}))});assert.equal(sub.formations.inPossession.shape,'4-3-3');assert.equal(sub.frames[1].playerCount,10);
+const unknown=estimateMatchShape({teamId:'home',frames:[frame(0,null),frame(1,null),frame(2,null)]});assert.equal(unknown.formations.inPossession.shape,null);assert.equal(unknown.transitions.length,0);
+const short=estimateMatchShape({teamId:'home',frames:[frame(0),frame(1)]});assert.equal(short.formations.inPossession.shape,null);assert.equal(short.evidence.sufficient,false);
+const reverse=estimateMatchShape({teamId:'home',attackDirection:'left',frames:[frame(0),frame(1),frame(2)]});assert.equal(reverse.formations.inPossession.shape,'4-3-3');
+assert.throws(()=>estimateMatchShape({teamId:'home',frames:'bad'}),/frames must be an array/);assert.throws(()=>estimateMatchShape({frames:[]}),/teamId is required/);
+console.log('Tactical formation engine tests passed.');
