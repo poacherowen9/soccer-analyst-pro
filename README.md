@@ -89,6 +89,7 @@ The free browser-based session builder creates four editable practice blocks aro
 - The app is a static GitHub Pages site. It has no hosted application database or automatic cross-device synchronization.
 - Workspace data is stored in the current browser's local storage. It does not automatically appear on another device or browser profile.
 - Export regular workspace backups from **Import & backup**. Keep backup files somewhere secure.
+- If saved data cannot be safely loaded, saving is blocked. Download the original data from the recovery notice before explicitly restoring a valid backup or resetting the workspace. If browser storage is unavailable, restore access before retrying.
 - Player self-assessment answers stay in the player's browser until the player chooses to download and share the response file.
 - Imported player responses are stored in the coach's local workspace after import.
 - Do not put passwords, access tokens, signed video URLs, or other secrets into notes or exported reports.
