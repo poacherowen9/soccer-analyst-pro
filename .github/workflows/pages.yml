@@ -5,11 +5,15 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+# Default to read-only. Deployment credentials are granted only to the deploy job.
 permissions:
   contents: read
+
 concurrency:
   group: pages-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04

@@ -1486,7 +1486,8 @@ function validateWorkspaceBackup(parsed){
   if(typeof value==='string'){
    if(value.length>1000000)throw new Error('A text field exceeds the 1 MB safety limit.');
    if(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value))throw new Error('Backup contains unsupported control characters.');
-   if(key&&(/(?:^id$|Id$|_id$)/.test(key))&&value!==''&&!safeId.test(value))throw new Error('An identifier contains unsafe characters at '+path+'.');
+   const trackingLabel=/^trackingFrames\[\d+\]\.players\[\d+\]\.id$/.test(path)&&/^[\p{L}\p{N} ._:#'’/-]{1,128}$/u.test(value);
+   if(key&&(/(?:^id$|Id$|_id$)/.test(key))&&value!==''&&!safeId.test(value)&&!trackingLabel)throw new Error('An identifier contains unsafe characters at '+path+'.');
    if(key&&isUrlField(key)&&value.trim()){
     const candidate=value.trim();
     if(/^(?:javascript|vbscript|data):/i.test(candidate))throw new Error('A URL uses a blocked protocol at '+path+'.');
@@ -1581,7 +1582,8 @@ $('importCsv').onclick=async()=>{
  }catch(error){$('csvStatus').textContent='Import stopped: '+(error.message||'invalid CSV')+'. No records were imported.'}
  finally{button.disabled=false}
 };
-$('teamFilter').onchange=renderPlayers;$('playerSearch').oninput=renderPlayers;$('prospectFilter').onchange=renderProspects;$('prospectSearch').oninput=renderProspects;$('gDate').value=new Date().toISOString().slice(0,10);resetPitch();render();
+$('teamFilter').onchange=renderPlayers;$('playerSearch').oninput=renderPlayers;$('prospectFilter').onchange=renderProspects;$('prospectSearch').oninput=renderProspects;$('gDate').value=new Date().toISOString().slice(0,10);resetPitch();
+try{render()}catch(e){if(rawStoredWorkspace===null||workspaceRecovery)throw e;workspaceRecovery={reason:'The saved workspace could not be displayed safely.'};db=blank();showWorkspaceRecovery();render()}
 
 /* v2: reliable event metadata, analytics, training library, CSV and backup safeguards */
 let capturedSeconds=null,clipStartSeconds=null;

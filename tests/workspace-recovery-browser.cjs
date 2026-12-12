@@ -31,15 +31,22 @@ const fs = require('node:fs/promises');
       };
       page.on('dialog', onDialog);
       await page.evaluate(() => $('restore').click());
-      const message = await result;
-      page.off('dialog', onDialog);
-      return message;
+      let timeout;
+      try {
+        return await Promise.race([result, new Promise((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('Restore did not report a result')), 5000);
+        })]);
+      } finally {
+        clearTimeout(timeout);
+        page.off('dialog', onDialog);
+      }
     }
 
     for (const raw of [
       '{malformed-json',
       JSON.stringify({ players: {}, matches: [] }),
       '{"players":[{"nested":{"__proto__":{"polluted":true}}}]}',
+      '{"trackingFrames":[{}]}',
       '{"constructor":[]}',
       '{"futureCollection":[{"url":"javascript:alert(1)"}]}'
     ]) {
@@ -65,7 +72,7 @@ const fs = require('node:fs/promises');
       await context.close();
     }
 
-    const future = JSON.stringify({ players: [], futureCollection: [{ id: 'preserve-me' }] });
+    const future = JSON.stringify({ players: [], trackingFrames: [{ timestamp: 0, players: [{ id: "O'Connor #9", label: '9', side: 'ours', x: 50, y: 50 }] }], futureCollection: [{ id: 'preserve-me' }] });
     const { context, page } = await openWithStoredValue(future);
     assert.equal(await page.locator('#workspaceRecoveryNotice').count(), 0);
     await page.evaluate(() => { db.players.push({ id: 'normal-save', name: 'Normal save' }); save(); });
@@ -81,6 +88,7 @@ const fs = require('node:fs/promises');
     assert.match(await restore(page, backup), /Backup restored/);
     await page.reload();
     assert.deepEqual(await page.evaluate(() => db.futureCollection), [{ id: 'preserve-me' }], 'future collections must survive restore and reload');
+    assert.equal(await page.evaluate(() => db.trackingFrames[0].players[0].id), "O'Connor #9");
     const original = await page.evaluate(() => ({ memory: JSON.stringify(db), stored: localStorage.getItem(KEY) }));
     const replacement = { ...backup, players: [{ id: 'replacement', name: 'Replacement' }] };
     for (const failure of ['write', 'render']) {
@@ -124,6 +132,11 @@ const fs = require('node:fs/promises');
     });
     const recoveryMemory = await recovery.page.evaluate(() => JSON.stringify(db));
     assert.match(await restore(recovery.page, recoveryBackup), /Backup not restored/);
+    assert.equal(await recovery.page.evaluate(() => localStorage.getItem(KEY)), '{broken');
+    assert.equal(await recovery.page.evaluate(() => JSON.stringify(db)), recoveryMemory);
+    assert.equal(await recovery.page.locator('#workspaceRecoveryNotice').count(), 1);
+    recovery.page.once('dialog', dialog => dialog.accept());
+    await recovery.page.locator('#workspaceRecoveryNotice').getByRole('button', { name: 'Reset workspace after backup' }).click();
     assert.equal(await recovery.page.evaluate(() => localStorage.getItem(KEY)), '{broken');
     assert.equal(await recovery.page.evaluate(() => JSON.stringify(db)), recoveryMemory);
     assert.equal(await recovery.page.locator('#workspaceRecoveryNotice').count(), 1);
