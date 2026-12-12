@@ -288,7 +288,7 @@ class FakeVideo extends EventTarget {
     }
     cancelVideoFrameCallback() {}
   }
-  await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new BackwardsVideo(12),
+  await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new BackwardsVideo(12), sourceFrameRate: 1,
     store: { async get() { return null; }, async put() {} }, signal: undefined,
     inferFrame: async () => ({ detections: [] }) }), /moved backwards/);
 
