@@ -1378,7 +1378,7 @@ const fs = require('fs');
   await page.locator('#csvStatus').getByText('Imported 1 records').waitFor();
   const normalizedProviderGps = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).gps.at(-1));
   if (normalizedProviderGps.distance !== 10250 || Math.abs(normalizedProviderGps.top - 9) > 0.0001 || normalizedProviderGps.hsr !== 825 || normalizedProviderGps.rpe !== 7) {
-    throw new Error('Provider CSV distance or speed units were not normalized to metres and metres per second');
+    throw new Error('Provider CSV normalization mismatch: '+JSON.stringify(normalizedProviderGps));
   }
 
   // The shared CSV parser must support BOM headers, quoted commas, escaped quotes and embedded newlines.
