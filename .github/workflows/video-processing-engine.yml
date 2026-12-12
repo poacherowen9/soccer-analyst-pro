@@ -1,0 +1,39 @@
+name: Full-Match Video Processing Engine Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'video-processing-engine.js'
+      - 'tests/video-processing-engine.test.cjs'
+      - '.github/workflows/video-processing-engine.yml'
+  push:
+    branches: [feature/full-match-video-analysis]
+    paths:
+      - 'video-processing-engine.js'
+      - 'tests/video-processing-engine.test.cjs'
+      - '.github/workflows/video-processing-engine.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: video-processing-engine-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate JavaScript syntax
+        run: |
+          node --check video-processing-engine.js
+          node --check tests/video-processing-engine.test.cjs
+      - name: Run full-match processing planner tests
+        run: node tests/video-processing-engine.test.cjs
