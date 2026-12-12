@@ -75,13 +75,16 @@
     }
     if(!record.evaluation)throw new Error('Stored match rating does not match the supplied domain ratings.');
     if(expected.rating===null){if(record.evaluation.rating!==null||record.evaluation.status!=='insufficient_evidence')throw new Error('Insufficient-evidence records must not contain a numeric match rating.');}
-    else if(!Number.isFinite(Number(record.evaluation.rating))||Number(record.evaluation.rating)!==expected.rating)throw new Error('Stored match rating does not match the supplied domain ratings.');
+    else if(typeof record.evaluation.rating!=='number'||!Number.isFinite(record.evaluation.rating)||record.evaluation.rating!==expected.rating)throw new Error('Stored match rating does not match the supplied domain ratings.');
     if(expected.status&&record.evaluation.status!==expected.status)throw new Error('Stored evidence status does not match the supplied observations.');
     const derivedFields=record.indicators===undefined
       ?['ratings','weights','ranked','strengths','development','role','roleLabel','confidence']
       :['ratings','weights','effectiveWeights','ranked','strengths','development','role','roleLabel','coverage','minimumEvidence','confidence'];
     if(derivedFields.some(key=>!sameData(record.evaluation[key],expected[key])))throw new Error('Stored evaluation details do not match the supplied observations.');
     if(typeof record.opponent!=='string'||!record.opponent.trim()||typeof record.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(record.date))throw new Error('Match details are missing or invalid.');
+    if(record.opponent.length>100)throw new Error('Opponent must be text no longer than 100 characters.');
+    if(record.minutes!==undefined&&record.minutes!==null&&(!Number.isInteger(record.minutes)||record.minutes<0||record.minutes>150))throw new Error('Minutes played must be a whole number from 0 to 150.');
+    if(record.competition!==undefined&&(typeof record.competition!=='string'||record.competition.length>100))throw new Error('Competition must be text no longer than 100 characters.');
     const parts=record.date.split('-').map(Number),calendarDate=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));
     if(calendarDate.getUTCFullYear()!==parts[0]||calendarDate.getUTCMonth()!==parts[1]-1||calendarDate.getUTCDate()!==parts[2])throw new Error('Match date is not a valid calendar date.');
     if(record.playerId!==undefined&&record.playerId!==null&&typeof record.playerId!=='string')throw new Error('Player link is invalid.');
