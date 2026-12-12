@@ -39,6 +39,8 @@ const assert = require('node:assert/strict');
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
     assert.deepEqual(stored.futureCollection, [{ id: 'preserve-me' }], 'unknown future collections must survive normal saves');
     assert.equal(stored.players[0].name, 'Normal save');
+    const restored = await page.evaluate(() => validateWorkspaceBackup({ schemaVersion: 1, ...db }));
+    assert.deepEqual(restored.futureCollection, [{ id: 'preserve-me' }], 'unknown future collections must survive validated backup export/import');
     await context.close();
     console.log('Workspace recovery browser tests passed.');
   } finally {
