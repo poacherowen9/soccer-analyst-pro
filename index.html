@@ -592,7 +592,7 @@ async function associateFrameDetections(){
  $('detectionStatus').textContent='Estimating background movement between sampled frames before linking players…';
  const cameraShifts=await estimateCameraMotionShifts(frames);
  window.splDetectionCameraShifts=cameraShifts.map((shift,index)=>({frameIndex:index,timestampSeconds:Number(frames[index]?.sec)||0,dxPercent:Number(shift.dxPercent)||0,dyPercent:Number(shift.dyPercent)||0,confidence:Number(shift.confidence)||0,accepted:shift.accepted!==false,cost:Number.isFinite(shift.cost)?Number(shift.cost):null}));
- const cameraShiftBetween=(from,to)=>{let dx=0,dy=0;for(let i=Math.max(1,from+1);i<=to;i++){if(cameraShifts[i]?.accepted!==false){dx+=cameraShifts[i]?.dxPercent||0;dy+=cameraShifts[i]?.dyPercent||0}}return{dx,dy}};
+ const cameraShiftBetween=(from,to)=>{let dx=0,dy=0;for(let i=Math.max(1,from+1);i<=to;i++){if(usableCameraShift(cameraShifts[i])){dx+=cameraShifts[i]?.dxPercent||0;dy+=cameraShifts[i]?.dyPercent||0}}return{dx,dy}};
  let active=[],nextId=1;
  const center=b=>({x:(b.xmin+b.xmax)/2,y:(b.ymin+b.ymax)/2});
  const shift=(b,dx,dy)=>({xmin:b.xmin+dx,ymin:b.ymin+dy,xmax:b.xmax+dx,ymax:b.ymax+dy});
@@ -646,10 +646,11 @@ async function associateFrameDetections(){
  renderTrackletReview();populatePitchCalibrationFrames();$('suggestKitTeams').disabled=!tracks.length;$('kitColorStatus').textContent=tracks.length?'Choose both shirt colours, then request suggestions for unclassified tracklets.':'No person tracklets are available to classify.';
 }
 function trackletIdentityOverlap(track,allTracks=window.splDetectionTracks||[]){const playerId=window.splTrackletAssignments?.[track.id];if(!playerId)return[];const frames=new Set((track.observations||[]).map(o=>Number(o.frameIndex)).filter(Number.isFinite));if(!frames.size)return[];return allTracks.filter(other=>other&&other.id!==track.id&&window.splTrackletAssignments?.[other.id]===playerId&&(other.observations||[]).some(o=>frames.has(Number(o.frameIndex)))).map(other=>other.id).sort();}
+function usableCameraShift(shift){const confidence=Number(shift?.confidence);return shift?.accepted!==false&&(!Number.isFinite(confidence)||confidence>=.06)}
 function trackletRobustVelocity(observations,cameraShifts=[]){
  const valid=(observations||[]).filter(o=>Number.isFinite(Number(o.timestampSeconds))&&o.boxPercent&&['xmin','ymin','xmax','ymax'].every(k=>Number.isFinite(Number(o.boxPercent[k])))).slice().sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds)).slice(-5),velocities=[];
  const center=b=>({x:(Number(b.xmin)+Number(b.xmax))/2,y:(Number(b.ymin)+Number(b.ymax))/2});
- for(let i=1;i<valid.length;i++){const earlier=valid[i-1],later=valid[i],dt=Number(later.timestampSeconds)-Number(earlier.timestampSeconds);if(dt<=0)continue;const a=center(earlier.boxPercent),b=center(later.boxPercent);let cameraX=0,cameraY=0,from=Number(earlier.frameIndex),to=Number(later.frameIndex);if(Number.isInteger(from)&&Number.isInteger(to)&&to>from)for(let frame=from+1;frame<=to;frame++){const shift=cameraShifts[frame],confidence=Number(shift?.confidence);if(shift?.accepted!==false&&(!Number.isFinite(confidence)||confidence>=.06)){cameraX+=Number(shift?.dxPercent)||0;cameraY+=Number(shift?.dyPercent)||0;}}velocities.push({x:(b.x-a.x-cameraX)/dt,y:(b.y-a.y-cameraY)/dt});}
+ for(let i=1;i<valid.length;i++){const earlier=valid[i-1],later=valid[i],dt=Number(later.timestampSeconds)-Number(earlier.timestampSeconds);if(dt<=0)continue;const a=center(earlier.boxPercent),b=center(later.boxPercent);let cameraX=0,cameraY=0,from=Number(earlier.frameIndex),to=Number(later.frameIndex);if(Number.isInteger(from)&&Number.isInteger(to)&&to>from)for(let frame=from+1;frame<=to;frame++){const shift=cameraShifts[frame];if(usableCameraShift(shift)){cameraX+=Number(shift?.dxPercent)||0;cameraY+=Number(shift?.dyPercent)||0;}}velocities.push({x:(b.x-a.x-cameraX)/dt,y:(b.y-a.y-cameraY)/dt});}
  const median=values=>{if(!values.length)return 0;const sorted=values.slice().sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;};
  return{x:median(velocities.map(v=>v.x)),y:median(velocities.map(v=>v.y)),sampleCount:velocities.length,method:velocities.length>1?'median of recent consecutive observations':'single recent displacement or stationary fallback'};
 }
