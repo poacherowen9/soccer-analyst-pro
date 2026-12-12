@@ -13,8 +13,11 @@ on:
   push:
     branches: [feature/full-match-video-analysis]
     paths:
+      - 'index.html'
       - 'video-processing-engine.js'
+      - 'video-analysis-runner.js'
       - 'tests/video-processing-engine.test.cjs'
+      - 'tests/video-analysis-runner.test.cjs'
       - '.github/workflows/video-processing-engine.yml'
   workflow_dispatch:
 
@@ -37,6 +40,7 @@ jobs:
       - name: Validate JavaScript syntax
         run: |
           node --check /tmp/spl-inline.js
+          node -e "const fs=require('node:fs');const h=fs.readFileSync('index.html','utf8');const s=[...h.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];if(!s.length)throw Error('No inline app script found');fs.writeFileSync('/tmp/spl-inline.js',s.at(-1)[1]);"
           node --check video-processing-engine.js
           node --check video-analysis-runner.js
           node --check tests/video-processing-engine.test.cjs
