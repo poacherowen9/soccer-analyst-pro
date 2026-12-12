@@ -1641,6 +1641,7 @@ const fs = require('fs');
   const removedWyscout=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')).wyscoutImports.length);
   if(removedWyscout!==0)throw new Error('Removing the Wyscout import did not persist after reload');
 
+  await page.locator('.nav[data-page="video"]').click();
   const skillBase='https://raw.githubusercontent.com/SkillCorner/opendata/master/data/aggregates/';
   await page.route(skillBase+'*',route=>{
     const url=route.request().url();
