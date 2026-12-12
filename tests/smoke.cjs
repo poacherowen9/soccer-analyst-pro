@@ -259,7 +259,7 @@ const fs = require('fs');
     const original=db.trackingFrames;
     const ours=positions('4-2-3-1').map(([x,y],i)=>({id:'unknown-home-'+i,label:i===0?'GK':String(i),side:'ours',x,y}));
     const opp=positions('4-4-2').map(([x,y],i)=>({id:'unknown-away-'+i,label:i===0?'GK':'O'+i,side:'opp',x,y:100-y}));
-    db.trackingFrames=[{timestamp:0,possessionTeam:'ours',possessionSource:'legacy-import',players:[...ours,...opp]}];
+    db.trackingFrames=[{timestamp:0,possessionTeam:'ours',possessionSource:'legacy-import',players:[...ours,...opp]},{timestamp:10,possessionTeam:'ours',possessionSource:'legacy-import',players:[...ours,...opp]}];
     analyzeTrackingData();
     const report=document.querySelector('#trackingAnalysis').innerText;
     db.trackingFrames=original;analyzeTrackingData();
