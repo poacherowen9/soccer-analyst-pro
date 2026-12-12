@@ -7,7 +7,7 @@ Status: **experimental engineering implementation; not a validated football-anal
 - Accepts a local video file for the full-match workflow. Direct provider URLs and embedded players remain available for other workflows but are not used by this resumable runner.
 - Offers declared processing cadences of 1, 2 or 5 samples per second and bounded 15, 30 or 60 second chunks.
 - Computes a content-bound SHA-256 manifest fingerprint by hashing ordered 4 MiB file slices. The whole video is never loaded into one JavaScript ArrayBuffer for fingerprinting. This is not the conventional SHA-256 digest of the raw complete file.
-- Seeks through the video in timestamp order. Where supported, it uses requestVideoFrameCallback mediaTime as the presented-frame timestamp; otherwise it reports the video.currentTime fallback source.
+- Seeks through the video in timestamp order. After a seek, where supported, it uses requestVideoFrameCallback mediaTime as the presented-frame timestamp. The already-decoded initial frame and browsers without that API use a video.currentTime source label. The result records counts by timestamp source so fallback timestamps are not mistaken for browser-presented mediaTime.
 - Skips repeated presented-frame timestamps rather than inferring the same presented frame multiple times.
 - Runs the existing RF-DETR Nano COCO detector in the browser. The model returns generic person and sports-ball detections, not verified football players.
 - Associates person detections into provisional anonymous tracklets using high-confidence matching followed by low-confidence recovery. The current browser integration does not supply appearance embeddings, so matching is based on box geometry and motion.
