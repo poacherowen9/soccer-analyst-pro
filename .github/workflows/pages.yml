@@ -30,6 +30,11 @@ jobs:
         run: |
           python3 -c "import re; s=open('index.html', encoding='utf-8').read(); m=re.search(r'<script>(.*?)</script>', s, re.S); assert m, 'No application script found'; open('/tmp/soccer-lab.js','w',encoding='utf-8').write(m.group(1))"
           node --check /tmp/soccer-lab.js
+          python3 -c "import re; s=open('player-performance.html', encoding='utf-8').read(); m=re.search(r'<script>(.*?)</script>', s, re.S); assert m, 'No player performance script found'; open('/tmp/player-performance.js','w',encoding='utf-8').write(m.group(1))"
+          node --check /tmp/player-performance.js
+          node --check player-performance-engine.js
+      - name: Run player performance engine tests
+        run: node tests/player-performance.test.cjs
       - name: Run offline Python evaluator tests
         run: python3 -m unittest discover -s tests -p 'test_evaluate_video_tracking.py'
       - name: Install pinned browser test dependencies
@@ -43,6 +48,7 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
           node tests/smoke.cjs
+          node tests/player-performance-browser.cjs
       - name: Configure Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - name: Upload site artifact
