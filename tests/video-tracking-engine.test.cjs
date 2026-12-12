@@ -1,0 +1,43 @@
+'use strict';
+const assert=require('node:assert/strict');
+const tracker=require('../video-tracking-engine.js');
+const box=(x,y=20)=>({xmin:x,ymin:y,xmax:x+8,ymax:y+18});
+const state=tracker.createState();
+let frame=tracker.updateState(state,{timestampSeconds:0,detections:[
+ {label:'person',score:.95,box:box(10),appearance:[1,0]},
+ {label:'person',score:.92,box:box(70),appearance:[0,1]}
+]});
+assert.deepEqual(frame.detections.map(d=>d.trackletId),['T1','T2']);
+frame=tracker.updateState(state,{timestampSeconds:.2,detections:[
+ {label:'person',score:.9,box:box(12),appearance:[.98,.02]},
+ {label:'person',score:.88,box:box(68),appearance:[.02,.98]}
+]});
+assert.deepEqual(frame.detections.map(d=>d.trackletId),['T1','T2']);
+frame=tracker.updateState(state,{timestampSeconds:.4,detections:[
+ {label:'person',score:.2,box:box(14),appearance:[.97,.03]},
+ {label:'person',score:.22,box:box(66),appearance:[.03,.97]}
+]});
+assert.deepEqual(frame.detections.map(d=>d.trackletId),['T1','T2'],'low-confidence detections may recover existing tracks');
+assert.equal(state.stats.matchedLow,2);
+frame=tracker.updateState(state,{timestampSeconds:.6,detections:[
+ {label:'person',score:.2,box:box(40)}
+]});
+assert.equal(frame.detections[0].trackletId,undefined,'low-confidence detections must not start a new tracklet');
+assert.equal(state.stats.newTracklets,2);
+
+const serialized=JSON.parse(JSON.stringify(state));
+const resumed=tracker.restoreState(serialized);
+frame=tracker.updateState(resumed,{timestampSeconds:4,detections:[
+ {label:'person',score:.9,box:box(10)},
+ {label:'person',score:.9,box:box(70)}
+]});
+assert.deepEqual(frame.detections.map(d=>d.trackletId),['T3','T4'],'long gaps must start new tracklets rather than asserting identity continuity');
+assert.equal(resumed.stats.expiredTracklets,2);
+const final=tracker.finalize(resumed);
+assert.equal(final.tracks.length,4,'expired tracklets remain available in final output');
+assert.ok(final.tracks.every(t=>t.identityStatus==='unassigned_tracklet'&&t.rosterIdentity===null));
+assert.throws(()=>tracker.updateState(resumed,{timestampSeconds:3,detections:[]}),/strictly increasing/);
+assert.equal(tracker.intersectionOverUnion(box(0),box(0)),1);
+assert.ok(tracker.cosineDistance([1,0],[1,0])<1e-9);
+assert.ok(tracker.cosineDistance([1,0],[0,1])>.99);
+console.log('Streaming two-stage tracklet engine tests passed.');
