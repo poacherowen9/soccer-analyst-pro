@@ -117,6 +117,26 @@ const assert = require('node:assert/strict');
     assert.deepEqual(reportAction, { matchId: hostileId, playerId: hostileId, inline: false, images: 0 });
     await page.locator('#report button[data-report-action="create-player-plan"]').click();
     assert.equal(await page.locator('#modalTitle').textContent(), 'Create plan from match evidence', 'delegated report action should resolve the intended match and player');
+    const training = await page.evaluate(id => {
+      db.training = [{
+        id, title: 'Hostile training plan', team: "Men's", category: 'Tactical',
+        date: '2026-12-12', duration: 60, objective: 'QA', setup: '', plan: '', review: '',
+        drills: [], delivery: null
+      }];
+      $('tTeam').value = 'All teams';
+      $('tSearch').value = '';
+      renderTraining();
+      const host = $('trainingList');
+      return {
+        ids: ['[data-duplicate-plan]','[data-delete-plan]'].map(selector => host.querySelector(selector)?.getAttribute(selector.slice(1,-1))),
+        rawIds: ['[data-duplicate-plan]','[data-delete-plan]'].map(selector => host.querySelector(selector)?.dataset[selector.includes('duplicate')?'duplicatePlan':'deletePlan']),
+        inlineHandlers: Array.from(host.querySelectorAll('button')).filter(button => button.hasAttribute('onclick')).length,
+        images: host.querySelectorAll('img').length
+      };
+    }, hostileId);
+    assert.deepEqual(training.rawIds, [hostileId, hostileId]);
+    assert.equal(training.inlineHandlers, 0, 'saved training actions must not use inline JavaScript');
+    assert.equal(training.images, 0, 'hostile training IDs must not create HTML elements');
     console.log('Matchday hostile-ID browser tests passed.');
   } finally {
     await browser.close();
