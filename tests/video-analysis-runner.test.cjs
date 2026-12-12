@@ -116,13 +116,13 @@ class FakeVideo extends EventTarget {
   const pausePlan = planner.createPlan({ durationSeconds: 2, targetFps: 1, chunkSeconds: 5 });
   const pauseVideo = new FakeVideo(2), pauseRecords = new Map();
   const pauseStore = { async get(key) { return pauseRecords.get(key) || null; }, async put(record) { pauseRecords.set(record.key, structuredClone(record)); } };
-  let paused = false, releasePause;
+  let paused = false, releasePause, pauseOnce = true;
   let pauseReached;
   const reachedPause = new Promise(resolve => { pauseReached = resolve; });
   const pauseRun = runner.runVideoAnalysis({
     video: pauseVideo, file, plan: pausePlan, engine: planner, store: pauseStore, cryptoProvider: webcrypto,
     captureFrame: async () => ({ width: 640, height: 360 }),
-    inferFrame: async () => { paused = true; return { detections: [] }; },
+    inferFrame: async () => { if (pauseOnce) { paused = true; pauseOnce = false; } return { detections: [] }; },
     isPaused: () => paused,
     waitWhilePaused: () => new Promise(resolve => { releasePause = () => { paused = false; resolve(); }; pauseReached(); })
   });
