@@ -91,7 +91,7 @@
   <button class="btn" id="loadSkillCornerMatchIndex" type="button">Load public match list</button>
   <button class="btn primary" id="loadSkillCornerDynamicMatch" type="button" disabled>Analyze selected match</button>
  </div>
- <div class="row" style="flex-wrap:wrap;align-items:center"><button class="btn" id="exportSkillCornerDynamicEvents" type="button" disabled>Export filtered dynamic events CSV</button><button class="btn" id="exportSkillCornerPhases" type="button" disabled>Export phases CSV</button><span class="hint" id="skillCornerDynamicStatus" role="status" aria-live="polite">Load the public match list to begin.</span></div>
+ <div class="row" style="flex-wrap:wrap;align-items:center"><button class="btn" id="exportSkillCornerDynamicEvents" type="button" disabled>Export filtered dynamic events CSV</button><button class="btn" id="exportSkillCornerPhases" type="button" disabled>Export phases CSV</button><button class="btn primary" id="exportSkillCornerCoachReport" type="button" disabled>Export coach-ready report</button><span class="hint" id="skillCornerDynamicStatus" role="status" aria-live="polite">Load the public match list to begin.</span></div>
  <div id="skillCornerDynamicFilters" class="row" style="flex-wrap:wrap;margin-top:12px;display:none">
   <div class="field" style="flex:2;min-width:180px"><label for="skillCornerDynamicSearch">Search player or event</label><input id="skillCornerDynamicSearch" placeholder="Player, run type, pressure, line break"></div>
   <div class="field" style="flex:1;min-width:140px"><label for="skillCornerDynamicType">Event type</label><select id="skillCornerDynamicType"><option value="">All event types</option></select></div>
@@ -2100,6 +2100,56 @@ function skillCornerRenderPlayerComparison(events,options){
  const format=(key,value)=>value===null||value===undefined?'—':['runDistance','avgRunSpeed','passDistance'].includes(key)?value.toFixed(1):['xThreat','possessionEPV'].includes(key)?value.toFixed(4):String(value);
  root.innerHTML='<div class="tablewrap"><table><tr><th>Metric</th><th>'+esc(A.player)+' · '+esc(A.team)+'</th><th>'+esc(B.player)+' · '+esc(B.team)+'</th></tr>'+metrics.map(([label,key])=>'<tr><td>'+label+'</td><td>'+format(key,A[key])+'</td><td>'+format(key,B[key])+'</td></tr>').join('')+'</table></div>';
 }
+function skillCornerBuildCoachReport(){
+ if(!skillCornerDynamicState)return '';
+ const {match,events,phases}=skillCornerDynamicState,summary=skillCornerDynamicSummary(events,phases);
+ const date=(match.date_time||'').slice(0,10),home=match.home_team?.short_name||match.home_team?.name||'Home',away=match.away_team?.short_name||match.away_team?.name||'Away',homeScore=match.home_team_score??match.home_score??'—',awayScore=match.away_team_score??match.away_score??'—';
+ const runs=new Map();
+ events.filter(e=>e.event_type==='off_ball_run'&&e.player_name).forEach(e=>{const key=e.team_shortname+'|'+e.player_name;if(!runs.has(key))runs.set(key,{team:e.team_shortname,player:e.player_name,count:0,distance:[],speed:[]});const p=runs.get(key);p.count++;const d=skillCornerNum(e.distance_covered),v=skillCornerNum(e.speed_avg);if(d!==null)p.distance.push(d);if(v!==null)p.speed.push(v)});
+ const runRows=[...runs.values()].sort((a,b)=>b.count-a.count).slice(0,15).map(p=>p.player+' ('+p.team+'): '+p.count+' runs; '+p.distance.reduce((a,b)=>a+b,0).toFixed(1)+' m; avg '+(skillCornerAvg(p.speed)??0).toFixed(1)+' m/s');
+ const phaseGroups=new Map();
+ phases.forEach(p=>{const team=p.team_in_possession_shortname||'Unknown team',attack=p.team_in_possession_phase_type||'Not labelled',defence=p.team_out_of_possession_phase_type||'Not labelled',key=team+'|'+attack+'|'+defence;if(!phaseGroups.has(key))phaseGroups.set(key,{team,attack,defence,count:0,duration:[],loss:0,shot:0,goal:0,width:[],length:[]});const x=phaseGroups.get(key);x.count++;const d=skillCornerNum(p.duration),w=skillCornerNum(p.team_in_possession_width_start),l=skillCornerNum(p.team_in_possession_length_start);if(d!==null)x.duration.push(d);if(w!==null)x.width.push(w);if(l!==null)x.length.push(l);if(skillCornerFlag(p.team_possession_loss_in_phase))x.loss++;if(skillCornerFlag(p.team_possession_lead_to_shot))x.shot++;if(skillCornerFlag(p.team_possession_lead_to_goal))x.goal++});
+ const phaseRows=[...phaseGroups.values()].map(p=>p.team+' | in-possession: '+p.attack+' | out-of-possession: '+p.defence+' | phases: '+p.count+' | avg duration: '+(skillCornerAvg(p.duration)??0).toFixed(1)+'s | losses: '+p.loss+' | shot phases: '+p.shot+' | goal phases: '+p.goal+' | avg width/length at phase start: '+(skillCornerAvg(p.width)??0).toFixed(1)+' / '+(skillCornerAvg(p.length)??0).toFixed(1));
+ const breakdown=new Map();events.forEach(e=>{const key=(e.event_type||'Unknown')+' / '+(e.event_subtype||'General');breakdown.set(key,(breakdown.get(key)||0)+1)});
+ const eventRows=[...breakdown.entries()].sort((a,b)=>b[1]-a[1]).map(([name,count])=>name+': '+count);
+ return [
+  'SOCCER PERFORMANCE LAB | SKILLCORNER MATCH INTELLIGENCE REPORT',
+  home+' '+homeScore+'-'+awayScore+' '+away,
+  'Date: '+date+' | Match ID: '+match.id,
+  'Source: SkillCorner Open Data / PySport public match sample',
+  '',
+  'EXECUTIVE DATA SUMMARY',
+  'Dynamic events: '+summary.total,
+  'Phases of play: '+summary.phases,
+  'Off-ball runs: '+summary.runs+' | total recorded distance: '+summary.runDistance.toFixed(1)+' m | average run speed: '+(summary.avgRunSpeed??0).toFixed(1)+' m/s',
+  'Player possessions: '+summary.possessions+' | successful passes recorded: '+summary.successfulPasses,
+  'Passing options: '+summary.options+' | dangerous options: '+summary.dangerousOptions,
+  'Defensive engagements: '+summary.engagements+' | high-pressure possessions: '+summary.highPressure,
+  'Line breaks: '+summary.lineBreaks+' | possession-danger events: '+summary.possessionDanger,
+  'Average recorded xThreat: '+(summary.xThreat??0).toFixed(4)+' | average possession EPV: '+(summary.avgPossessionEPV??0).toFixed(4),
+  'Phases leading to a shot: '+summary.shotPhases+' | phases leading to a goal: '+summary.goalPhases,
+  '',
+  'OFF-BALL RUN LEADERS',
+  ...(runRows.length?runRows:['No named off-ball run events were available.']),
+  '',
+  'PHASES OF PLAY AND TEAM SHAPE',
+  ...(phaseRows.length?phaseRows:['No phase records were available.']),
+  '',
+  'DYNAMIC EVENT BREAKDOWN',
+  ...eventRows,
+  '',
+  'DATA INTERPRETATION NOTES',
+  'This report summarizes provider-supplied dynamic events and phases of play. It is not a full player-tracking report and does not include continuous player coordinates or independently verified tactical conclusions.',
+  'Run speed and distance, phase labels, xThreat, EPV, line-break fields and pressure labels are reported as supplied by the public dataset. Missing provider values are not imputed.',
+  'Event involvement counts are not equivalent to total player contribution. Phase-level width and length are team shape measures, not individual player positions.',
+  'Credit SkillCorner and PySport when redistributing this analysis.'
+ ].join('\n');
+}
+function skillCornerDownloadCoachReport(){
+ const report=skillCornerBuildCoachReport();if(!report)return;
+ const blob=new Blob([report],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='skillcorner-match-'+skillCornerDynamicState.match.id+'-coach-report.txt';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
 function skillCornerRenderDynamicMatch(){
  const root=$('skillCornerDynamicResults');if(!root)return;
  if(!skillCornerDynamicState){root.innerHTML='<div class="empty">Choose a match to load its dynamic events and phases of play.</div>';return}
@@ -2124,7 +2174,7 @@ function skillCornerRenderDynamicMatch(){
  '<p class="hint">The provider labels and modelled values are shown as supplied. Width and length are provider phase-level shape measurements, not player-by-player tracking coordinates. Run speed is in metres per second. Event table display is capped at 250 rows; exports include every filtered event.</p>';
  skillCornerRenderPlayerComparison(events,playerOptions);
  $('skillCornerDynamicPlayerA')?.addEventListener('change',()=>skillCornerRenderPlayerComparison(events,playerOptions));$('skillCornerDynamicPlayerB')?.addEventListener('change',()=>skillCornerRenderPlayerComparison(events,playerOptions));
- $('exportSkillCornerDynamicEvents').disabled=!filtered.length;$('exportSkillCornerPhases').disabled=!phases.length;
+ $('exportSkillCornerDynamicEvents').disabled=!filtered.length;$('exportSkillCornerPhases').disabled=!phases.length;$('exportSkillCornerCoachReport').disabled=false;
 }
 async function loadSkillCornerDynamicMatch(){
  const id=$('skillCornerDynamicMatch')?.value;if(!id)return;
@@ -2149,4 +2199,5 @@ $('loadSkillCornerDynamicMatch')?.addEventListener('click',loadSkillCornerDynami
 ['skillCornerDynamicSearch','skillCornerDynamicType','skillCornerDynamicTeam','skillCornerDynamicPhase'].forEach(id=>$(id)?.addEventListener('input',skillCornerRenderDynamicMatch));
 $('exportSkillCornerDynamicEvents')?.addEventListener('click',()=>{if(!skillCornerDynamicState)return;statsBombDownloadCsv('skillcorner-'+skillCornerDynamicState.match.id+'-filtered-dynamic-events.csv',skillCornerDynamicFilteredEvents())});
 $('exportSkillCornerPhases')?.addEventListener('click',()=>{if(!skillCornerDynamicState)return;statsBombDownloadCsv('skillcorner-'+skillCornerDynamicState.match.id+'-phases-of-play.csv',skillCornerDynamicState.phases)});
+$('exportSkillCornerCoachReport')?.addEventListener('click',skillCornerDownloadCoachReport);
 </script></body></html>
