@@ -48,6 +48,16 @@ assert.throws(()=>tracker.updateState(resumed,{timestampSeconds:3,detections:[]}
 assert.equal(tracker.intersectionOverUnion(box(0),box(0)),1);
 assert.ok(tracker.cosineDistance([1,0],[1,0])<1e-9);
 assert.equal(tracker.cosineDistance([1,0],[0,1]),.5);
+const malformed=tracker.createState();
+const malformedFrame=tracker.updateState(malformed,{timestampSeconds:0,detections:[
+ {label:'person',score:true,box:box(20)},
+ {label:'person',score:'0.9',box:box(30)},
+ {label:'person',score:.9,box:{xmin:'10',ymin:10,xmax:20,ymax:40}}
+]});
+assert.equal(malformedFrame.detections.length,3,'raw detections remain available for diagnostics');
+assert.equal(malformed.tracks.length,0,'coerced or non-numeric model outputs must never create tracklets');
+assert.equal(malformed.stats.detections,0,'invalid detections must not enter metric denominators');
+assert.throws(()=>tracker.updateState(tracker.createState(),{timestampSeconds:'1',detections:[]}),/non-negative finite number/i);
 const occluded=tracker.createState();
 tracker.updateState(occluded,{timestampSeconds:0,detections:[{label:'person',score:.9,box:box(10)}]});
 tracker.updateState(occluded,{timestampSeconds:1,detections:[]});
