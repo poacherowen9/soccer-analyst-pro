@@ -231,13 +231,13 @@ const assert = require('node:assert/strict');
         images: host.querySelectorAll('img').length,
         textIncludesValue: host.textContent.includes(value),
         xss: window.__storedValueXss,
-        unsafeOptionValues: Array.from(host.querySelectorAll('option')).filter(option => option.value.includes('<')).length
+        unescapedOptionMarkup: Array.from(host.querySelectorAll('option')).filter(option => option.outerHTML.includes('<img')).length
       };
     }, hostileValue);
     assert.equal(publicProviderValues.images, 0, 'provider-supplied metadata must not create HTML elements');
     assert.equal(publicProviderValues.textIncludesValue, true, 'provider metadata should remain visible as text');
     assert.equal(publicProviderValues.xss, undefined, 'provider-supplied metadata must not execute HTML');
-    assert.equal(publicProviderValues.unsafeOptionValues, 0, 'provider names in select values must be escaped');
+    assert.equal(publicProviderValues.unescapedOptionMarkup, 0, 'provider names in select markup must be HTML-escaped');
     const hostileWyscout = await page.evaluate(value => {
       db.wyscoutImports = [{
         matchId: 'qa-wyscout', label: value, date: '2026-12-12',
