@@ -166,6 +166,29 @@ const assert = require('node:assert/strict');
     assert.equal(persistedValues.images, 0, 'persisted numeric-looking values must not create HTML elements');
     assert.equal(persistedValues.xss, undefined, 'persisted rating and workload values must not execute HTML');
     assert.ok(persistedValues.escapedText.every(Boolean), 'hostile values should remain visible as literal text');
+    const tacticalSvg = await page.evaluate(async () => {
+      markers = [{ id: 'qa-marker', x: '20" onload="window.__svgXss=1', y: '35', label: 'Safe label', side: 'ours' }];
+      lines = [{ mode: 'pass', x1: '10" onload="window.__svgXss=1', y1: 20, x2: 80, y2: 90 }];
+      ballPosition = { x: '50" onload="window.__svgXss=1', y: 50 };
+      drawPitch();
+      const marker = document.querySelector('.marker');
+      const markerLeft = marker?.style.left;
+      const svgLine = document.querySelector('#lineSvg line');
+      const svgX1 = svgLine?.getAttribute('x1');
+      let captured;
+      const originalUrl = URL.createObjectURL;
+      const originalClick = HTMLAnchorElement.prototype.click;
+      URL.createObjectURL = blob => { captured = blob; return 'blob:qa'; };
+      HTMLAnchorElement.prototype.click = function () {};
+      try { exportTacticalBoard('svg'); }
+      finally { URL.createObjectURL = originalUrl; HTMLAnchorElement.prototype.click = originalClick; }
+      const svg = captured ? await captured.text() : '';
+      return { markerLeft, svgX1, svgHasHandler: /onload\s*=|onerror\s*=/i.test(svg), xss: window.__svgXss, svg };
+    });
+    assert.equal(tacticalSvg.markerLeft, '20%', 'tactical marker CSS coordinates must be clamped');
+    assert.equal(tacticalSvg.svgX1, '10', 'tactical SVG coordinates must be numeric');
+    assert.equal(tacticalSvg.svgHasHandler, false, 'exported tactical SVG must not contain injected event handlers');
+    assert.equal(tacticalSvg.xss, undefined, 'hostile tactical coordinates must not execute');
     console.log('Matchday hostile-ID browser tests passed.');
   } finally {
     await browser.close();
