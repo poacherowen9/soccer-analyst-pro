@@ -1968,6 +1968,24 @@ const fs = require('fs');
   const restoredBaseline=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if(restoredBaseline.players[0].name!==backupSecurityBaseline.players[0].name)throw new Error('Valid backup restore failed after security tests');
 
+  await page.goto('http://127.0.0.1:4173/player-performance.html');
+  await page.locator('#playerName').fill('Test Player');
+  await page.locator('#role').selectOption('midfielder');
+  await page.locator('#opponent').fill('Test FC');
+  await page.locator('#matchDate').fill('2026-12-11');
+  for(const domain of ['technical','tactical','attacking','defending','physical','mental'])await page.locator('#score-'+domain).selectOption('7');
+  await page.locator('#passesCompleted').fill('5');
+  await page.locator('#passesAttempted').fill('4');
+  await page.locator('#evaluate').click();
+  if(!(await page.locator('#status').textContent()).includes('cannot exceed'))throw new Error('Player report accepted an impossible pass ratio');
+  await page.locator('#passesAttempted').fill('10');
+  await page.locator('#goals').fill('0');
+  await page.locator('#evaluate').click();
+  const performance=await page.locator('#statOutput').textContent();
+  if(!performance.includes('50%')||!performance.includes('0Goals')||!performance.includes('—Assists'))throw new Error('Player report did not preserve valid and missing statistics: '+performance);
+  if(!(await page.locator('#overallRating').textContent()).includes('7.0'))throw new Error('Match statistics altered the coach rating');
+  if(!(await page.getByText('User-entered totals are not independently verified.',{exact:false}).count()))throw new Error('Player report omitted its statistics source limitation');
+
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
   console.log('PASS: navigation, player CRUD, recruiting contact persistence/counter, match creation, event tagging/timeline, training creation, local persistence, and zero uncaught browser errors.');
   await browser.close();
