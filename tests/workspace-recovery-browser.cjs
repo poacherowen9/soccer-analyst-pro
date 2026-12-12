@@ -140,6 +140,7 @@ const fs = require('node:fs');
     await unavailablePage.goto('http://127.0.0.1:4173', { waitUntil: 'domcontentloaded' });
     await unavailablePage.locator('#workspaceRecoveryNotice').waitFor();
     assert.equal(await unavailablePage.locator('#workspaceRecoveryNotice').getByRole('button', { name: 'Download original saved data' }).isDisabled(), true);
+    assert.equal(await unavailablePage.locator('#workspaceRecoveryNotice').getByRole('button', { name: 'Reset workspace after backup' }).isDisabled(), true);
     await unavailablePage.evaluate(() => save());
     assert.equal(await unavailablePage.evaluate(() => localStorage.getItem('spl-workspace-v1')), raw, 'failed hydration read must block saves');
     await unavailable.close();
