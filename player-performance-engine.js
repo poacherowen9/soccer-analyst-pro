@@ -31,7 +31,7 @@
   function validateRecord(record){
     if(!record||record.type!=='spl-player-match-performance'||record.version!==1||typeof record.playerName!=='string'||!record.playerName.trim())throw new Error('Invalid player performance record.');
     evaluate({role:record.role,ratings:record.ratings});
-    if(typeof record.opponent!=='string'||!record.opponent.trim()||typeof record.date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(record.date)||Number.isNaN(Date.parse(record.date+'T00:00:00Z')))throw new Error('Match details are missing or invalid.');
+    if(typeof record.opponent!=='string'||!record.opponent.trim()||typeof record.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(record.date)||Number.isNaN(Date.parse(record.date+'T00:00:00Z')))throw new Error('Match details are missing or invalid.');
     if(record.stats!==undefined&&record.stats!==null){
       if(typeof record.stats!=='object'||Array.isArray(record.stats))throw new Error('Match statistics must be an object.');
       const keys=['goals','assists','shotsOnTarget','chancesCreated','passesCompleted','passesAttempted','duelsWon','duelsAttempted','recoveries','interceptions','saves'];
