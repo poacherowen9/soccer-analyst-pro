@@ -1680,10 +1680,10 @@ const fs = require('fs');
       {match_id:123,match_date:'2025-01-01',competition:{name:'Test League'},season:{name:'2024/2025'},home_team:{home_team_name:'Home FC'},away_team:{away_team_name:'Away FC'},home_score:2,away_score:1}
     ])});
     if(url.endsWith('/events/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
-      {index:1,minute:2,second:5,location:[10,20],type:{name:'Pass'},team:{name:'Home FC'},player:{name:'Home Mid'},pass:{end_location:[25,20],shot_assist:true,recipient:{name:'Home Striker'}}},
-      {id:'shot-1',index:2,minute:8,second:12,location:[100,40],type:{name:'Shot'},team:{name:'Home FC'},player:{name:'Home Striker'},shot:{statsbomb_xg:0.35,outcome:{name:'Goal'}}},
-      {index:3,minute:20,second:1,type:{name:'Pressure'},team:{name:'Away FC'},player:{name:'Away Forward'}},
-      {index:4,minute:24,second:10,type:{name:'Pass'},team:{name:'Away FC'},player:{name:'Away Mid'},pass:{outcome:{name:'Incomplete'}}}
+      {index:1,minute:2,second:5,period:{id:1,name:'1st Half'},possession:1,possession_team:{name:'Home FC'},play_pattern:{name:'Regular Play'},location:[10,20],type:{name:'Pass'},team:{name:'Home FC'},player:{name:'Home Mid'},pass:{end_location:[25,20],shot_assist:true,recipient:{name:'Home Striker'}}},
+      {id:'shot-1',index:2,minute:8,second:12,period:{id:1,name:'1st Half'},possession:1,possession_team:{name:'Home FC'},play_pattern:{name:'Regular Play'},location:[100,40],type:{name:'Shot'},team:{name:'Home FC'},player:{name:'Home Striker'},shot:{statsbomb_xg:0.35,outcome:{name:'Goal'}}},
+      {index:3,minute:20,second:1,period:{id:1,name:'1st Half'},possession:2,possession_team:{name:'Away FC'},play_pattern:{name:'From Counter'},type:{name:'Pressure'},team:{name:'Away FC'},player:{name:'Away Forward'}},
+      {index:4,minute:24,second:10,period:{id:1,name:'1st Half'},possession:2,possession_team:{name:'Away FC'},play_pattern:{name:'From Counter'},type:{name:'Pass'},team:{name:'Away FC'},player:{name:'Away Mid'},pass:{outcome:{name:'Incomplete'}}}
     ])});
     if(url.endsWith('/lineups/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{team_name:'Home FC',lineup:[{player_name:'Home Mid'}]},{team_name:'Away FC',lineup:[{player_name:'Away Mid'}]}])});
     if(url.endsWith('/three-sixty/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{event_uuid:'shot-1',freeze_frame:[{teammate:true,actor:true,keeper:false,location:[100,40],player:{name:'Home Striker'}},{teammate:false,keeper:true,location:[116,40],player:{name:'Away Keeper'}},{teammate:false,keeper:false,location:[108,30],player:{name:'Away Defender'}}]}])});
@@ -1704,6 +1704,7 @@ const fs = require('fs');
   if(await page.locator('#statsBombPassingNetwork line').count()!==1||await page.locator('#statsBombPassingNetwork circle').count()!==2)throw new Error('StatsBomb completed passing network did not plot its passer-to-recipient link');
   const playerTableText=await page.locator('#statsBombResults').innerText();
   if(!playerTableText.includes('Progressive passes')||!playerTableText.includes('Key passes'))throw new Error('Expanded player and team metrics were not rendered');
+  if(!playerTableText.includes('Possession sequences')||!playerTableText.includes('From Counter')||!playerTableText.includes('Regular Play'))throw new Error('StatsBomb possession sequence analysis did not render');
   const statsBombPlayerDownloadPromise=page.waitForEvent('download');
   await page.locator('#exportStatsBombPlayers').click();
   const statsBombPlayerDownload=await statsBombPlayerDownloadPromise;
