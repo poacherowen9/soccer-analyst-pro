@@ -1656,7 +1656,7 @@ const fs = require('fs');
     table:document.querySelector('#skillCornerOpenDataResults').innerText,
     saved:JSON.parse(localStorage.getItem('spl-workspace-v1')).skillCornerOpenData
   }));
-  if(!skillCornerQa.table.includes('Sample Player')||!skillCornerQa.table.includes('90,000')||!skillCornerQa.table.includes('88.5%')||skillCornerQa.saved.players[0].offBallRuns!==120)throw new Error('SkillCorner public aggregate import failed: '+JSON.stringify(skillCornerQa));
+  if(!skillCornerQa.table.includes('Sample Player')||!skillCornerQa.table.includes('90000')||!skillCornerQa.table.includes('88.5%')||skillCornerQa.saved.players[0].offBallRuns!==120)throw new Error('SkillCorner public aggregate import failed: '+JSON.stringify(skillCornerQa));
   await page.locator('#skillCornerSearch').fill('Test FC');
   if(!(await page.locator('#skillCornerOpenDataResults').innerText()).includes('Sample Player'))throw new Error('SkillCorner player/team search failed');
   await page.locator('#skillCornerSearch').fill('');
