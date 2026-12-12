@@ -69,12 +69,12 @@ jobs:
               `- Trigger: ${context.eventName}`,
               '',
               'Review the failing step in the workflow logs, reproduce the issue, and fix it on a branch. Do not bypass tests or deploy an unverified change.'
-            ].join('\\n');
+            ].join('\n');
             const match = existing.data.find(issue => issue.title === title);
             if (match) {
               await github.rest.issues.createComment({
                 owner, repo, issue_number: match.number,
-                body: `Another audit failed.\\n\\n${body}`
+                body: `Another audit failed.\n\n${body}`
               });
             } else {
               await github.rest.issues.create({
