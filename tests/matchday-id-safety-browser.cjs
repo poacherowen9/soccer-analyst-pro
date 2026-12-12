@@ -25,9 +25,9 @@ const assert = require('node:assert/strict');
         match: $('mdMatch').options[1]?.value,
         eventPlayer: $('mdEventPlayer').options[1]?.value,
         ratingPlayer: $('mdRatingPlayer').options[1]?.value,
-        eventButton: $('mdEvents button')?.dataset.recordId,
-        ratingButton: $('mdRatings button')?.dataset.recordId,
-        recordButtons: Array.from($('matchdays button')).map(b => b.dataset.recordId)
+        eventButton: document.querySelector('#mdEvents button')?.dataset.recordId,
+        ratingButton: document.querySelector('#mdRatings button')?.dataset.recordId,
+        recordButtons: Array.from(document.querySelectorAll('#matchdays button')).map(b => b.dataset.recordId)
       };
       const containers = ['mdEvents', 'mdRatings', 'matchdays'];
       return {
