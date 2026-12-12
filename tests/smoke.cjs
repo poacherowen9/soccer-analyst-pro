@@ -1661,6 +1661,15 @@ const fs = require('fs');
   await page.locator('#skillCornerSearch').fill('Test FC');
   if(!(await page.locator('#skillCornerOpenDataResults').innerText()).includes('Sample Player'))throw new Error('SkillCorner player/team search failed');
   await page.locator('#skillCornerSearch').fill('');
+  const csvDownloadPromise=page.waitForEvent('download');
+  await page.locator('#exportSkillCornerOpenData').click();
+  const csvDownload=await csvDownloadPromise;
+  const exportedCsv=fs.readFileSync(await csvDownload.path(),'utf8');
+  if(!csvDownload.suggestedFilename().includes('skillcorner-2024-25-filtered.csv')||!exportedCsv.includes('Sample Player')||!exportedCsv.includes('line_break_attempts_per_30_tip_minutes')||!exportedCsv.includes('120'))throw new Error('SkillCorner filtered CSV export failed: '+csvDownload.suggestedFilename());
+  await page.locator('#skillCornerSearch').fill('no-such-player');
+  await page.locator('#exportSkillCornerOpenData').click();
+  if(!(await page.locator('#skillCornerOpenDataStatus').innerText()).includes('No matching players'))throw new Error('SkillCorner empty-filter export did not provide a useful message');
+  await page.locator('#skillCornerSearch').fill('');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if (!saved.players.length || !saved.prospects.length || !saved.matches.length || !saved.events.length || !saved.training.length) {
     throw new Error('One or more records did not survive a page reload');
