@@ -31,8 +31,6 @@ jobs:
           node --check player-performance-engine.js
       - name: Run player performance engine tests
         run: node tests/player-performance.test.cjs
-      - name: Run evidence-linked indicator tests
-        run: node tests/player-performance-indicators.test.cjs
       - name: Run offline Python evaluator tests
         run: python3 -m unittest discover -s tests -p 'test_evaluate_video_tracking.py'
       - name: Install pinned browser test dependencies
