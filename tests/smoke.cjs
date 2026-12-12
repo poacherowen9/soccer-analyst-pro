@@ -1665,7 +1665,7 @@ const fs = require('fs');
   await page.locator('#exportSkillCornerOpenData').click();
   const csvDownload=await csvDownloadPromise;
   const exportedCsv=fs.readFileSync(await csvDownload.path(),'utf8');
-  if(!csvDownload.suggestedFilename().includes('skillcorner-2024-25-filtered.csv')||!exportedCsv.includes('Sample Player')||!exportedCsv.includes('line_break_attempts_per_30_tip_minutes')||!exportedCsv.includes('120'))throw new Error('SkillCorner filtered CSV export failed: '+csvDownload.suggestedFilename());
+  if(exportedCsv.split(/\\r?\\n/).length!==2||!csvDownload.suggestedFilename().includes('skillcorner-2024-25-filtered.csv')||!exportedCsv.includes('Sample Player')||!exportedCsv.includes('line_break_attempts_per_30_tip_minutes')||!exportedCsv.includes('120'))throw new Error('SkillCorner filtered CSV export failed: '+csvDownload.suggestedFilename());
   await page.locator('#skillCornerSearch').fill('no-such-player');
   await page.locator('#exportSkillCornerOpenData').click();
   if(!(await page.locator('#skillCornerOpenDataStatus').innerText()).includes('No matching players'))throw new Error('SkillCorner empty-filter export did not provide a useful message');
