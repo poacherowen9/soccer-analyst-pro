@@ -333,6 +333,7 @@
       ballDetections,
       trackletCount: tracklets.length || (trackingSummary ? 0 : null),
       trackletMetrics,
+      tracklets,
       trackingStats: trackingSummary?.stats ?? null,
       processedCadenceFps: plan.targetFps,
       chunkCount: plan.chunkCount,
