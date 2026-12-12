@@ -238,6 +238,29 @@ const assert = require('node:assert/strict');
     assert.equal(publicProviderValues.textIncludesValue, true, 'provider metadata should remain visible as text');
     assert.equal(publicProviderValues.xss, undefined, 'provider-supplied metadata must not execute HTML');
     assert.equal(publicProviderValues.unsafeOptionValues, 0, 'provider names in select values must be escaped');
+    const hostileWyscout = await page.evaluate(value => {
+      db.wyscoutImports = [{
+        matchId: 'qa-wyscout', label: value, date: '2026-12-12',
+        events: [{
+          id: 'qa-event', eventId: 1, eventSec: 12, matchPeriod: '1H',
+          eventName: value, subEventName: value, playerId: 'p1', playerName: value,
+          playerRole: value, playerNationality: value, playerFoot: value,
+          teamId: 't1', teamName: value, teamCountry: value,
+          positions: [{ x: 25, y: 50 }, { x: 75, y: 50 }], tags: []
+        }]
+      }];
+      window.splWyscoutSelectedMatchId = 'qa-wyscout';
+      renderWyscoutDataset();
+      const containers = ['wyscoutDatasetResults', 'wyscoutEventRows'];
+      return {
+        images: containers.reduce((n, id) => n + $(id).querySelectorAll('img').length, 0),
+        inlineHandlers: containers.reduce((n, id) => n + Array.from($(id).querySelectorAll('*')).filter(el => Array.from(el.attributes).some(a => /^on/i.test(a.name))).length, 0),
+        text: containers.map(id => $(id).textContent.includes(value))
+      };
+    }, hostileValue);
+    assert.equal(hostileWyscout.images, 0, 'hostile imported Wyscout metadata must not create HTML elements');
+    assert.equal(hostileWyscout.inlineHandlers, 0, 'hostile imported Wyscout metadata must not create event handlers');
+    assert.ok(hostileWyscout.text.every(Boolean), 'imported Wyscout metadata should remain visible as text');
     console.log('Matchday hostile-ID browser tests passed.');
   } finally {
     await browser.close();
