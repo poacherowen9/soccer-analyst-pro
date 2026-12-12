@@ -620,6 +620,15 @@ const fs = require('fs');
   if(syntheticCoverage.personDetections!==2||syntheticCoverage.ballDetections!==1||syntheticCoverage.longestNoPersonRunFrames!==0||syntheticCoverage.longestNoBallRunFrames!==1||syntheticCoverage.longestInferenceFailureRunFrames!==2||Math.abs(syntheticCoverage.personSampleCoverage-0.5)>1e-9)throw new Error('Detection coverage did not report detection counts, sample rates, and consecutive blind sample runs: '+JSON.stringify(syntheticCoverage));
   const emptyCoverage=await page.evaluate(()=>summarizeFrameDetectionCoverage([]));
   if(emptyCoverage.personSampleCoverage!==0||emptyCoverage.ballSampleCoverage!==0||emptyCoverage.sampleSpanSeconds!==0)throw new Error('Empty detection coverage input produced invalid rates or duration: '+JSON.stringify(emptyCoverage));
+  const frameGalleryStatusQa=await page.evaluate(()=>{
+    const previous=window.splSampledFrames,image=previous[0]?.image||'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+    window.splSampledFrames=[{sec:3,image,detections:[]},{sec:4,image,detections:[],detectionError:'mock inference failure'}];
+    renderDetectedFrameGallery();
+    const captions=Array.from(document.querySelectorAll('#frameSampleGallery .hint'),caption=>caption.textContent);
+    window.splSampledFrames=previous;renderDetectedFrameGallery();
+    return captions;
+  });
+  if(!frameGalleryStatusQa[0]?.includes('0 people')||frameGalleryStatusQa[0].includes('inference failed')||!frameGalleryStatusQa[1]?.includes('inference failed'))throw new Error('Frame gallery did not distinguish an empty detection result from an inference failure: '+JSON.stringify(frameGalleryStatusQa));
   const detectionExportPromise=page.waitForEvent('download');
   await page.locator('#exportDetections').click();
   const detectionExport=await detectionExportPromise,detectionExportPath=await detectionExport.path(),detectionExportData=JSON.parse(fs.readFileSync(detectionExportPath,'utf8'));
@@ -1911,6 +1920,54 @@ const fs = require('fs');
   if (!saved.players.length || !saved.prospects.length || !saved.matches.length || !saved.events.length || !saved.training.length) {
     throw new Error('One or more records did not survive a page reload');
   }
+
+  // Backup restore security: reject unsafe identifiers and active URL schemes, safely render hostile text, and preserve the existing workspace on failure.
+  await page.locator('[data-page="players"]').click();
+  const backupSecurityBaseline=await page.evaluate(()=>{const fixture=blank();fixture.players=[{id:'baseline-player-1',name:'Baseline Player',team:"Men's",position:'Midfielder',year:'Sophomore',number:'8'}];return fixture});
+  const backupSecurityCases=await page.evaluate(base=>{
+    const cases=[];
+    const unsafeId=structuredClone(base);unsafeId.players[0].id="player' onclick='alert(1)";
+    try{validateWorkspaceBackup({...unsafeId,schemaVersion:1});cases.push('unsafe identifier accepted')}catch(e){}
+    const unsafeUrl=structuredClone(base);unsafeUrl.clips=[{id:'clip-safe',url:'javascript:alert(1)'}];
+    try{validateWorkspaceBackup({...unsafeUrl,schemaVersion:1});cases.push('javascript URL accepted')}catch(e){}
+    const malformed=structuredClone(base);malformed.players=[null];
+    try{validateWorkspaceBackup({...malformed,schemaVersion:1});cases.push('malformed record accepted')}catch(e){}
+    const nested=structuredClone(base);let deep='too deep';for(let i=0;i<26;i++)deep={child:deep};nested.players=[{id:'safe1',profile:deep}];
+    try{validateWorkspaceBackup({...nested,schemaVersion:1});cases.push('excessive nesting accepted')}catch(e){}
+    return cases;
+  },backupSecurityBaseline);
+  if(backupSecurityCases.length)throw new Error('Backup validation security regression: '+backupSecurityCases.join(', '));
+  const hostileBackup=structuredClone(backupSecurityBaseline);
+  hostileBackup.schemaVersion=1;
+  hostileBackup.players[0].name="O'Connor & <img src=x onerror=window.__backupXss=1>";
+  let backupRestoreDialogMessage='';
+  page.on('dialog',dialog=>{backupRestoreDialogMessage=dialog.message();dialog.accept()});
+  await page.locator('[data-page="data"]').click();
+  await page.locator('#restoreFile').setInputFiles({name:'hostile-but-valid-text.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(hostileBackup))});
+  await page.locator('#restore').click();
+  const hostilePlayerName="O'Connor & <img src=x onerror=window.__backupXss=1>";
+  await page.waitForFunction(name=>{try{return JSON.parse(localStorage.getItem('spl-workspace-v1')||'{}').players?.some(player=>player.name===name)}catch(e){return false}},hostilePlayerName).catch(()=>{throw new Error('Hostile-text backup did not persist; last restore dialog: '+backupRestoreDialogMessage)});
+  await page.locator('[data-page="players"]').click();
+  await page.waitForFunction(name=>document.querySelector('#players')?.textContent.includes(name),hostilePlayerName);
+  const hostileRender=await page.evaluate(()=>({injectedImages:document.querySelectorAll('#players img').length,executed:window.__backupXss===1}));
+  if(hostileRender.injectedImages!==0||hostileRender.executed)throw new Error('Backup text was interpreted as active HTML: '+JSON.stringify(hostileRender));
+  const invalidIdBackup=structuredClone(backupSecurityBaseline);invalidIdBackup.schemaVersion=1;invalidIdBackup.players[0].id="bad' onmouseover='alert(1)";
+  const beforeInvalidRestore=await page.evaluate(()=>localStorage.getItem('spl-workspace-v1'));
+  await page.locator('[data-page="data"]').click();
+  await page.locator('#restoreFile').setInputFiles({name:'unsafe-id.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(invalidIdBackup))});
+  await page.locator('#restore').click();
+  const afterInvalidRestore=await page.evaluate(()=>localStorage.getItem('spl-workspace-v1'));
+  if(afterInvalidRestore!==beforeInvalidRestore)throw new Error('Rejected backup changed the saved workspace');
+  await page.locator('#restoreFile').setInputFiles({name:'oversized-backup.json',mimeType:'application/json',buffer:Buffer.alloc(25*1024*1024+1,32)});
+  await page.locator('#restore').click();
+  const afterOversizedRestore=await page.evaluate(()=>localStorage.getItem('spl-workspace-v1'));
+  if(afterOversizedRestore!==beforeInvalidRestore)throw new Error('Oversized backup changed the saved workspace');
+  await page.locator('#restoreFile').setInputFiles({name:'restore-original.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...backupSecurityBaseline,schemaVersion:1}))});
+  await page.locator('#restore').click();
+  await page.waitForFunction(name=>{try{return JSON.parse(localStorage.getItem('spl-workspace-v1'))?.players?.[0]?.name===name}catch{return false}},backupSecurityBaseline.players[0].name);
+  const restoredBaseline=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')));
+  if(restoredBaseline.players[0].name!==backupSecurityBaseline.players[0].name)throw new Error('Valid backup restore failed after security tests');
+
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
   console.log('PASS: navigation, player CRUD, recruiting contact persistence/counter, match creation, event tagging/timeline, training creation, local persistence, and zero uncaught browser errors.');
   await browser.close();
