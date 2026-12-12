@@ -1861,6 +1861,50 @@ const fs = require('fs');
   if(!no360Context.includes('No 360 freeze-frame is available')||!(await page.locator('#statsBombResults').innerText()).includes('0 of 1 shots'))throw new Error('StatsBomb match without 360 data did not degrade gracefully');
 
 
+  // Backup restore security: reject unsafe identifiers and active URL schemes, safely render hostile text, and preserve the existing workspace on failure.
+  await page.locator('[data-page="players"]').click();
+  const backupSecurityBaseline=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')));
+  const backupSecurityCases=await page.evaluate(()=>{
+    const base=JSON.parse(localStorage.getItem('spl-workspace-v1'));
+    const cases=[];
+    const unsafeId=structuredClone(base);unsafeId.players[0].id="player' onclick='alert(1)";
+    try{validateWorkspaceBackup({...unsafeId,schemaVersion:1});cases.push('unsafe identifier accepted')}catch(e){}
+    const unsafeUrl=structuredClone(base);unsafeUrl.clips=[{id:'clip-safe',url:'javascript:alert(1)'}];
+    try{validateWorkspaceBackup({...unsafeUrl,schemaVersion:1});cases.push('javascript URL accepted')}catch(e){}
+    const malformed=structuredClone(base);malformed.players=[null];
+    try{validateWorkspaceBackup({...malformed,schemaVersion:1});cases.push('malformed record accepted')}catch(e){}
+    const nested=structuredClone(base);let deep='too deep';for(let i=0;i<26;i++)deep={child:deep};nested.players=[{id:'safe1',profile:deep}];
+    try{validateWorkspaceBackup({...nested,schemaVersion:1});cases.push('excessive nesting accepted')}catch(e){}
+    return cases;
+  });
+  if(backupSecurityCases.length)throw new Error('Backup validation security regression: '+backupSecurityCases.join(', '));
+  const hostileBackup=structuredClone(backupSecurityBaseline);
+  hostileBackup.schemaVersion=1;
+  hostileBackup.players[0].name="O'Connor & <img src=x onerror=window.__backupXss=1>";
+  page.on('dialog',dialog=>dialog.accept());
+  await page.locator('[data-page="data"]').click();
+  await page.locator('#restoreFile').setInputFiles({name:'hostile-but-valid-text.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(hostileBackup))});
+  await page.locator('#restore').click();
+  await page.locator('[data-page="players"]').click();
+  await page.locator('#players').getByText("O'Connor & <img src=x onerror=window.__backupXss=1>").waitFor();
+  const hostileRender=await page.evaluate(()=>({injectedImages:document.querySelectorAll('#players img').length,executed:window.__backupXss===1}));
+  if(hostileRender.injectedImages!==0||hostileRender.executed)throw new Error('Backup text was interpreted as active HTML: '+JSON.stringify(hostileRender));
+  const invalidIdBackup=structuredClone(backupSecurityBaseline);invalidIdBackup.schemaVersion=1;invalidIdBackup.players[0].id="bad' onmouseover='alert(1)";
+  const beforeInvalidRestore=await page.evaluate(()=>localStorage.getItem('spl-workspace-v1'));
+  await page.locator('[data-page="data"]').click();
+  await page.locator('#restoreFile').setInputFiles({name:'unsafe-id.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(invalidIdBackup))});
+  await page.locator('#restore').click();
+  const afterInvalidRestore=await page.evaluate(()=>localStorage.getItem('spl-workspace-v1'));
+  if(afterInvalidRestore!==beforeInvalidRestore)throw new Error('Rejected backup changed the saved workspace');
+  await page.locator('#restoreFile').setInputFiles({name:'oversized-backup.json',mimeType:'application/json',buffer:Buffer.alloc(25*1024*1024+1,32)});
+  await page.locator('#restore').click();
+  const afterOversizedRestore=await page.evaluate(()=>localStorage.getItem('spl-workspace-v1'));
+  if(afterOversizedRestore!==beforeInvalidRestore)throw new Error('Oversized backup changed the saved workspace');
+  await page.locator('#restoreFile').setInputFiles({name:'restore-original.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...backupSecurityBaseline,schemaVersion:1}))});
+  await page.locator('#restore').click();
+  const restoredBaseline=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')));
+  if(restoredBaseline.players[0].name!==backupSecurityBaseline.players[0].name)throw new Error('Valid backup restore failed after security tests');
+
   // Verify workspace hydration across a real document reload, not just storage presence in the current page.
   await page.reload({ waitUntil: 'networkidle' });
   await page.locator('[data-page="players"]').click();
