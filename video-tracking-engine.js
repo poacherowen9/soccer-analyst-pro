@@ -13,6 +13,7 @@
   function validBox(b){return !!b&&['xmin','ymin','xmax','ymax'].every(k=>typeof b[k]==='number'&&Number.isFinite(b[k]))&&b.xmin>=0&&b.ymin>=0&&b.xmax<=100&&b.ymax<=100&&b.xmax>b.xmin&&b.ymax>b.ymin}
   function validPoint(p){return !!p&&typeof p.x==='number'&&Number.isFinite(p.x)&&typeof p.y==='number'&&Number.isFinite(p.y)}
   function validTrack(t){return !!t&&typeof t.id==='string'&&/^T[1-9]\d*$/.test(t.id)&&typeof t.firstTimestampSeconds==='number'&&Number.isFinite(t.firstTimestampSeconds)&&t.firstTimestampSeconds>=0&&typeof t.lastTimestampSeconds==='number'&&Number.isFinite(t.lastTimestampSeconds)&&t.lastTimestampSeconds>=t.firstTimestampSeconds&&Number.isInteger(t.observationCount)&&t.observationCount>=1&&['confidenceSum','minimumConfidence','maximumConfidence','pathLengthPercent','observedDurationSeconds','maxSpeedPercentPerSecond','maxObservationGapSeconds'].every(k=>typeof t[k]==='number'&&Number.isFinite(t[k])&&t[k]>=0)&&t.minimumConfidence<=1&&t.maximumConfidence<=1&&t.minimumConfidence<=t.maximumConfidence&&t.confidenceSum<=t.observationCount&&validPoint(t.initialCenter)&&validBox(t.lastBox)&&validPoint(t.velocity)&&Number.isInteger(t.ambiguousCount)&&t.ambiguousCount>=0&&t.ambiguousCount<=t.observationCount&&(t.appearance===null||validAppearance(t.appearance))}
+  function validConfidenceSummary(t){const n=t.observationCount,tolerance=Number.EPSILON*n*(n+1);return t.confidenceSum+tolerance>=t.minimumConfidence*n&&t.confidenceSum-tolerance<=t.maximumConfidence*n}
   function restoreState(state){
     const fail=()=>{throw new TypeError('Stored tracking checkpoint is malformed or incompatible; restart this video analysis from the beginning.')};
     if(!state||state.format!==FORMAT||state.version!==1||!Number.isInteger(state.nextTrackId)||state.nextTrackId<1||!Array.isArray(state.tracks)||!Array.isArray(state.completedTracks)||!state.stats||typeof state.stats!=='object'||Array.isArray(state.stats))return fail();
@@ -23,7 +24,7 @@
     if((state.stats.frames===0)!==(state.lastTimestampSeconds===null))return fail();
     if(state.stats.frames===0&&(state.tracks.length||state.completedTracks.length||state.stats.detections||state.stats.matchedHigh||state.stats.matchedLow||state.stats.newTracklets||state.stats.ambiguousAssociations||state.stats.expiredTracklets))return fail();
     const allTracks=[...state.tracks,...state.completedTracks],ids=new Set();
-    for(const track of allTracks){if(!validTrack(track)||track.observationCount>state.stats.frames||ids.has(track.id)||state.lastTimestampSeconds===null||track.lastTimestampSeconds>state.lastTimestampSeconds)return fail();ids.add(track.id)}
+    for(const track of allTracks){if(!validTrack(track)||track.observationCount>state.stats.frames||!validConfidenceSummary(track)||ids.has(track.id)||state.lastTimestampSeconds===null||track.lastTimestampSeconds>state.lastTimestampSeconds)return fail();ids.add(track.id)}
     const maxId=allTracks.reduce((max,t)=>Math.max(max,Number(t.id.slice(1))),0);
     const observationTotal=allTracks.reduce((sum,track)=>sum+track.observationCount,0);
     const assignedDetectionTotal=state.stats.newTracklets+state.stats.matchedHigh+state.stats.matchedLow;

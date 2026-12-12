@@ -47,7 +47,9 @@ for (const [label,mutate] of [
   ['zero-frame checkpoint has timestamp',s=>{s.stats.frames=0}],
   ['nonzero frame checkpoint lacks timestamp',s=>{s.lastTimestampSeconds=null}],
   ['unsafe aggregate counter',s=>{s.stats.detections=Number.MAX_SAFE_INTEGER+1}],
-  ['track observations exceed frames',s=>{s.stats.frames=2}]
+  ['track observations exceed frames',s=>{s.stats.frames=2}],
+  ['confidence sum below minimum',s=>{s.tracks[0].confidenceSum=0}],
+  ['confidence sum above maximum',s=>{s.tracks[0].confidenceSum=s.tracks[0].observationCount}]
 ]) {
   const corrupted=structuredClone(serialized);
   mutate(corrupted);
@@ -60,6 +62,9 @@ frame=tracker.updateState(resumed,{timestampSeconds:4,detections:[
 assert.deepEqual(frame.detections.map(d=>d.trackletId),['T3','T4'],'long gaps must start new tracklets rather than asserting identity continuity');
 assert.equal(resumed.stats.expiredTracklets,2);
 assert.deepEqual(tracker.restoreState(JSON.parse(JSON.stringify(resumed))),resumed,'expired tracks and newly created tracks remain resumable');
+const roundingState=tracker.createState();
+for(let i=0;i<100;i++)tracker.updateState(roundingState,{timestampSeconds:i/10,detections:[{label:'person',score:.9,box:box(10)}]});
+assert.deepEqual(tracker.restoreState(JSON.parse(JSON.stringify(roundingState))),roundingState,'floating-point accumulation must not invalidate a real checkpoint');
 const final=tracker.finalize(resumed);
 assert.equal(final.tracks.length,4,'expired tracklets remain available in final output');
 assert.ok(final.tracks.every(t=>t.identityStatus==='unassigned_tracklet'&&t.rosterIdentity===null));
