@@ -17,6 +17,18 @@ Audit snapshot: 2026-12-12.
 4. Validate at import boundaries and sensitive use sites. Backup validation does not automatically protect CSV imports, provider feeds, localStorage tampering, or self-assessment files.
 5. Add focused browser tests for each source class while preserving ordinary punctuation and Unicode.
 
+## Reviewed flow: match scores
+
+The match form converts scores to numbers, but workspace backups and existing localStorage records can supply other values. The dashboard, match list, match report, matchday summary, and team meeting pack insert these scores into HTML text nodes. Each now uses `esc` at the output sink; the matchday export already used its text-escaping helper. Browser regression coverage exercises image and SVG payloads as well as ordinary numeric scores in all five views.
+
+This review covers only match-score text interpolation, not other fields or contexts in those renderers. The rest of the inventory remains unreviewed and the application is not certified XSS-safe.
+
+## Reviewed flow: player self-assessment text
+
+The player form renders position skills from fixed lists and exports responses as JSON. In the coach workspace, imported names, skill names, skill notes and reflections reach the plan and downloaded HTML report as text; those output paths use `esc`, and the import status uses `textContent`. The browser regression imports synthetic image and SVG payloads and checks both views preserve punctuation and Unicode without creating injected elements.
+
+This review does not cover every assessment field, other renderers or all sinks in the application.
+
 ## `index.html` direct sinks
 
 | Line | Sink | Nearest enclosing function | Source excerpt |
