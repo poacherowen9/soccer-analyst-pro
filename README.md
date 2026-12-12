@@ -133,3 +133,7 @@ Every generated practice now includes a five-part on-pitch coaching sequence: se
 
 - Ball-track association now checks close alternatives both within the same track's candidate detections and across competing tracks for the same detection. Ambiguous observations are retained with competing-cost evidence and flagged for coach review.
 - Ball movement summaries report ambiguous observation counts and rates. Pass-candidate generation already excludes ambiguous ball observations, reducing the chance that uncertain ball identity is presented as a possible pass sequence.
+
+### Tracking-derived tactical sequence shapes
+
+- Tactical sequences built from imported position data now estimate our team's and the opponent's formations independently for each frame when exactly 11 valid positions are available. Each frame records the formation source; if a side lacks sufficient positions, the selected manual formation remains a fallback for our team and the opponent is marked unavailable. Estimates remain coordinate-based and depend on correct team labels and attacking direction.
