@@ -208,6 +208,21 @@
     return [videoSha256, planKey, chunkIndex].join(':');
   }
 
+  function validInference(inference) {
+    if (inference === null) return true;
+    if (typeof inference !== 'object' || Array.isArray(inference)) return false;
+    if (inference.detections == null) return true;
+    if (!Array.isArray(inference.detections)) return false;
+    return inference.detections.every(detection => {
+      const box = detection?.box;
+      return detection && ['person', 'sports ball'].includes(detection.label) &&
+        typeof detection.score === 'number' && Number.isFinite(detection.score) && detection.score >= 0 && detection.score <= 1 &&
+        box && ['xmin', 'ymin', 'xmax', 'ymax'].every(key => typeof box[key] === 'number' && Number.isFinite(box[key])) &&
+        box.xmin >= 0 && box.ymin >= 0 && box.xmax <= 100 && box.ymax <= 100 &&
+        box.xmax > box.xmin && box.ymax > box.ymin;
+    });
+  }
+
   function validateStoredChunk(record, chunk, videoSha256, plan, videoDuration, sourceFrameRate, previousTime) {
     const invalid = () => { throw new Error('Stored checkpoint chunk ' + chunk.chunkIndex + ' is corrupt or incompatible. Restart or recover this run.'); };
     if (!record || record.key !== makeStorageKey(videoSha256, plan.planKey, chunk.chunkIndex) ||
@@ -218,6 +233,7 @@
 
     const counts = { uniqueTimestampSampleCount: 0, duplicateDecodedSampleCount: 0, personDetectionCount: 0, ballDetectionCount: 0 };
     const sources = {};
+    let trackedFrames = 0, lastTrackedTime = null;
     for (let i = 0; i < chunk.sampleCount; i++) {
       const observation = record.observations[i], sample = chunk.samples[i];
       if (!observation || observation.sampleIndex !== sample.sampleIndex ||
@@ -232,12 +248,12 @@
       const duplicate = previousTime !== null && observation.decodedTimestampSeconds <= previousTime + 0.0001;
       if (observation.duplicateDecodedFrame !== duplicate) invalid();
       const inference = observation.inference;
-      if (inference !== null && (typeof inference !== 'object' || Array.isArray(inference))) invalid();
+      if (!validInference(inference)) invalid();
       const detections = inference?.detections;
-      if (detections !== undefined && !Array.isArray(detections)) invalid();
       if (duplicate && (inference?.skippedReason !== 'duplicate-presented-frame-timestamp' || !Array.isArray(detections) || detections.length)) invalid();
       if (duplicate) counts.duplicateDecodedSampleCount++;
       else { counts.uniqueTimestampSampleCount++; previousTime = observation.decodedTimestampSeconds; }
+      if (!duplicate && Array.isArray(detections)) { trackedFrames++; lastTrackedTime = observation.decodedTimestampSeconds; }
       sources[observation.timestampSource] = (sources[observation.timestampSource] || 0) + 1;
       for (const detection of detections || []) {
         if (detection?.label === 'person') counts.personDetectionCount++;
@@ -250,7 +266,7 @@
     if (record.timestampSourceCounts !== undefined &&
         (!record.timestampSourceCounts || typeof record.timestampSourceCounts !== 'object' ||
          Array.isArray(record.timestampSourceCounts) || stableStringify(record.timestampSourceCounts) !== stableStringify(sources))) invalid();
-    return { counts, sources, previousTime };
+    return { counts, sources, previousTime, trackedFrames, lastTrackedTime };
   }
 
   async function runVideoAnalysis(options) {
@@ -274,13 +290,16 @@
     const effectivePlan = { ...plan, basePlanKey: plan.planKey, planKey: plan.planKey + ':' + processingSignature };
     const checkpointKey = 'checkpoint:' + videoSha256 + ':' + effectivePlan.planKey;
     let checkpoint = await store.get(checkpointKey);
-    if (checkpoint && engine.validateCheckpoint(effectivePlan, videoSha256, checkpoint).valid !== true) {
-      throw new Error('Stored checkpoint does not match this video and processing plan.');
+    if (checkpoint && (checkpoint.key !== checkpointKey || !Array.isArray(checkpoint.completedChunkIndices) ||
+        engine.validateCheckpoint(effectivePlan, videoSha256, checkpoint).valid !== true)) {
+      throw new Error('Stored checkpoint is corrupt or does not match this video and processing plan. Restart or recover this run.');
     }
     if (!checkpoint) checkpoint = engine.createCheckpoint(effectivePlan, videoSha256, []);
     const orderedCompleted = [...checkpoint.completedChunkIndices].sort((a, b) => a - b);
     if (orderedCompleted.some((index, position) => index !== position)) throw new Error('Stored checkpoint chunks are not a contiguous prefix.');
+    if (checkpoint.completedChunkIndices.some((index, position) => index !== orderedCompleted[position])) throw new Error('Stored checkpoint chunks are out of order. Restart or recover this run.');
     if (orderedCompleted.length && !Number.isFinite(checkpoint.lastDecodedTimestampSeconds)) throw new Error('Stored checkpoint is missing its last decoded timestamp.');
+    if (!orderedCompleted.length && checkpoint.lastDecodedTimestampSeconds != null) throw new Error('Empty checkpoint has an unexpected timestamp. Restart or recover this run.');
     if (trackingEngine && checkpoint.completedChunkIndices.length && (checkpoint.trackingEngineVersion !== trackingEngine.version || !checkpoint.trackingState)) throw new Error('The saved run has no compatible tracking checkpoint. Restart this run to build tracklets from the beginning.');
     if (trackingEngine && checkpoint.trackingEngineVersion && checkpoint.trackingEngineVersion !== trackingEngine.version) throw new Error('The saved tracking checkpoint was created by a different tracker version.');
     let trackingState = trackingEngine ? (checkpoint.trackingState ? trackingEngine.restoreState(checkpoint.trackingState) : trackingEngine.createState()) : null;
@@ -291,11 +310,13 @@
     let lastDecodedTimestampSeconds = Number.isFinite(checkpoint.lastDecodedTimestampSeconds) ? checkpoint.lastDecodedTimestampSeconds : null;
     const completedChunks = new Set(checkpoint.completedChunkIndices);
     if (completedChunks.size !== checkpoint.completedChunkIndices.length) throw new Error('Stored checkpoint contains duplicate chunks. Restart or recover this run.');
-    let restoredLastTime = null;
+    let restoredLastTime = null, restoredTrackedFrames = 0, restoredLastTrackedTime = null;
     for (const index of orderedCompleted) {
       const saved = await store.get(makeStorageKey(videoSha256, effectivePlan.planKey, index));
       const validated = validateStoredChunk(saved, engine.getChunk(effectivePlan, index), videoSha256, effectivePlan, video.duration, sourceFrameRate, restoredLastTime);
       restoredLastTime = validated.previousTime;
+      restoredTrackedFrames += validated.trackedFrames;
+      if (validated.lastTrackedTime !== null) restoredLastTrackedTime = validated.lastTrackedTime;
       completedSamples += saved.sampleCount;
       uniqueTimestampSamples += validated.counts.uniqueTimestampSampleCount;
       Object.entries(validated.sources).forEach(([source, count]) => { timestampSourceCounts[source] = (timestampSourceCounts[source] || 0) + count; });
@@ -304,6 +325,11 @@
       ballDetections += validated.counts.ballDetectionCount;
     }
     if (completedChunks.size && restoredLastTime !== lastDecodedTimestampSeconds) throw new Error('Stored checkpoint timestamp does not match its chunks. Restart or recover this run.');
+    if (trackingState?.format === 'soccer-performance-lab-tracklet-state' &&
+        (trackingState.stats.frames !== restoredTrackedFrames || trackingState.stats.detections !== personDetections ||
+         trackingState.lastTimestampSeconds !== restoredLastTrackedTime)) {
+      throw new Error('Stored tracking checkpoint does not match its chunks. Restart or recover this run.');
+    }
     onProgress({ status: 'running', completedSamples, totalSamples, completedChunks: completedChunks.size, totalChunks: plan.chunkCount, coverage: totalSamples ? completedSamples / totalSamples : 0 });
 
     for (const chunkIndex of engine.remainingChunks(effectivePlan, checkpoint)) {
@@ -347,6 +373,7 @@
             coordinateSpace: 'captured-frame-pixels'
           });
           throwIfAborted(signal);
+          if (!validInference(inference ?? null)) throw new Error('Frame inference returned malformed detections. No checkpoint was saved for this chunk.');
           if (trackingEngine && Array.isArray(inference?.detections)) {
             const tracked = trackingEngine.updateState(trackingState, { timestampSeconds: timing.actualTime, detections: inference.detections }, trackingOptions);
             trackingState = tracked.state;

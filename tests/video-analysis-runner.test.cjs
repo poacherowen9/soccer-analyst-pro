@@ -219,6 +219,26 @@ class FakeVideo extends EventTarget {
   await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /contiguous prefix/);
   persistentRecords.set(checkpointEntry[0], { ...originalCheckpoint, lastDecodedTimestampSeconds: null });
   await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /missing its last decoded timestamp/);
+  for (const indices of [[0, 0], [1, 0, 2], [0, 1, 3], [0, 1, 1.5]]) {
+    persistentRecords.set(checkpointEntry[0], { ...originalCheckpoint, completedChunkIndices: indices });
+    await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /checkpoint/i);
+  }
+  persistentRecords.set(checkpointEntry[0], { ...originalCheckpoint, key: 'wrong' });
+  await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /checkpoint/i);
+  const missingIndices = structuredClone(originalCheckpoint);
+  delete missingIndices.completedChunkIndices;
+  persistentRecords.set(checkpointEntry[0], missingIndices);
+  await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /checkpoint is corrupt/);
+  for (const mutate of [
+    state => { state.stats.frames--; },
+    state => { state.stats.detections--; },
+    state => { state.lastTimestampSeconds += 1; }
+  ]) {
+    const changed = structuredClone(originalCheckpoint);
+    mutate(changed.trackingState);
+    persistentRecords.set(checkpointEntry[0], changed);
+    await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /tracking checkpoint does not match/);
+  }
   persistentRecords.set(checkpointEntry[0], originalCheckpoint);
 
   const firstChunkEntry = [...persistentRecords.entries()].find(([, record]) => record.chunkIndex === 0);
@@ -239,11 +259,25 @@ class FakeVideo extends EventTarget {
     ['timestamp source', chunk => { chunk.observations[0].timestampSource = 'unknown'; }],
     ['duplicate marker', chunk => { chunk.observations[1].duplicateDecodedFrame = true; }],
     ['detection shape', chunk => { chunk.observations[0].inference.detections = 'person'; }],
+    ['null detection', chunk => { chunk.observations[0].inference.detections[0] = null; }],
+    ['unsupported label', chunk => { chunk.observations[0].inference.detections[0].label = 'car'; }],
+    ['missing confidence', chunk => { delete chunk.observations[0].inference.detections[0].score; }],
+    ['non-numeric confidence', chunk => { chunk.observations[0].inference.detections[0].score = '0.9'; }],
+    ['non-finite confidence', chunk => { chunk.observations[0].inference.detections[0].score = NaN; }],
+    ['confidence range', chunk => { chunk.observations[0].inference.detections[0].score = 1.1; }],
+    ['missing box', chunk => { delete chunk.observations[0].inference.detections[0].box; }],
+    ['non-finite coordinate', chunk => { chunk.observations[0].inference.detections[0].box.xmin = Infinity; }],
+    ['non-numeric coordinate', chunk => { chunk.observations[0].inference.detections[0].box.xmin = true; }],
+    ['outside box', chunk => { chunk.observations[0].inference.detections[0].box.xmax = 101; }],
+    ['empty box', chunk => { chunk.observations[0].inference.detections[0].box.xmax = 10; }],
     ['unique count', chunk => { chunk.uniqueTimestampSampleCount--; }],
     ['duplicate count', chunk => { chunk.duplicateDecodedSampleCount++; }],
     ['person count', chunk => { chunk.personDetectionCount++; }],
     ['ball count', chunk => { chunk.ballDetectionCount++; }],
-    ['source counts', chunk => { chunk.timestampSourceCounts['video-current-time-fallback']++; }]
+    ['source counts', chunk => { chunk.timestampSourceCounts['video-current-time-fallback']++; }],
+    ['unknown source count', chunk => { chunk.timestampSourceCounts.unknown = 0; }],
+    ['missing source count', chunk => { delete chunk.timestampSourceCounts['video-current-time-fallback']; }],
+    ['null legacy aggregate', chunk => { chunk.personDetectionCount = null; }]
   ];
   for (const [description, corrupt] of corruptions) {
     const changed = structuredClone(originalChunk);
@@ -265,6 +299,24 @@ class FakeVideo extends EventTarget {
   const legacyResult = await runner.runVideoAnalysis(resumeOptions);
   assert.equal(legacyResult.personDetections, 12, 'missing legacy aggregates are reconstructed from observations');
   persistentRecords.set(firstChunkEntry[0], originalChunk);
+
+  const errorRecords = new Map();
+  const errorStore = {
+    async get(key) { return errorRecords.get(key) || null; },
+    async put(record) { errorRecords.set(record.key, structuredClone(record)); }
+  };
+  const errorPlan = planner.createPlan({ durationSeconds: 4, targetFps: 1, chunkSeconds: 5 });
+  const errorOptions = {
+    video: new FakeVideo(4), file, plan: errorPlan, engine: planner, trackingEngine: tracking, store: errorStore, cryptoProvider: webcrypto,
+    captureFrame: async () => ({ width: 640, height: 360 }),
+    inferFrame: async (_frame, p) => [null, { detections: null, error: 'unavailable' }, { detections: [], error: 'failed' }, { detections: [] }][p.sampleIndex]
+  };
+  await runner.runVideoAnalysis(errorOptions);
+  const errorResult = await runner.runVideoAnalysis({ ...errorOptions, video: new FakeVideo(4) });
+  assert.equal(errorResult.processedSamples, 4, 'null, error and empty inference records remain resumable');
+  const malformedStore = { async get() { return null; }, async put() { assert.fail('invalid inference must not be persisted'); } };
+  await assert.rejects(runner.runVideoAnalysis({ ...errorOptions, video: new FakeVideo(4), store: malformedStore,
+    inferFrame: async () => ({ detections: [{ label: 'person' }] }) }), /malformed detections/);
 
   const durationRecords = new Map();
   const durationStore = {
@@ -308,6 +360,24 @@ class FakeVideo extends EventTarget {
   assert.equal(boundaryChunk.observations[0].duplicateDecodedFrame, true);
   assert.ok(!boundarySeen.includes(25), 'a repeated frame across the resume boundary must not be inferred again');
   assert.equal(boundaryResult.uniqueTimestampSamples + boundaryResult.duplicateDecodedSamples, 30);
+  const boundaryOriginal = structuredClone(boundaryChunk);
+  const corruptedBoundary = structuredClone(boundaryChunk);
+  corruptedBoundary.observations[0].duplicateDecodedFrame = false;
+  boundaryRecords.set(boundaryChunk.key, corruptedBoundary);
+  await assert.rejects(runner.runVideoAnalysis({ ...boundaryOptions, video: new BoundaryVideo(6), signal: undefined, onProgress: () => {} }), /chunk 1 is corrupt/);
+  boundaryRecords.set(boundaryChunk.key, boundaryOriginal);
+  const boundaryCheckpoint = [...boundaryRecords.values()].find(record => record.key.startsWith('checkpoint:'));
+  const boundaryCheckpointOriginal = structuredClone(boundaryCheckpoint);
+  const nearDuplicateChunk = structuredClone(boundaryOriginal);
+  nearDuplicateChunk.observations.at(-1).decodedTimestampSeconds -= .00005;
+  boundaryRecords.set(boundaryChunk.key, nearDuplicateChunk);
+  await runner.runVideoAnalysis({ ...boundaryOptions, video: new BoundaryVideo(6), signal: undefined, onProgress: () => {} });
+  boundaryCheckpoint.lastDecodedTimestampSeconds = nearDuplicateChunk.observations.at(-1).decodedTimestampSeconds;
+  assert.notEqual(boundaryCheckpoint.lastDecodedTimestampSeconds, boundaryCheckpointOriginal.lastDecodedTimestampSeconds);
+  boundaryRecords.set(boundaryCheckpoint.key, boundaryCheckpoint);
+  await assert.rejects(runner.runVideoAnalysis({ ...boundaryOptions, video: new BoundaryVideo(6), signal: undefined, onProgress: () => {} }), /timestamp does not match/);
+  boundaryRecords.set(boundaryCheckpoint.key, boundaryCheckpointOriginal);
+  boundaryRecords.set(boundaryChunk.key, boundaryOriginal);
 
   for (const failCheckpoint of [false, true]) {
     const records = new Map();

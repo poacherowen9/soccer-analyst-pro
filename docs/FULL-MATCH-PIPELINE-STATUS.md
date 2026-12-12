@@ -33,6 +33,8 @@ Status: **experimental engineering implementation; not a validated football-anal
 
 The browser stores chunk detection output and checkpoint metadata in IndexedDB under the application origin, in separate transactions. A chunk written without its checkpoint is reprocessed and overwritten on resume. Noncontiguous or incomplete checkpoints are rejected. Coach-reviewed tracklet-to-roster links are stored separately in localStorage and are included in the exported tracklet report. Resuming requires reselecting the same video content and settings and starting again; there is no stored-run browser. Reports are rebuilt only after the run is resumed/completed, and the JSON summary does not export individual frame detections. The effective plan key includes a processing signature; if any settings differ, the old checkpoint is not reused. Browser storage quotas vary by device; a quota error stops the job rather than silently discarding data. Clearing site data may delete local analysis records.
 
+On resume, chunk observations, normalized person/ball detection boxes, counts and tracker checkpoint totals are checked for consistency. Missing legacy aggregate fields are rebuilt from observations; inconsistent or malformed records require recovery or a restart. Null and error-shaped inference results remain distinct from detections. Custom adapters must return supported labels, finite scores and normalized boxes or the current chunk is not committed.
+
 ## Automated test coverage
 
 The CI workflow checks browser script syntax and runs deterministic tests for:
