@@ -149,4 +149,12 @@ Audit snapshot: 2026-12-12.
 
 ## Status
 
+The opposition report action buttons now use delegated listeners and escaped data attributes; match, player, and opposition IDs in the affected option templates are escaped. Match scores are escaped in the overview, match list, match report, matchday preview, and coach pack. These changes also protect those contexts when data comes from localStorage rather than backup restore.
+
+The player self-assessment page's `renderSkills` template uses only fixed strings returned by `skillsFor` and numeric indices; the selected position is used solely to choose a fixed list. Its exported self-assessment data is a separate input to the main application and still requires an end-to-end context review.
+
+This inventory remains a discovery list, not a completed source-by-source or context-by-context audit. Other rendering paths and per-record backup field types still need review and tests; the changes above do not establish that the workspace is free of DOM injection.
+
+Development-plan coach and player ratings, including rating history, are escaped in the workspace renderer. The backup validator does not yet enforce their numeric types. Treat imported backups and existing localStorage data as untrusted until the remaining sinks and field types have been reviewed.
+
 This is a discovery inventory only. No sink is marked safe solely by appearing here. Issue #70 tracks the full context-aware review, remediation and regression coverage. Keep it open until each occurrence and related HTML-template construction path has a documented disposition.
