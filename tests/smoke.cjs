@@ -1670,6 +1670,34 @@ const fs = require('fs');
   await page.locator('#exportSkillCornerOpenData').click();
   if(!(await page.locator('#skillCornerOpenDataStatus').innerText()).includes('No matching players'))throw new Error('SkillCorner empty-filter export did not provide a useful message');
   await page.locator('#skillCornerSearch').fill('');
+  await page.route('https://raw.githubusercontent.com/hudl/open-data/master/data/**',route=>{
+    const url=route.request().url();
+    if(url.endsWith('/competitions.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
+      {competition_id:2,competition_name:'Test League',country_name:'England',season_id:27,season_name:'2024/2025'},
+      {competition_id:2,competition_name:'Test League',country_name:'England',season_id:26,season_name:'2023/2024'}
+    ])});
+    if(url.endsWith('/matches/2/27.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
+      {match_id:123,match_date:'2025-01-01',competition:{name:'Test League'},season:{name:'2024/2025'},home_team:{home_team_name:'Home FC'},away_team:{away_team_name:'Away FC'},home_score:2,away_score:1}
+    ])});
+    if(url.endsWith('/events/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
+      {index:1,minute:2,second:5,type:{name:'Pass'},team:{name:'Home FC'},player:{name:'Home Mid'},pass:{}},
+      {index:2,minute:8,second:12,type:{name:'Shot'},team:{name:'Home FC'},player:{name:'Home Striker'},shot:{statsbomb_xg:0.35,outcome:{name:'Goal'}}},
+      {index:3,minute:20,second:1,type:{name:'Pressure'},team:{name:'Away FC'},player:{name:'Away Forward'}},
+      {index:4,minute:24,second:10,type:{name:'Pass'},team:{name:'Away FC'},player:{name:'Away Mid'},pass:{outcome:{name:'Incomplete'}}}
+    ])});
+    if(url.endsWith('/lineups/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{team_name:'Home FC',lineup:[{player_name:'Home Mid'}]},{team_name:'Away FC',lineup:[{player_name:'Away Mid'}]}])});
+    return route.fulfill({status:404,body:'not found'});
+  });
+  await page.locator('#loadStatsBombCompetitions').click();
+  await page.waitForFunction(()=>document.querySelector('#statsBombCompetition')?.options.length===2);
+  await page.locator('#statsBombCompetition').selectOption('2');
+  await page.locator('#statsBombSeason').selectOption('27');
+  await page.waitForFunction(()=>document.querySelector('#statsBombMatch')?.options.length===2);
+  await page.locator('#statsBombMatch').selectOption('123');
+  await page.locator('#loadStatsBombMatch').click();
+  await page.waitForFunction(()=>document.querySelector('#statsBombResults')?.innerText.includes('Home FC vs Away FC'));
+  const statsBombText=await page.locator('#statsBombResults').innerText();
+  if(!statsBombText.includes('0.35')||!statsBombText.includes('Home Striker')||!statsBombText.includes('Away Forward')||!statsBombText.includes('4 events'))throw new Error('StatsBomb Open Data event analysis failed: '+statsBombText.slice(0,1200));
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if (!saved.players.length || !saved.prospects.length || !saved.matches.length || !saved.events.length || !saved.training.length) {
     throw new Error('One or more records did not survive a page reload');
