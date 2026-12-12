@@ -66,7 +66,7 @@ const fs = require('fs');
   await page.locator('#modalSave').click();
   await page.locator('#developmentPlans').getByText('Scanning before receiving').waitFor();
   await page.locator('[data-page="video"]').click();
-  const eventActionSafety=await page.evaluate(()=>{const id=`qa'"><img src=x onerror=window.__eventXss=1>`;db.events.push({id,sec:7,type:'QA event',team:"Men's",player:db.players[0]?.id||'',assist:'',outcome:'Test',period:'1',phase:'Open play',zone:'Middle',matchId:'',notes:'Synthetic event action test'});renderEvents();const buttons=Array.from(document.querySelectorAll('#events button'));return {images:document.querySelectorAll('#events img').length,inlineHandlers:buttons.filter(b=>b.hasAttribute('onclick')).length,recordId:buttons[buttons.length-1]?.dataset.recordId,id}});
+  const eventActionSafety=await page.evaluate(()=>{const id=`qa'"><img src=x onerror=window.__eventXss=1>`;db.events.push({id,sec:999999999,type:'QA event',team:"Men's",player:db.players[0]?.id||'',assist:'',outcome:'Test',period:'1',phase:'Open play',zone:'Middle',matchId:'',notes:'Synthetic event action test'});renderEvents();const buttons=Array.from(document.querySelectorAll('#events button'));return {images:document.querySelectorAll('#events img').length,inlineHandlers:buttons.filter(b=>b.hasAttribute('onclick')).length,recordId:buttons[buttons.length-1]?.dataset.recordId,id}});
   if(eventActionSafety.images!==0||eventActionSafety.inlineHandlers!==0||eventActionSafety.recordId!==eventActionSafety.id)throw new Error('Event record IDs were not safely rendered: '+JSON.stringify(eventActionSafety));
   page.once('dialog',dialog=>dialog.accept());
   await page.locator('#events [data-event-action="delete"]').last().click();
