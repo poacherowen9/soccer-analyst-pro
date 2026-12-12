@@ -8,6 +8,32 @@ const fs = require('fs');
   await page.route('https://www.youtube.com/iframe_api', route => route.fulfill({contentType:'application/javascript',body:`window.YT={Player:function(id,opts){let t=75;this.getCurrentTime=()=>t;this.seekTo=v=>{t=v};this.destroy=()=>{};setTimeout(()=>opts.events.onReady(),0)}};`}));
   await page.route('https://player.vimeo.com/api/player.js', route => route.fulfill({contentType:'application/javascript',body:`window.Vimeo={Player:function(){let t=42,handlers={};this.on=(name,fn)=>{handlers[name]=fn;if(name==='loaded')setTimeout(fn,0)};this.getCurrentTime=()=>Promise.resolve(t);this.setCurrentTime=v=>{t=v;return Promise.resolve({seconds:t})};this.unload=()=>Promise.resolve();setTimeout(()=>handlers.timeupdate&&handlers.timeupdate({seconds:t}),0)}};`}));
   await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
+  const matchScoreSafety=await page.evaluate(()=>{
+    const match={id:'score-safety',date:'2026-12-12',team:"Men's",opponent:'QA & Unicode ⚽',competition:'QA',for:`<img src=x onerror="window.__scoreXss=1">`,against:`<svg onload="window.__scoreXss=1"></svg>`};
+    db.matches.unshift(match);
+    const inspect=()=>{
+      render();
+      $('reportMatch').value=match.id;
+      $('makeReport').click();
+      $('mdMatch').value=match.id;
+      renderMatchdaySummary();
+      $('coachPackType').value='team';
+      $('coachPackMatch').value=match.id;
+      buildCoachPack();
+      return ['recent','matches','report','mdSummary','coachPackOutput'].map(id=>({id,text:$(id).textContent,active:$(id).querySelectorAll('img,svg').length}));
+    };
+    const hostile=inspect();
+    match.for=2;match.against=1;
+    const normal=inspect();
+    db.matches.shift();
+    render();
+    $('report').textContent='';
+    $('coachPackOutput').textContent='';
+    return {hostile,normal,executed:window.__scoreXss===1};
+  });
+  for(const view of matchScoreSafety.hostile)if(view.active||!view.text.includes('<img src=x onerror="window.__scoreXss=1">')||!view.text.includes('<svg onload="window.__scoreXss=1"></svg>'))throw new Error('Match score was not rendered as text in '+view.id+': '+JSON.stringify(view));
+  for(const view of matchScoreSafety.normal)if(!view.text.includes('2 - 1'))throw new Error('Normal match score did not render in '+view.id);
+  if(matchScoreSafety.executed)throw new Error('Match score payload executed');
   const formationQa=await page.evaluate(()=>{
     const options=Array.from(document.querySelectorAll('#formation option')).map(o=>o.value||o.textContent);
     return {count:options.length,invalid:options.filter(name=>positions(name).length!==11),names:options};
