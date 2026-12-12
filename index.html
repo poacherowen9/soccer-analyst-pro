@@ -728,8 +728,9 @@ function trackletRelinkCandidates(track,allTracks=window.splDetectionTracks||[])
   os.sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
   const first=os[0],gap=Number(first.timestampSeconds)-Number(last.timestampSeconds);
   if(!Number.isFinite(gap)||gap<=0||gap>12||!validBox(first.boxPercent))return null;
-  const firstFrame=Number(first.frameIndex),lastFrame=Number(last.frameIndex);
-  if(Number.isFinite(firstFrame)&&Number.isFinite(lastFrame)&&firstFrame<=lastFrame)return null;
+  const hasFrameIndex=o=>o&&o.frameIndex!==null&&o.frameIndex!==undefined&&String(o.frameIndex).trim()!==''&&Number.isInteger(Number(o.frameIndex));
+  const firstFrame=hasFrameIndex(first)?Number(first.frameIndex):null,lastFrame=hasFrameIndex(last)?Number(last.frameIndex):null;
+  if(firstFrame!==null&&lastFrame!==null&&firstFrame<=lastFrame)return null;
   const otherRole=window.splTrackletRoles?.[other.id]||other.role;
   if(!compatibleTrackletRole(currentRole,otherRole))return null;
   const otherPlayer=window.splTrackletAssignments?.[other.id];
