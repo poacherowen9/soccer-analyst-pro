@@ -101,6 +101,11 @@
     if(!record||record.type!=='spl-player-match-performance'||record.version!==1||typeof record.playerName!=='string'||!record.playerName.trim())throw new Error('Invalid player performance record.');
     const expected=record.indicators===undefined?evaluate({role:record.role,ratings:record.ratings}):evaluateIndicators(record.role,record.indicators);
     if(record.indicators!==undefined&&(!record.ratings||DOMAINS.some(k=>record.ratings[k]!==expected.ratings[k])))throw new Error('Stored domain ratings do not match the indicator observations.');
+    if(record.indicatorEvidence!==undefined){
+      if(record.indicators===undefined||!record.indicatorEvidence||typeof record.indicatorEvidence!=='object'||Array.isArray(record.indicatorEvidence))throw new Error('Indicator evidence must be an object associated with indicator observations.');
+      const keys=DOMAINS.flatMap(k=>INDICATORS[record.role][k].map((_,i)=>k+(i+1)));
+      if(Object.entries(record.indicatorEvidence).some(([k,v])=>!keys.includes(k)||typeof v!=='string'||v.length>500))throw new Error('Indicator evidence must contain known indicators and text no longer than 500 characters.');
+    }
     if(!record.evaluation||!Number.isFinite(Number(record.evaluation.rating))||Number(record.evaluation.rating)!==expected.rating)throw new Error('Stored match rating does not match the supplied domain ratings.');
     if(typeof record.opponent!=='string'||!record.opponent.trim()||typeof record.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(record.date))throw new Error('Match details are missing or invalid.');
     const parts=record.date.split('-').map(Number),calendarDate=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));

@@ -49,6 +49,10 @@ assert.throws(()=>engine.evaluateIndicators('striker',{attacking1:0}),/1 to 10/i
 assert.throws(()=>engine.evaluateIndicators('striker',{unknown:5}),/unknown indicator/i);
 const indicatorRecord={...valid,role:'centreback',indicators:observations,ratings:partial.ratings,evaluation:partial};
 assert.equal(engine.validateRecord(indicatorRecord),true);
+assert.equal(engine.validateRecord({...indicatorRecord,indicatorEvidence:{technical1:'12:34 — pass under pressure'}}),true);
+assert.throws(()=>engine.validateRecord({...indicatorRecord,indicatorEvidence:{unknown:'example'}}),/indicator evidence/i);
+assert.throws(()=>engine.validateRecord({...indicatorRecord,indicatorEvidence:{technical1:'x'.repeat(501)}}),/indicator evidence/i);
+assert.throws(()=>engine.validateRecord({...valid,indicatorEvidence:{technical1:'example'}}),/indicator evidence/i);
 assert.throws(()=>engine.validateRecord({...indicatorRecord,ratings:{...partial.ratings,tactical:0}}),/do not match/i);
 assert.throws(()=>engine.validateRecord({...indicatorRecord,evaluation:{rating:10}}),/does not match/i);
 console.log('Player performance engine tests passed.');

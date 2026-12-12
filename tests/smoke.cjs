@@ -1983,12 +1983,14 @@ const fs = require('fs');
     if(!/Not observed/.test(await page.locator('#legend').textContent())||await page.locator('#radar circle').count()!==1)throw new Error('Missing domains were plotted or hidden for '+role);
   }
   await page.locator('#goals').fill('3');
+  await page.locator('#evidence-technical1').fill('12:34 — controlled first touch');
   if(await page.locator('#result').isVisible())throw new Error('Changed input left a stale evaluation visible');
   await page.locator('#evaluate').click();
   if(!/8\.0/.test(await page.locator('#overallRating').textContent()))throw new Error('Raw statistics changed the coach rating');
+  if(!(await page.locator('#indicatorEvidenceOutput').textContent()).includes('12:34 — controlled first touch'))throw new Error('Indicator evidence was not shown in the report');
   await page.locator('#saveEvaluation').click();
   const savedPerformance=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-player-performance-v1')));
-  if(savedPerformance[0].ratings.tactical!==null||savedPerformance[0].indicators.technical2!==null)throw new Error('Missing observations were not retained as unavailable');
+  if(savedPerformance[0].ratings.tactical!==null||savedPerformance[0].indicators.technical2!==null||savedPerformance[0].indicatorEvidence.technical1!=='12:34 — controlled first touch')throw new Error('Missing observations or linked evidence were not retained');
   const legacy=await page.evaluate(()=>{const ratings=Object.fromEntries(window.SPLPlayerPerformance.DOMAINS.map(k=>[k,7]));return {type:'spl-player-match-performance',version:1,id:'legacy-test',playerName:'Legacy Test',role:'midfielder',opponent:'Test FC',date:'2026-12-12',ratings,evaluation:window.SPLPlayerPerformance.evaluate({role:'midfielder',ratings})};});
   await page.locator('#importHistoryFile').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('1 evaluation(s) imported'));
