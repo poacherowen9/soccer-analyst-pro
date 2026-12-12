@@ -111,6 +111,17 @@ const fs = require('node:fs/promises');
         else render = window.originalRender;
       }, failure);
     }
+    await page.evaluate(() => {
+      window.originalGetItem = Storage.prototype.getItem;
+      Storage.prototype.getItem = function(key) {
+        if (key === 'spl-workspace-v1') throw new DOMException('Read unavailable', 'SecurityError');
+        return window.originalGetItem.call(this, key);
+      };
+    });
+    assert.match(await restore(page, replacement), /Backup restored/, 'restore should not depend on reading storage before writing');
+    await page.evaluate(() => { Storage.prototype.getItem = window.originalGetItem; });
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem(KEY)).players), replacement.players);
+    assert.match(await restore(page, backup), /Backup restored/);
     for (const bad of [
       JSON.parse('{"futureCollection":{"__proto__":{"polluted":true}}}'),
       { futureCollection: [{ src: 'javascript:alert(1)' }] },
@@ -159,6 +170,7 @@ const fs = require('node:fs/promises');
     assert.match(await unavailablePage.locator('#workspaceRecoveryNotice').innerText(), /storage could not be read/i);
     assert.equal(await unavailablePage.evaluate(() => save()), false);
     assert.equal(await unavailablePage.locator('#workspaceRecoveryNotice button').first().isDisabled(), true);
+    assert.equal(await unavailablePage.locator('#workspaceRecoveryNotice button').nth(1).isDisabled(), true);
     await unavailableContext.close();
     console.log('Workspace recovery browser tests passed.');
   } finally {

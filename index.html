@@ -210,7 +210,6 @@ let db=(()=>{
 const $=id=>document.getElementById(id),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),save=()=>{if(workspaceRecovery){showWorkspaceRecovery();return false}try{localStorage.setItem(KEY,JSON.stringify(db));render();$('storageWarning')?.remove();return true}catch(e){let n=$('storageWarning');if(!n){n=document.createElement('div');n.id='storageWarning';n.className='notice';document.querySelector('.content').prepend(n)}n.textContent='Browser storage is full or unavailable. Export a backup and remove large data such as unused records or videos.';console.error(e);return false}},fmt=s=>{s=Math.floor(s||0);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};const shotX=e=>e.shotX??e.x,shotY=e=>e.shotY??e.y;
 function commitWorkspace(next){
  const previous=db;
- localStorage.getItem(KEY);
  try{db=next;render();localStorage.setItem(KEY,JSON.stringify(next))}
  catch(e){db=previous;try{render()}catch(renderError){console.error(renderError)}throw e}
  workspaceRecovery=null;$('workspaceRecoveryNotice')?.remove();$('storageWarning')?.remove();
@@ -222,7 +221,7 @@ function showWorkspaceRecovery(){
  const detail=document.createElement('p');detail.textContent=workspaceRecovery.reason+(workspaceRecovery.unavailable?' Saving is blocked until storage can be read.':' Your original saved data has been preserved. Changes are temporarily blocked so it cannot be overwritten.');
  const exportButton=document.createElement('button');exportButton.type='button';exportButton.textContent='Download original saved data';exportButton.disabled=workspaceRecovery.unavailable;
  exportButton.addEventListener('click',()=>{const blob=new Blob([rawStoredWorkspace],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='soccer-performance-lab-recovery-raw.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
- const resetButton=document.createElement('button');resetButton.type='button';resetButton.textContent='Reset workspace after backup';
+ const resetButton=document.createElement('button');resetButton.type='button';resetButton.textContent='Reset workspace after backup';resetButton.disabled=workspaceRecovery.unavailable;
  resetButton.addEventListener('click',()=>{if(!confirm('Reset the workspace? First download the original saved data if you may need it. This replaces the current saved workspace with an empty one.'))return;try{commitWorkspace(blank())}catch(e){detail.textContent='Could not reset the workspace. The saved data remains unchanged.';console.error(e)}});
  n.append(heading,detail,exportButton,resetButton);(document.querySelector('.content')||document.body).prepend(n)
 }if(workspaceRecovery)showWorkspaceRecovery();
