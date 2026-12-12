@@ -68,6 +68,24 @@ class FakeVideo extends EventTarget {
   assert.ok(seen.every(item => item.coordinateSpace === 'captured-frame-pixels'));
   assert.ok(progress.some(item => item.status === 'complete'));
 
+  const ambiguousRecords = new Map();
+  const ambiguousPlan = planner.createPlan({ durationSeconds: 2, targetFps: 1, chunkSeconds: 5 });
+  const ambiguousResult = await runner.runVideoAnalysis({
+    video: new FakeVideo(2), file, plan: ambiguousPlan, engine: planner, trackingEngine: tracking,
+    store: { async get(key) { return ambiguousRecords.get(key) || null; }, async put(record) { ambiguousRecords.set(record.key, structuredClone(record)); } },
+    cryptoProvider: webcrypto, signal: undefined,
+    captureFrame: async () => ({ width: 1920, height: 1080 }),
+    inferFrame: async (_frame, provenance) => ({ detections: [
+      { label: 'person', score: .95, box: { xmin: 30, ymin: 10, xmax: 40, ymax: 40 } },
+      { label: 'person', score: .95, box: { xmin: 30, ymin: 10, xmax: 40, ymax: 40 } }
+    ] })
+  });
+  assert.equal(ambiguousResult.trackletMetrics.ambiguousAssociationRate, .5,
+    'match-level ambiguity rate must use ambiguous valid-person detections, not unavailable per-track rates');
+  assert.equal(ambiguousResult.trackletMetrics.ambiguousAssociationRateScope, 'match_level_valid_person_detections');
+  assert.ok(ambiguousResult.tracklets.every(track => track.ambiguousRate === null),
+    'unattributable per-track ambiguity must remain unavailable rather than being converted to zero');
+
   const repeated = await runner.runVideoAnalysis(options);
   assert.equal(repeated.status, 'complete');
   assert.equal(repeated.personDetections, 2);
