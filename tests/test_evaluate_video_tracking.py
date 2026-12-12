@@ -103,6 +103,33 @@ class VideoEvaluationTests(unittest.TestCase):
         self.assertEqual(result["reacquisition_id_changes"], 1)
         self.assertEqual(result["identity_switches"], 1)
 
+    def test_departure_reentry_and_substitution_do_not_prove_identity(self):
+        reference = {"frames": [
+            {"timestampSeconds": 0, "objects": [person("outgoing")]},
+            {"timestampSeconds": 1, "objects": []},
+            {"timestampSeconds": 2, "objects": [person("outgoing")]},
+            {"timestampSeconds": 3, "objects": [person("incoming")]},
+            {"timestampSeconds": 4, "objects": [person("incoming")]},
+        ]}
+        prediction = {"format": "soccer-performance-lab-frame-detections", "version": 1,
+                      "frames": [
+                          {"timestampSeconds": 0, "detections": [detection("T1")]},
+                          {"timestampSeconds": 1, "detections": []},
+                          {"timestampSeconds": 2, "detections": [detection("T2")]},
+                          {"timestampSeconds": 3, "detections": [detection("T2")]},
+                          {"timestampSeconds": 4, "detections": [detection("T3")]},
+                      ]}
+        result = evaluator.evaluate(reference, prediction, .5)["person_tracking"]
+        self.assertEqual(result["fragmentations"], 0)
+        self.assertEqual(result["reacquisition_id_changes"], 0)
+        self.assertEqual(result["identity_switches"], 1)
+
+    def test_overlapping_detections_cannot_share_a_tracklet_id(self):
+        reference, prediction = sample()
+        prediction["frames"][0]["detections"][1]["trackletId"] = "T1"
+        with self.assertRaisesRegex(ValueError, "unique"):
+            evaluator.evaluate(reference, prediction, .5)
+
     def test_no_track_or_camera_evidence_is_not_perfect(self):
         reference, prediction = sample()
         for frame in prediction["frames"]:
@@ -160,6 +187,9 @@ class VideoEvaluationTests(unittest.TestCase):
             self.assertEqual(output["split"], "test")
             self.assertEqual(output["provenance"]["video_sha256"], "a" * 64)
             self.assertEqual(len(output["input_hashes"]["annotations_sha256"]), 64)
+            self.assertEqual(output["person_tracking"]["identity_switches"], 1)
+            self.assertEqual(output["person_tracking"]["fragmentations"], 1)
+            self.assertEqual(output["person_tracking"]["reacquisition_id_changes"], 1)
             manifest.write_text(json.dumps({"matches": [entry, {**entry, "split": "train"}]}), encoding="utf-8")
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
