@@ -1912,7 +1912,9 @@ const fs = require('fs');
   const afterOversizedRestore=await page.evaluate(()=>localStorage.getItem('spl-workspace-v1'));
   if(afterOversizedRestore!==beforeInvalidRestore)throw new Error('Oversized backup changed the saved workspace');
   await page.locator('#restoreFile').setInputFiles({name:'restore-original.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...backupSecurityBaseline,schemaVersion:1}))});
+  page.once('dialog',dialog=>dialog.accept());
   await page.locator('#restore').click();
+  await page.waitForFunction(name=>{try{return JSON.parse(localStorage.getItem('spl-workspace-v1'))?.players?.[0]?.name===name}catch{return false}},backupSecurityBaseline.players[0].name);
   const restoredBaseline=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if(restoredBaseline.players[0].name!==backupSecurityBaseline.players[0].name)throw new Error('Valid backup restore failed after security tests');
 
