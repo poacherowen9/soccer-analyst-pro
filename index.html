@@ -2585,7 +2585,7 @@ function renderFullMatchTrackletTable(tracklets){
  summary.textContent='Anonymous tracklet metrics ('+list.length+')';
  if(!list.length)return;
  const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;font-size:11px;min-width:760px';
- const headers=['Tracklet','First → last','Observations','Coverage (s)','Mean confidence','Ambiguous','Path (image-% points)','Avg speed (image-%/s)','Coach-reviewed roster link'];
+ const headers=['Tracklet','First → last','Observations','Coverage (s)','Mean confidence','Ambiguous','Path (image-% points)','Avg speed (image-%/s)','Camera motion compensation','Coach-reviewed roster link'];
  const head=document.createElement('thead'),headRow=document.createElement('tr');
  headers.forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='position:sticky;top:0;background:#f3f6fa;text-align:left;padding:7px;border-bottom:1px solid #dce3ed';headRow.appendChild(th)});
  head.appendChild(headRow);table.appendChild(head);
@@ -2599,7 +2599,8 @@ function renderFullMatchTrackletTable(tracklets){
    (Number(track.meanConfidence||0)*100).toFixed(0)+'%',
    (Number(track.ambiguousRate||0)*100).toFixed(1)+'%',
    Number(track.pathLengthPercent||0).toFixed(1),
-   Number.isFinite(track.averageSpeedPercentPerSecond)?track.averageSpeedPercentPerSecond.toFixed(2):'n/a'
+   Number.isFinite(track.averageSpeedPercentPerSecond)?track.averageSpeedPercentPerSecond.toFixed(2):'n/a',
+   track.cameraMotionCompensated?'Applied':'Not applied'
   ];
   values.forEach(value=>{const cell=document.createElement('td');cell.textContent=String(value);cell.style.cssText='padding:7px;border-bottom:1px solid #edf0f4;white-space:nowrap';row.appendChild(cell)});
   const linkCell=document.createElement('td'),select=document.createElement('select'),saveButton=document.createElement('button'),status=document.createElement('span'),assignmentKey=[splFullMatchLastRun.videoSha256,splFullMatchLastRun.planKey,track.id].join(':');
