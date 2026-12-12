@@ -1789,6 +1789,7 @@ function parseCSV(text){let rows=[],row=[],field='',quoted=false;for(let i=0;i<t
 function renderSkillCornerOpenData(){
  const root=$('skillCornerOpenDataResults');if(!root)return;
  const data=db.skillCornerOpenData;
+ const exportButton=$('exportSkillCornerOpenData');if(exportButton)exportButton.disabled=!data?.players?.length;
  if(!data?.players?.length){root.innerHTML='<div class="empty">Load the public sample to explore player-level physical and tactical metrics.</div>';return}
  const q=($('skillCornerSearch')?.value||'').trim().toLowerCase();
  const filtered=data.players.filter(p=>[p.name,p.team,p.position].join(' ').toLowerCase().includes(q));
@@ -1803,8 +1804,8 @@ function exportSkillCornerOpenData(){
  const headers=['player_id','player','team','position_group','matches','average_minutes','average_distance_m','average_hsr_m','average_sprint_distance_m','average_sprints','psv99','pass_completion_pct','line_break_attempts_per_30_tip_minutes','off_ball_runs'];
  const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const rows=players.map(p=>[p.id,p.name,p.team,p.position,p.matches,p.minutes,p.distance,p.hsr,p.sprint,p.sprints,p.psv99,p.passPct,p.linebreaks,p.offBallRuns]);
- const csv=[headers,...rows].map(row=>row.map(cell).join(',')).join('\\r\\n');
- const blob=new Blob(['\\uFEFF',csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+ const csv=[headers,...rows].map(row=>row.map(cell).join(',')).join('\r\n');
+ const blob=new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');
  link.href=url;link.download='skillcorner-'+String(data.season||'season').replace(/[^a-z0-9_-]/gi,'-')+'-filtered.csv';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  $('skillCornerOpenDataStatus').textContent='Exported '+players.length+' filtered player rows as CSV.';
 }
