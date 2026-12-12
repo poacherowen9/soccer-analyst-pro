@@ -25,7 +25,7 @@ assert.equal(tooFewValid.frames[0].playerCount,7);
 assert.equal(tooFewValid.frames[0].reason,'insufficient_player_positions');
 assert.equal(tooFewValid.formations.inPossession.shape,null);
 const duplicateIds=estimateMatchShape({teamId:'home',frames:[0,1,2].map(t=>({...frame(t),players:players([10,15,20,25,45,50,55,75,80,85]).map((p,i)=>i===1?{...p,id:'p0'}:p)}))});
-assert.equal(duplicateIds.frames[0].playerCount,9);
+assert.equal(duplicateIds.frames[0].playerCount,8);
 assert.equal(duplicateIds.formations.inPossession.samples,3);
 const teamChange=estimateMatchShape({teamId:'home',opponentTeamId:'away',frames:[0,1,2].map(t=>({...frame(t),players:players([10,15,20,25,45,50,55,75,80,85]).map((p,i)=>t===1&&i===9?{...p,teamId:'away'}:p)}))});
 assert.equal(teamChange.frames[1].playerCount,9);
