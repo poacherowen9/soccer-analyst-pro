@@ -181,7 +181,10 @@ const fs = require('fs');
     return{separated:separated?.formation,source:separated?.goalkeeperSource,gap:separated?.goalkeeperDepthGap,overlapping:!!overlapping,labelled:labelled?.formation,duplicate:!!duplicate,reversed:reversed?.formation};
   });
   if(goalkeeperSafetyQa.separated!=='4-4-2'||goalkeeperSafetyQa.source!=='deepest-isolated-player'||goalkeeperSafetyQa.gap<4||goalkeeperSafetyQa.overlapping||goalkeeperSafetyQa.labelled!=='4-4-2'||goalkeeperSafetyQa.duplicate||goalkeeperSafetyQa.reversed!=='4-4-2')throw new Error('Formation inference did not conservatively identify the goalkeeper, reject ambiguous keeper candidates, or respect opponent attack direction: '+JSON.stringify(goalkeeperSafetyQa));
+  const stableBreakQa=await page.evaluate(()=>summarizeStableFormationRuns([{timestamp:0,phase:'In possession',formation:'4-3-3'},{timestamp:5,phase:'In possession',formation:'4-3-3'},{timestamp:10,phase:'In possession',formation:'4-3-3'},{timestamp:15,phase:'In possession',formation:null},{timestamp:20,phase:'In possession',formation:'4-3-3'},{timestamp:25,phase:'In possession',formation:'4-3-3'}]));
+  if(stableBreakQa.stableFrames!==3||stableBreakQa.episodes!==1||stableBreakQa.transientFrames!==2)throw new Error('Invalid tracking frames did not break a persistent formation run: '+JSON.stringify(stableBreakQa));
   const stableFormationQa=await page.evaluate(()=>{
+    document.querySelector('#trackingAttackDirection').value='up';
     const summarize=summarizeStableFormationRuns;
     const rows=[
       {timestamp:0,phase:'In possession',formation:'4-3-3'},

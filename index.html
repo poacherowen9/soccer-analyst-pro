@@ -268,9 +268,9 @@ function inferTrackingFormation(players,team){
  return valid?{formation:lines.join('-'),lines,keeperLabel:keeper.label,goalkeeperSource:marked.length?'role-or-label':'deepest-isolated-player',goalkeeperDepthGap:Number(keeperDepthGap.toFixed(1))}:null
 }
 function summarizeStableFormationRuns(observations){
- const ordered=(observations||[]).filter(o=>Number.isFinite(Number(o.timestamp))&&o.phase&&o.formation).slice().sort((a,b)=>a.timestamp-b.timestamp);
+ const ordered=(observations||[]).filter(o=>Number.isFinite(Number(o.timestamp))&&o.phase).slice().sort((a,b)=>a.timestamp-b.timestamp);
  const runs=[];let current=[];
- ordered.forEach(o=>{const last=current[current.length-1];if(!last||last.phase!==o.phase||last.formation!==o.formation||Number(o.timestamp)-Number(last.timestamp)>30){if(current.length)runs.push(current);current=[o]}else current.push(o)});
+ ordered.forEach(o=>{if(!o.formation){if(current.length)runs.push(current);current=[];return}const last=current[current.length-1];if(!last||last.phase!==o.phase||last.formation!==o.formation||Number(o.timestamp)-Number(last.timestamp)>30){if(current.length)runs.push(current);current=[o]}else current.push(o)});
  if(current.length)runs.push(current);
  const stable=runs.filter(run=>run.length>=3);
  return {stableFrames:stable.reduce((n,run)=>n+run.length,0),episodes:stable.length,transientFrames:runs.filter(run=>run.length<3).reduce((n,run)=>n+run.length,0),runs:stable.map(run=>({phase:run[0].phase,formation:run[0].formation,frames:run.length,start:Number(run[0].timestamp),end:Number(run[run.length-1].timestamp)}))};
@@ -288,14 +288,15 @@ function analyzeTrackingData(){
   const seen=new Set();
   teamNames.forEach(team=>frameTeamPlayers(f,team).forEach(p=>{const x=Number(p.x),y=Number(p.y);teamPositionSamples[team].push({timestamp:Number(f.timestamp),x,y});const rawId=p.id===null||p.id===undefined?'':String(p.id).trim();if(!rawId){unidentifiedPositionObservations++;return}const key=team+':'+rawId;if(seen.has(key))return;seen.add(key);observations++;if(!tracks.has(key))tracks.set(key,[]);tracks.get(key).push({timestamp:Number(f.timestamp),x,y,label:p.label})}));
   teamNames.forEach(team=>{
-   const ps=frameTeamPlayers(f,team);
+   const ps=frameTeamPlayers(f,team),estimated=f.possessionSource==='ball-proximity-estimate',phase=f.possessionTeam==='ours'||f.possessionTeam==='opp'?(team===f.possessionTeam?(estimated?'Estimated in possession':'In possession'):(estimated?'Estimated out of possession':'Out of possession')):'Phase not supplied',shape=ps.length===11?inferTrackingFormation(ps,team):null;
+   shapeTimeline[team].push({timestamp:Number(f.timestamp),phase,formation:shape?.formation||null});
    coverage[team].withPositions+=ps.length?1:0;coverage[team].players+=ps.length;if(ps.length===11)coverage[team].exact11++;else if(ps.length<11)coverage[team].under11++;else coverage[team].over11++;
+   if(shape){const key=phase+'|'+shape.formation;shapeCounts[team][key]=(shapeCounts[team][key]||0)+1;shapePhaseFrames[team][phase]=(shapePhaseFrames[team][phase]||0)+1}
    if(!ps.length)return;
    const x=ps.map(p=>Number(p.x)),y=ps.map(p=>Number(p.y)),cx=x.reduce((a,b)=>a+b,0)/x.length,cy=y.reduce((a,b)=>a+b,0)/y.length;
    stats[team].frames++;stats[team].players+=ps.length;stats[team].width.push(Math.max(...x)-Math.min(...x));stats[team].length.push(Math.max(...y)-Math.min(...y));
    stats[team].spread.push(ps.reduce((n,p)=>n+Math.hypot(Number(p.x)-cx,Number(p.y)-cy),0)/ps.length);if(ps.length>1){const nearest=ps.map((p,i)=>Math.min(...ps.filter((_,j)=>j!==i).map(q=>Math.hypot((Number(p.x)-Number(q.x))*.68,(Number(p.y)-Number(q.y))*1.05))));stats[team].nearest.push(nearest.reduce((sum,value)=>sum+value,0)/nearest.length)}stats[team].cx.push(cx);stats[team].cy.push(cy);
-   const shape=inferTrackingFormation(ps,team);
-   if(shape){const estimated=f.possessionSource==='ball-proximity-estimate',phase=f.possessionTeam==='ours'||f.possessionTeam==='opp'?(team===f.possessionTeam?(estimated?'Estimated in possession':'In possession'):(estimated?'Estimated out of possession':'Out of possession')):'Phase not supplied',key=phase+'|'+shape.formation;shapeCounts[team][key]=(shapeCounts[team][key]||0)+1;shapePhaseFrames[team][phase]=(shapePhaseFrames[team][phase]||0)+1;shapeTimeline[team].push({timestamp:Number(f.timestamp),phase,formation:shape.formation})}
+
   });
  });
  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,meters=(dx,dy)=>Math.hypot(dx*.68,dy*1.05);
