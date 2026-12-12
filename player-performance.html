@@ -15,7 +15,7 @@
 <div class="field"><label for="minutes">Minutes played</label><input id="minutes" type="number" min="0" max="150" step="1" placeholder="90"></div>
 <div class="field"><label for="competition">Competition / context</label><input id="competition" maxlength="100" placeholder="League, cup, friendly..."></div>
 </div></div>
-<div class="card"><h3>Performance domains <span class="hint">· rate each from 1 to 10</span></h3><p class="hint">Use match evidence and the player's role. 1 = major concern, 5 = mixed/average, 10 = outstanding. The role weighting is visible in the calculation.</p><div id="scoreInputs" class="score-grid"></div><div class="actions"><button class="btn primary" id="evaluate">Evaluate performance</button><button class="btn" id="reset">Clear ratings</button></div><p id="status" class="status" role="status" aria-live="polite"></p></div>
+<div class="card"><h3>Performance domains <span class="hint">· rate each from 1 to 10</span></h3><p class="hint">Use match evidence and the player's role. 1 = major concern, 5 = mixed/average, 10 = outstanding. The role weighting is visible in the calculation.</p><div id="scoreInputs" class="score-grid"></div><p id="roleGuidance" class="notice">Choose a playing role to see the role-specific evaluation emphasis. Score what the player demonstrated in this match, not reputation or potential.</p><div class="actions"><button class="btn primary" id="evaluate">Evaluate performance</button><button class="btn" id="reset">Clear ratings</button></div><p id="status" class="status" role="status" aria-live="polite"></p></div>
 <div class="card"><h3>Match statistics <span class="hint">· optional, enter verified totals</span></h3><div class="grid">
 <div class="field"><label for="goals">Goals</label><input id="goals" type="number" min="0" step="1" placeholder="0"></div><div class="field"><label for="assists">Assists</label><input id="assists" type="number" min="0" step="1" placeholder="0"></div>
 <div class="field"><label for="shotsOnTarget">Shots on target</label><input id="shotsOnTarget" type="number" min="0" step="1" placeholder="0"></div><div class="field"><label for="chancesCreated">Chances created</label><input id="chancesCreated" type="number" min="0" step="1" placeholder="0"></div>
@@ -41,7 +41,24 @@
 (function(){
 const $=id=>document.getElementById(id),engine=window.SPLPlayerPerformance,STORE='spl-player-performance-v1';let current=null;
 const labels=engine.LABELS,domains=engine.DOMAINS;
-function makeScores(){ $('scoreInputs').innerHTML=domains.map(k=>'<div class="score"><label for="score-'+k+'">'+labels[k]+'</label><select id="score-'+k+'"><option value="">Choose 1–10</option>'+Array.from({length:10},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+(i===0?' · Major concern':i===4?' · Mixed / average':i===9?' · Outstanding':'')+'</option>').join('')+'</select></div>').join('');}
+const cues={
+technical:'First touch · passing quality · ball security · receiving under pressure',
+tactical:'Scanning · positioning · decision-making · role discipline · game understanding',
+attacking:'Movement · finishing · chance creation · progression · combination play',
+defending:'1v1 defending · interceptions · recovery runs · cover · defensive communication',
+physical:'Acceleration · speed · endurance · strength · repeat actions',
+mental:'Composure · concentration · resilience · communication · response to setbacks'
+};
+const roleFocus={
+goalkeeper:'Prioritize shot-stopping, command of the area, starting positions, distribution decisions, and communication.',
+centreback:'Prioritize defensive organization, covering depth, duels, aerial timing, build-up decisions, and leadership.',
+fullback:'Balance defending wide spaces with support runs, recovery speed, crossing or final-third decisions, and transitions.',
+midfielder:'Prioritize scanning, receiving orientation, tempo control, progression, defensive coverage, and decisions under pressure.',
+winger:'Prioritize 1v1 threat, off-ball runs, chance creation, end product, pressing contribution, and recovery work.',
+striker:'Prioritize movement to threaten space, link play, finishing decisions, pressing triggers, and box occupation.'
+};
+function makeScores(){ $('scoreInputs').innerHTML=domains.map(k=>'<div class="score"><label for="score-'+k+'">'+labels[k]+'</label><div class="hint">'+cues[k]+'</div><select id="score-'+k+'"><option value="">Choose 1–10</option>'+Array.from({length:10},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+(i===0?' · Major concern':i===4?' · Mixed / average':i===9?' · Outstanding':'')+'</option>').join('')+'</select></div>').join('');}
+function updateRoleGuidance(){const role=$('role').value;$('roleGuidance').textContent=(roleFocus[role]||'Choose a playing role to see the role-specific evaluation emphasis.')+' Score only what was observable in this match; role weights are starting heuristics, not universal benchmarks.';}
 function readStats(){const keys=['goals','assists','shotsOnTarget','chancesCreated','passesCompleted','passesAttempted','duelsWon','duelsAttempted','recoveries','interceptions','saves'],o={};keys.forEach(k=>{const raw=$(k).value;o[k]=raw===''?null:Number(raw);if(o[k]!==null&&(!Number.isInteger(o[k])||o[k]<0))throw new Error('Match statistics must be non-negative whole numbers.');});if(o.passesCompleted!==null&&o.passesAttempted!==null&&o.passesCompleted>o.passesAttempted)throw new Error('Completed passes cannot exceed attempted passes.');if(o.duelsWon!==null&&o.duelsAttempted!==null&&o.duelsWon>o.duelsAttempted)throw new Error('Duels won cannot exceed duels attempted.');return o;}
 function record(){const name=$('playerName').value.trim(),role=$('role').value,opponent=$('opponent').value.trim(),date=$('matchDate').value;if(!name||!role||!opponent||!date)throw new Error('Enter player name, role, opponent and match date.');const ratings={};domains.forEach(k=>ratings[k]=$('score-'+k).value===''?null:Number($('score-'+k).value));const evaluation=engine.evaluate({role,ratings});const stats=readStats();const minutes=$('minutes').value===''?null:Number($('minutes').value);if(minutes!==null&&(!Number.isInteger(minutes)||minutes<0||minutes>150))throw new Error('Minutes played must be between 0 and 150.');return {type:'spl-player-match-performance',version:1,id:crypto.randomUUID?crypto.randomUUID():'match-'+Date.now(),playerName:name,role,opponent,date,minutes,competition:$('competition').value.trim(),playerId:$('rosterPlayer').value||null,evidenceNotes:$('evidenceNotes').value.trim(),ratings,stats,evaluation,createdAt:new Date().toISOString()};}
 function radar(values){const svg=$('radar'),cx=180,cy=158,r=112,n=domains.length,angle=i=>-Math.PI/2+i*2*Math.PI/n,point=(i,scale)=>[cx+Math.cos(angle(i))*r*scale,cy+Math.sin(angle(i))*r*scale],pts=values.map((v,i)=>point(i,v/10).join(',')).join(' ');let html='';[.2,.4,.6,.8,1].forEach(level=>{const p=domains.map((_,i)=>point(i,level).join(',')).join(' ');html+='<polygon points="'+p+'" fill="none" stroke="#dfe6ef" stroke-width="1"/>';});domains.forEach((d,i)=>{const [x,y]=point(i,1),[lx,ly]=point(i,1.22);html+='<line x1="'+cx+'" y1="'+cy+'" x2="'+x+'" y2="'+y+'" stroke="#e2e8f0"/><text x="'+lx+'" y="'+ly+'" text-anchor="middle" dominant-baseline="middle" font-size="10" font-weight="700" fill="#536177">'+labels[d]+'</text>';});html+='<polygon points="'+pts+'" fill="#2864e8" fill-opacity=".2" stroke="#2864e8" stroke-width="3"/>';values.forEach((v,i)=>{const [x,y]=point(i,v/10);html+='<circle cx="'+x+'" cy="'+y+'" r="4.5" fill="#159b68" stroke="#fff" stroke-width="2"/>';});svg.innerHTML=html;}
@@ -98,6 +115,6 @@ $('rosterStatus').textContent=players.length?players.length+' squad player(s) fo
 }
 $('rosterPlayer').addEventListener('change',()=>{let db=null;try{db=JSON.parse(localStorage.getItem('spl-workspace-v1')||'null');}catch(e){}const p=db?.players?.find(x=>String(x.id)===String($('rosterPlayer').value));if(p){$('playerName').value=p.name;renderTrend();}});
 $('playerName').addEventListener('input',()=>{const db=(()=>{try{return JSON.parse(localStorage.getItem('spl-workspace-v1')||'null');}catch(e){return null;}})();const p=db?.players?.find(x=>String(x.id)===String($('rosterPlayer').value));if(p&&p.name!==$('playerName').value)$('rosterPlayer').value='';renderTrend();});
-$('matchDate').value=new Date().toISOString().slice(0,10);makeScores();loadRoster();history();
+$('role').addEventListener('change',updateRoleGuidance);$('matchDate').value=new Date().toISOString().slice(0,10);makeScores();updateRoleGuidance();loadRoster();history();
 })();
 </script></body></html>
