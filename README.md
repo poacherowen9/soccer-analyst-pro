@@ -128,3 +128,8 @@ Every generated practice now includes a five-part on-pitch coaching sequence: se
 
 - Player association now checks the selected one-to-one match against plausible alternative detections for the same track and alternative tracks for the same detection. Close competing costs are recorded as ambiguous rather than treated as clean identity evidence.
 - Tracklet quality summaries count ambiguous associations and expose an ambiguity rate; coach review flags identify affected tracklets. This is a review safeguard, not a claim that the correct identity has been recovered. The matching remains provisional and should be checked against source footage, especially during crossings, crowded phases, occlusion, and camera movement.
+
+### Ball tracking ambiguity safeguards
+
+- Ball-track association now checks close alternatives both within the same track's candidate detections and across competing tracks for the same detection. Ambiguous observations are retained with competing-cost evidence and flagged for coach review.
+- Ball movement summaries report ambiguous observation counts and rates. Pass-candidate generation already excludes ambiguous ball observations, reducing the chance that uncertain ball identity is presented as a possible pass sequence.
