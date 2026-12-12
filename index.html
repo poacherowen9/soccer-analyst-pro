@@ -1927,6 +1927,53 @@ function statsBombShotMapMarkup(events){
  }).join('');
  return '<div class="tablewrap" style="padding:10px"><svg id="statsBombShotMap" viewBox="0 0 120 80" role="img" aria-label="Match shot map sized by expected goals" style="display:block;width:100%;max-width:720px;height:auto;background:#176b45;border:1px solid #d1d5db;border-radius:8px"><g fill="none" stroke="#e5f3e8" stroke-width=".45"><rect x=".5" y=".5" width="119" height="79"/><line x1="60" y1=".5" x2="60" y2="79.5"/><circle cx="60" cy="40" r="9.15"/><rect x=".5" y="18" width="18" height="44"/><rect x=".5" y="30" width="6" height="20"/><rect x="101.5" y="18" width="18" height="44"/><rect x="113.5" y="30" width="6" height="20"/></g>'+dots+'</svg><div class="hint">'+teams.map((t,i)=>'<span style="display:inline-block;margin-right:12px"><span style="color:'+palette[i%palette.length]+'">●</span> '+esc(t)+'</span>').join('')+' Circle size represents xG. Gold outline marks a goal. Hover over a shot for player, outcome and xG.</div></div>';
 }
+function statsBombBuildCoachReport(match,events,lineups){
+ const summary=statsBombEventSummary(events),possession=statsBombPossessionAnalysis(events),shots=events.filter(e=>e.type?.name==='Shot'),freezeCount=shots.filter(e=>statsBomb360ForEvent(e)?.freeze_frame?.length).length;
+ const home=match.home_team?.home_team_name||match.home_team?.name||'Home',away=match.away_team?.away_team_name||match.away_team?.name||'Away',teamRows=summary.teams.map(t=>t.team+': '+(t.shots||0)+' shots ('+(t.onTarget||0)+' on target), '+(t.goals||0)+' goals, '+(t.xg||0).toFixed(2)+' xG, '+(t.passes||0)+' passes ('+(t.passes?(100*(t.completed||0)/t.passes).toFixed(1)+'%':'n/a')+' completion), '+(t.keyPasses||0)+' key passes, '+(t.assists||0)+' assists, '+(t.pressures||0)+' pressures, '+(t.interceptions||0)+' interceptions, '+(t.recoveries||0)+' recoveries');
+ const playerRows=summary.players.slice(0,20).map(p=>p.player+' ('+p.team+'): '+p.events+' recorded events; '+(p.shots||0)+' shots; '+(p.goals||0)+' goals; '+(p.xg||0).toFixed(2)+' xG; '+(p.passes||0)+' passes; '+(p.keyPasses||0)+' key passes; '+(p.assists||0)+' assists; '+(p.carries||0)+' carries; '+(p.pressures||0)+' pressures; '+(p.interceptions||0)+' interceptions');
+ const possessionRows=possession.summaries.map(p=>p.team+': '+p.possessions+' identified possessions; average event span '+p.avgDuration.toFixed(1)+'s; '+p.avgPasses.toFixed(1)+' passes per possession; '+p.shotPossessions+' shot possessions; '+p.goals+' goals');
+ const patternRows=possession.patterns.map(p=>p.team+' | '+p.pattern+': '+p.count);
+ const shotRows=shots.map(e=>(e.minute??'?')+"' "+(e.player?.name||'Unknown player')+' ('+(e.team?.name||'Unknown team')+'): '+(e.shot?.outcome?.name||'outcome not supplied')+'; xG '+(Number.isFinite(Number(e.shot?.statsbomb_xg))?Number(e.shot.statsbomb_xg).toFixed(3):'not supplied'));
+ const lineupCount=Array.isArray(lineups)?lineups.reduce((n,t)=>n+(t.lineup?.length||0),0):0;
+ return [
+  'SOCCER PERFORMANCE LAB | STATSBOMB MATCH INTELLIGENCE REPORT',
+  home+' vs '+away,
+  (match.competition?.name||'Competition not supplied')+' | '+(match.season?.name||'Season not supplied')+' | '+(match.match_date||'Date not supplied'),
+  'Match ID: '+match.match_id,
+  '',
+  'MATCH OVERVIEW',
+  'Recorded events: '+events.length,
+  'Shots: '+summary.shots+' | on target: '+summary.onTarget+' | goals: '+summary.goals+' | xG: '+summary.xg.toFixed(2),
+  'Passes: '+summary.passes+' | completed: '+summary.completed+' | completion: '+(summary.passes?(100*summary.completed/summary.passes).toFixed(1)+'%':'not supplied'),
+  'Carries: '+summary.carries+' | pressures: '+summary.pressures+' | interceptions: '+summary.interceptions+' | recoveries: '+summary.recoveries,
+  'StatsBomb 360 freeze-frames: '+freezeCount+' of '+shots.length+' shots | lineup player entries: '+lineupCount,
+  '',
+  'TEAM COMPARISON',
+  ...(teamRows.length?teamRows:['No team event records were available.']),
+  '',
+  'POSSESSION SEQUENCES',
+  ...(possessionRows.length?possessionRows:['No possession identifiers were supplied.']),
+  '',
+  'PLAY PATTERN BREAKDOWN',
+  ...(patternRows.length?patternRows:['No play-pattern labels were supplied.']),
+  '',
+  'PLAYER EVENT INVOLVEMENT | TOP 20',
+  ...(playerRows.length?playerRows:['No player-level event records were available.']),
+  '',
+  'SHOT LOG',
+  ...(shotRows.length?shotRows:['No shots were recorded.']),
+  '',
+  'DATA INTERPRETATION NOTES',
+  'Player involvement counts are recorded on-ball events, not total contribution or off-ball work. Pass completion is calculated as passes without a recorded outcome divided by all passes.',
+  'Possession event span is the time between first and last recorded event within a possession ID, not continuous ball-in-play duration.',
+  'xG and 360 freeze-frame availability depend on the selected public match file. 360 snapshots are not continuous tracking and cannot establish team formation or off-ball movement.',
+  'StatsBomb event data does not replace full match tracking or video review. Credit StatsBomb when reusing the public dataset.'
+ ].join('\n');
+}
+function statsBombDownloadText(filename,content){
+ const blob=new Blob([content],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
 function statsBomb360ForEvent(event){
  return statsBomb360.find(row=>row.event_uuid===event.id)||null;
 }
@@ -1988,7 +2035,7 @@ function renderStatsBombMatch(match,events,lineups){
  root.innerHTML='<div class="row" style="justify-content:space-between;flex-wrap:wrap"><div><h3 class="title">'+esc(teams)+'</h3><p class="hint">'+esc(match.competition?.name||'')+' · '+esc(match.season?.name||'')+' · '+esc(match.match_date||'')+' · '+esc(match.stadium?.name||'')+'</p></div><span class="pill">'+events.length+' events</span></div>'+
  '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin:12px 0">'+[['Shots',summary.shots],['Goals',summary.goals],['xG',summary.xg.toFixed(2)],['Passes',summary.passes],['Pass completion',summary.passes?(100*summary.completed/summary.passes).toFixed(1)+'%':'—'],['Carries',summary.carries],['Pressures',summary.pressures],['Interceptions',summary.interceptions],['Recoveries',summary.recoveries]].map(([k,v])=>'<div class="stat"><div class="hint">'+k+'</div><div class="metric">'+v+'</div></div>').join('')+'</div>'+
  '<h4 class="title">Team comparison</h4><div class="tablewrap"><table><tr><th>Team</th><th>Shots</th><th>On target</th><th>Goals</th><th>xG</th><th>Passes</th><th>Completion</th><th>Key passes</th><th>Assists</th><th>Longitudinal passes (≥10m)</th><th>Pressures</th><th>Interceptions</th><th>Recoveries</th></tr>'+summary.teams.map(t=>'<tr><td><b>'+esc(t.team)+'</b></td><td>'+(t.shots||0)+'</td><td>'+(t.onTarget||0)+'</td><td>'+(t.goals||0)+'</td><td>'+(t.xg||0).toFixed(2)+'</td><td>'+(t.passes||0)+'</td><td>'+(t.passes?(100*(t.completed||0)/t.passes).toFixed(1)+'%':'—')+'</td><td>'+(t.keyPasses||0)+'</td><td>'+(t.assists||0)+'</td><td>'+(t.longitudinalPasses||0)+'</td><td>'+(t.pressures||0)+'</td><td>'+(t.interceptions||0)+'</td><td>'+(t.recoveries||0)+'</td></tr>').join('')+'</table></div>'+
- '<div class="row" style="justify-content:flex-end;flex-wrap:wrap;margin-top:10px"><button class="btn" id="exportStatsBombPlayers" type="button">Export all player stats CSV</button><button class="btn" id="exportStatsBombEvents" type="button">Export all events CSV</button></div>'+
+ '<div class="row" style="justify-content:flex-end;flex-wrap:wrap;margin-top:10px"><button class="btn" id="exportStatsBombPlayers" type="button">Export all player stats CSV</button><button class="btn" id="exportStatsBombEvents" type="button">Export all events CSV</button><button class="btn primary" id="exportStatsBombCoachReport" type="button">Export coach-ready report</button></div>'+
  '<h4 class="title" style="margin-top:16px">Possession sequences</h4>'+statsBombPossessionMarkup(events)+'<h4 class="title" style="margin-top:16px">Passing network</h4><div class="field"><label for="statsBombNetworkTeam">Team</label><select id="statsBombNetworkTeam">'+[...new Set(events.filter(e=>e.team?.name).map(e=>e.team.name))].map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('')+'</select></div><div id="statsBombPassingNetwork">'+statsBombPassingNetworkMarkup(events,[...new Set(events.filter(e=>e.team?.name).map(e=>e.team.name))][0]||'')+'</div><h4 class="title" style="margin-top:16px">Match shot map</h4>'+statsBombShotMapMarkup(events)+'<h4 class="title" style="margin-top:16px">Player event involvement</h4><div class="tablewrap"><table><tr><th>Player</th><th>Team</th><th>Events</th><th>Shots</th><th>Goals</th><th>xG</th><th>Passes</th><th>Completed</th><th>Key passes</th><th>Assists</th><th>Longitudinal passes (≥10m)</th><th>Carries</th><th>Pressures</th><th>Interceptions</th><th>Recoveries</th></tr>'+playerRows+'</table></div>'+
  '<h4 class="title" style="margin-top:16px">StatsBomb 360 shot context</h4><p class="hint">'+shotsWith360.length+' of '+shots.length+' shots have a 360 freeze-frame in the public dataset.</p><div class="field"><label for="statsBombShotSelect">Select a shot</label><select id="statsBombShotSelect">'+shots.map((e,i)=>'<option value="'+i+'">'+esc((e.minute??'?')+"' "+(e.player?.name||'Unknown player')+' · '+(e.team?.name||'')+' · '+(e.shot?.outcome?.name||'Shot'))+'</option>').join('')+'</select></div><div id="statsBombShotContext">'+(shots.length?statsBombShotContextMarkup(shots[0]):'<div class="empty">No shots were recorded in this match.</div>')+'</div>'+
  '<h4 class="title" style="margin-top:16px">Event timeline · all key events</h4><div class="tablewrap" style="max-height:440px;overflow:auto"><table><tr><th>Minute</th><th>Team</th><th>Event</th><th>Player</th><th>Outcome / target</th></tr>'+eventRows+'</table></div>'+
@@ -1997,6 +2044,7 @@ function renderStatsBombMatch(match,events,lineups){
  $('statsBombNetworkTeam')?.addEventListener('change',e=>{$('statsBombPassingNetwork').innerHTML=statsBombPassingNetworkMarkup(events,e.target.value)});
  $('exportStatsBombPlayers')?.addEventListener('click',()=>statsBombDownloadCsv('statsbomb-player-involvement.csv',summary.players));
  $('exportStatsBombEvents')?.addEventListener('click',()=>statsBombDownloadCsv('statsbomb-match-events.csv',events.map(e=>({event_id:e.id,index:e.index,period:e.period?.name,minute:e.minute,second:e.second,team:e.team?.name,player:e.player?.name,type:e.type?.name,location_x:e.location?.[0],location_y:e.location?.[1],pass_recipient:e.pass?.recipient?.name,pass_outcome:e.pass?.outcome?.name,shot_outcome:e.shot?.outcome?.name,shot_xg:e.shot?.statsbomb_xg,carry_end_x:e.carry?.end_location?.[0],carry_end_y:e.carry?.end_location?.[1],possession_team:e.possession_team?.name,play_pattern:e.play_pattern?.name}))));
+ $('exportStatsBombCoachReport')?.addEventListener('click',()=>statsBombDownloadText('statsbomb-'+match.match_id+'-coach-report.txt',statsBombBuildCoachReport(match,events,lineups)));
 }
 async function loadStatsBombCompetitions(){
  const button=$('loadStatsBombCompetitions'),competition=$('statsBombCompetition');if(!button||!competition)return;
