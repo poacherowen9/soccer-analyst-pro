@@ -211,7 +211,7 @@ def resolve_input_path(base_dir, value):
     base = Path(base_dir).resolve()
     try:
         resolved = (base / candidate).resolve(strict=True)
-    except OSError as error:
+    except (OSError, RuntimeError) as error:
         raise ValueError(f"evaluation input path is unavailable: {value}") from error
     if not resolved.is_relative_to(base):
         raise ValueError("evaluation input path resolves outside the manifest directory")
