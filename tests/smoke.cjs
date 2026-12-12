@@ -1772,7 +1772,7 @@ const fs = require('fs');
       {index:4,minute:24,second:10,period:{id:1,name:'1st Half'},possession:2,possession_team:{name:'Away FC'},play_pattern:{name:'From Counter'},type:{name:'Pass'},team:{name:'Away FC'},player:{name:'Away Mid'},pass:{outcome:{name:'Incomplete'}}}
     ])});
     if(url.endsWith('/lineups/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{team_name:'Home FC',lineup:[{player_name:'Home Mid'}]},{team_name:'Away FC',lineup:[{player_name:'Away Mid'}]}])});
-    if(url.endsWith('/three-sixty/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{event_uuid:'shot-1',freeze_frame:[{teammate:true,actor:true,keeper:false,location:[100,40],player:{name:'Home Striker'}},{teammate:false,keeper:true,location:[116,40],player:{name:'Away Keeper'}},{teammate:false,keeper:false,location:[108,30],player:{name:'Away Defender'}}]}])});
+    if(url.endsWith('/three-sixty/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{event_uuid:'shot-1',freeze_frame:[{teammate:true,actor:true,keeper:false,location:[100,40],player:{name:'Home Striker'}},{teammate:false,keeper:true,location:[116,40],player:{name:'Away Keeper'}},{teammate:false,keeper:false,location:[108,30],player:{name:'Away Defender'}},{teammate:false,keeper:false,location:[104,40],player:{name:'Close Defender'}}]}])});
     return route.fulfill({status:404,body:'not found'});
   });
   await page.locator('#loadStatsBombCompetitions').click();
@@ -1786,6 +1786,8 @@ const fs = require('fs');
   const statsBombText=await page.locator('#statsBombResults').innerText();
   if(!statsBombText.includes('0.35')||!statsBombText.includes('Home Striker')||!statsBombText.includes('Away Forward')||!statsBombText.includes('4 events')||!statsBombText.includes('StatsBomb 360 shot context')||!statsBombText.includes('1 of 1 shots'))throw new Error('StatsBomb Open Data event analysis failed: '+statsBombText.slice(0,1200));
   if(!(await page.locator('#statsBombShotContext').innerText()).includes('Yellow: shot location'))throw new Error('StatsBomb 360 shot freeze-frame did not render');
+  const statsBomb360Metrics=await page.locator('#statsBombResults').innerText();
+  if(!statsBomb360Metrics.includes('360 shot defensive context')||!statsBomb360Metrics.includes('Close Defender')||!statsBomb360Metrics.includes('Defenders ≤5m'))throw new Error('StatsBomb 360 defensive proximity metrics did not render: '+statsBomb360Metrics.slice(0,1600));
   if(await page.locator('#statsBombShotMap circle').count()<2)throw new Error('StatsBomb shot map did not plot the match shot');
   if(await page.locator('#statsBombPassingNetwork line').count()<2||await page.locator('#statsBombPassingNetwork circle').count()<3)throw new Error('StatsBomb completed passing network did not plot its passer-to-recipient link');
   const statsBombHeaders=await page.locator('#statsBombResults th').allTextContents();
