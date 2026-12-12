@@ -1771,6 +1771,12 @@ const fs = require('fs');
   const statsBombEventDownload=await statsBombEventDownloadPromise;
   const statsBombEventCsv=fs.readFileSync(await statsBombEventDownload.path(),'utf8');
   if(!statsBombEventCsv.includes('shot_xg')||!statsBombEventCsv.includes('Home Striker')||!statsBombEventCsv.includes('possession_team'))throw new Error('StatsBomb event CSV export failed');
+  const statsBombReportDownloadPromise=page.waitForEvent('download');
+  await page.locator('#exportStatsBombCoachReport').click();
+  const statsBombReportDownload=await statsBombReportDownloadPromise;
+  const statsBombReport=fs.readFileSync(await statsBombReportDownload.path(),'utf8');
+  if(!statsBombReport.includes('STATSBOMB MATCH INTELLIGENCE REPORT')||!statsBombReport.includes('Home vs Away')||!statsBombReport.includes('0.35')||!statsBombReport.includes('Home Striker')||!statsBombReport.includes('StatsBomb 360 freeze-frames')||!statsBombReport.includes('DATA INTERPRETATION NOTES'))throw new Error('StatsBomb coach-ready report export failed');
+
   await page.locator('#statsBombMatch').selectOption('124');
   await page.locator('#loadStatsBombMatch').click();
   await page.waitForFunction(()=>document.querySelector('#statsBombResults')?.innerText.includes('No 360 FC vs Fallback FC'));
