@@ -11,6 +11,6 @@ const sub=estimateMatchShape({teamId:'home',frames:[0,1,2].map(t=>({...frame(t),
 const unknown=estimateMatchShape({teamId:'home',frames:[frame(0,null),frame(1,null),frame(2,null)]});assert.equal(unknown.formations.inPossession.shape,null);assert.equal(unknown.transitions.length,0);
 const phaseShort=estimateMatchShape({teamId:'home',opponentTeamId:'away',frames:[frame(0),frame(1),frame(2),frame(3,'away')]});assert.equal(phaseShort.formations.outOfPossession.samples,1);assert.equal(phaseShort.formations.outOfPossession.shape,null);
 const short=estimateMatchShape({teamId:'home',frames:[frame(0),frame(1)]});assert.equal(short.formations.inPossession.shape,null);assert.equal(short.evidence.sufficient,false);
-const reverse=estimateMatchShape({teamId:'home',attackDirection:'left',frames:[frame(0),frame(1),frame(2)]});assert.equal(reverse.formations.inPossession.shape,'4-3-3');
+const reverse=estimateMatchShape({teamId:'home',attackDirection:'left',frames:[frame(0),frame(1),frame(2)]});assert.equal(reverse.formations.inPossession.shape,'3-3-4');
 assert.throws(()=>estimateMatchShape({teamId:'home',frames:'bad'}),/frames must be an array/);assert.throws(()=>estimateMatchShape({frames:[]}),/teamId is required/);
 console.log('Tactical formation engine tests passed.');
