@@ -1862,6 +1862,7 @@ const fs = require('fs');
 
 
   // Backup restore security: reject unsafe identifiers and active URL schemes, safely render hostile text, and preserve the existing workspace on failure.
+  await page.locator('[data-page="players"]').click();
   const backupSecurityBaseline=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')));
   const backupSecurityCases=await page.evaluate(()=>{
     const base=JSON.parse(localStorage.getItem('spl-workspace-v1'));
@@ -1872,7 +1873,7 @@ const fs = require('fs');
     try{validateWorkspaceBackup({...unsafeUrl,schemaVersion:1});cases.push('javascript URL accepted')}catch(e){}
     const malformed=structuredClone(base);malformed.players=[null];
     try{validateWorkspaceBackup({...malformed,schemaVersion:1});cases.push('malformed record accepted')}catch(e){}
-    const nested=structuredClone(base);nested.players=[{id:'safe1',profile:{a:{b:{c:{d:{e:{f:{g:{h:{i:{j:{k:{l:{m:{n:{o:{p:{q:{r:{s:{t:{u:{v:{w:{x:{y:{z:'too deep'}}}}}}}}}}}}}}}}}}}}}}}}}}];
+    const nested=structuredClone(base);let deep='too deep';for(let i=0;i<26;i++)deep={child:deep};nested.players=[{id:'safe1',profile:deep}];
     try{validateWorkspaceBackup({...nested,schemaVersion:1});cases.push('excessive nesting accepted')}catch(e){}
     return cases;
   });
