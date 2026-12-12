@@ -1,0 +1,71 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { webcrypto } = require('node:crypto');
+const planner = require('../video-processing-engine.js');
+const runner = require('../video-analysis-runner.js');
+
+class FakeVideo extends EventTarget {
+  constructor(duration) {
+    super();
+    this.duration = duration;
+    this.videoWidth = 1920;
+    this.videoHeight = 1080;
+    this.readyState = 2;
+    this.error = null;
+    this._currentTime = 0;
+  }
+  get currentTime() { return this._currentTime; }
+  set currentTime(value) {
+    this._currentTime = value;
+    queueMicrotask(() => this.dispatchEvent(new Event('seeked')));
+  }
+}
+
+(async () => {
+  const bytes = new Uint8Array(160 * 1024);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = i % 251;
+  const file = new Blob([bytes], { type: 'video/mp4' });
+  const firstFingerprint = await runner.sha256File(file, webcrypto, 64 * 1024);
+  assert.match(firstFingerprint, /^[a-f0-9]{64}$/);
+  const changed = new Blob([bytes.slice(0, -1), new Uint8Array([99])], { type: 'video/mp4' });
+  assert.notEqual(await runner.sha256File(changed, webcrypto, 64 * 1024), firstFingerprint);
+
+  const plan = planner.createPlan({ durationSeconds: 2, targetFps: 1, chunkSeconds: 5 });
+  const video = new FakeVideo(2);
+  const records = new Map();
+  const store = {
+    async get(key) { return records.get(key) || null; },
+    async put(record) { records.set(record.key, structuredClone(record)); }
+  };
+  const seen = [];
+  const progress = [];
+  const options = {
+    video, file, plan, engine: planner, store, cryptoProvider: webcrypto,
+    captureFrame: async () => ({ width: 1920, height: 1080 }),
+    inferFrame: async (_frame, provenance) => {
+      seen.push(provenance);
+      return { detections: [] };
+    },
+    onProgress: item => progress.push(item)
+  };
+
+  const result = await runner.runVideoAnalysis(options);
+  assert.equal(result.status, 'complete');
+  assert.equal(result.processedSamples, 2);
+  assert.equal(result.expectedSamples, 2);
+  assert.equal(result.processedFrameCoverage, 1);
+  assert.equal(result.identityStatus, 'not_established_by_frame_runner');
+  assert.equal(result.trackingStatus, 'not_performed_by_frame_runner');
+  assert.deepEqual(seen.map(item => item.sampleIndex), [0, 1]);
+  assert.deepEqual(seen.map(item => item.requestedTimestampSeconds), [0, 1]);
+  assert.ok(seen.every(item => item.videoSha256 === firstFingerprint));
+  assert.ok(progress.some(item => item.status === 'complete'));
+
+  const repeated = await runner.runVideoAnalysis(options);
+  assert.equal(repeated.status, 'complete');
+  assert.equal(seen.length, 2, 'completed chunk must not be processed again on resume');
+  console.log('Sequential local video runner tests passed.');
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
