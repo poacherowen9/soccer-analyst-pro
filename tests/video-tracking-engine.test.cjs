@@ -80,5 +80,7 @@ assert.equal(JSON.stringify(crossing.tracks),beforeAmbiguousTracks,'ambiguous ob
 assert.equal(crossing.tracks[0].observationCount,1);
 assert.equal(crossing.tracks[1].observationCount,1);
 assert.equal(crossing.stats.ambiguousAssociations,2);
-assert.ok(tracker.finalize(crossing).tracks.every(t=>t.rosterIdentity===null));
+const crossingSummary=tracker.finalize(crossing);
+assert.ok(crossingSummary.tracks.every(t=>t.rosterIdentity===null));
+assert.ok(crossingSummary.tracks.every(t=>t.ambiguousCount===null&&t.ambiguousRate===null&&t.ambiguousRateStatus==='not_attributable_after_ambiguity_abstention'),'unassigned ambiguous observations must not be reported as a zero per-track ambiguity rate');
 console.log('Streaming two-stage tracklet engine tests passed.');
