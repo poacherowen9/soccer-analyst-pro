@@ -522,15 +522,17 @@ const fs = require('fs');
     ctx.fillStyle='#1e40af';ctx.fillRect(10,20,30,50);
     ctx.fillStyle='#dc2626';ctx.fillRect(60,20,30,50);
     const image=canvas.toDataURL('image/png');
-    window.splSampledFrames=[{sec:0,image,width:100,height:100,detections:[
+    const detections=[
       {label:'person',score:.9,trackletId:'T1',box:{xmin:5,ymin:5,xmax:45,ymax:95}},
       {label:'person',score:.9,trackletId:'T2',box:{xmin:55,ymin:5,xmax:95,ymax:95}},
       {label:'person',score:.9,trackletId:'T3',box:{xmin:5,ymin:5,xmax:45,ymax:95}}
-    ]}];
+    ];
+    window.splSampledFrames=[{sec:0,image,width:100,height:100,detections},{sec:1,image,width:100,height:100,detections}];
     window.splDetectionTracks=[
-      {id:'T1',observations:[{frameIndex:0,boxPercent:{xmin:5,ymin:5,xmax:45,ymax:95}}]},
-      {id:'T2',observations:[{frameIndex:0,boxPercent:{xmin:55,ymin:5,xmax:95,ymax:95}}]},
-      {id:'T3',observations:[{frameIndex:0,boxPercent:{xmin:5,ymin:5,xmax:45,ymax:95}}]}
+      {id:'T1',observations:[{frameIndex:0,boxPercent:{xmin:5,ymin:5,xmax:45,ymax:95}},{frameIndex:1,boxPercent:{xmin:5,ymin:5,xmax:45,ymax:95}}]},
+      {id:'T2',observations:[{frameIndex:0,boxPercent:{xmin:55,ymin:5,xmax:95,ymax:95}},{frameIndex:1,boxPercent:{xmin:55,ymin:5,xmax:95,ymax:95}}]},
+      {id:'T3',observations:[{frameIndex:0,boxPercent:{xmin:5,ymin:5,xmax:45,ymax:95}}]},
+      {id:'T4',observations:[{frameIndex:0,boxPercent:{xmin:5,ymin:5,xmax:45,ymax:95}}]}
     ];
     window.splTrackletTeams={T3:'opp'};window.splTrackletTeamSources={T3:'coach'};window.splTrackletAssignments={};
     document.querySelector('#ourKitColor').value='#1e40af';document.querySelector('#opponentKitColor').value='#dc2626';
@@ -539,7 +541,9 @@ const fs = require('fs');
   await page.locator('#suggestKitTeams').click();
   await page.waitForFunction(()=>document.querySelector('#kitColorStatus').textContent.startsWith('Kit-colour suggestions:'));
   const kitColourQa=await page.evaluate(()=>({teams:{...window.splTrackletTeams},sources:{...window.splTrackletTeamSources},status:document.querySelector('#kitColorStatus').textContent,review:document.querySelector('#trackletReviewRows').innerText}));
-  if(kitColourQa.teams.T1!=='ours'||kitColourQa.teams.T2!=='opp'||kitColourQa.teams.T3!=='opp'||kitColourQa.sources.T1!=='kit-colour-suggestion'||kitColourQa.sources.T3!=='coach'||!kitColourQa.review.includes('kit-colour suggestion')||!kitColourQa.review.includes('coach label')) throw new Error('Kit-colour classifier did not separate synthetic blue/red shirts or preserve a coach-entered team label: '+JSON.stringify(kitColourQa));
+  if(kitColourQa.teams.T1!=='ours'||kitColourQa.teams.T2!=='opp'||kitColourQa.teams.T3!=='opp'||kitColourQa.teams.T4!==undefined||kitColourQa.sources.T1!=='kit-colour-suggestion'||kitColourQa.sources.T3!=='coach'||!kitColourQa.status.includes('high-confidence')||!kitColourQa.review.includes('kit-colour suggestion')||!kitColourQa.review.includes('coach label')) throw new Error('Kit-colour classifier did not require multi-frame evidence, separate synthetic blue/red shirts, or preserve a coach-entered team label: '+JSON.stringify(kitColourQa));
+  const kitClassifierSafetyQa=await page.evaluate(()=>({single:window.splClassifyKitColourSamples(Array(25).fill([40,20,-50]),1,[40,20,-50],[50,60,40]),noisy:window.splClassifyKitColourSamples(Array.from({length:25},(_,i)=>i%2?[40,20,-50]:[80,-40,70]),2,[40,20,-50],[50,60,40])}));
+  if(kitClassifierSafetyQa.single.team!==null||kitClassifierSafetyQa.noisy.team!==null)throw new Error('Kit-colour classifier accepted single-frame or inconsistent colour evidence: '+JSON.stringify(kitClassifierSafetyQa));
 
   await page.evaluate(() => {
     const image=window.splSampledFrames[0].image;

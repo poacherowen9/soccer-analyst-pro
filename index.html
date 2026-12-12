@@ -876,11 +876,30 @@ function kitHexToLab(hex){
  return[116*fy-16,500*(fx-fy),200*(fy-fz)];
 }
 function minimumLabDistance(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])}
+function classifyKitColourSamples(samples,frameCount,ourLab,oppLab){
+ const result={team:null,confidence:'Unconfirmed',frameCount:Number(frameCount)||0,sampleCount:Array.isArray(samples)?samples.length:0,ourDistance:null,opponentDistance:null,dispersion:null,margin:null,reason:''};
+ if(result.frameCount<2||result.sampleCount<12){result.reason='Needs at least 2 distinct sampled frames and 12 shirt-colour samples';return result}
+ const median=axis=>{const sorted=samples.map(v=>Number(v?.[axis])).filter(Number.isFinite).sort((x,y)=>x-y);return sorted.length?sorted[Math.floor(sorted.length/2)]:NaN};
+ const colour=[median(0),median(1),median(2)];
+ if(!colour.every(Number.isFinite)){result.reason='Colour samples were incomplete';return result}
+ const distances=samples.map(sample=>minimumLabDistance(sample,colour)).filter(Number.isFinite).sort((x,y)=>x-y);
+ const dispersion=distances.length?distances[Math.floor(distances.length/2)]:Infinity;
+ const ourDistance=minimumLabDistance(colour,ourLab),opponentDistance=minimumLabDistance(colour,oppLab),margin=Math.abs(ourDistance-opponentDistance);
+ Object.assign(result,{ourDistance,opponentDistance,dispersion,margin});
+ if(Math.min(ourDistance,opponentDistance)>48){result.reason='Sampled shirt colour is too far from both kit references';return result}
+ if(margin<7){result.reason='The two kit references are too similar for a safe decision';return result}
+ if(dispersion>24){result.reason='Shirt-colour samples vary too much across the tracklet';return result}
+ result.team=ourDistance<opponentDistance?'ours':'opp';
+ result.confidence=margin>=18&&dispersion<=12?'High':'Moderate';
+ result.reason='Consistent shirt-colour evidence across '+result.frameCount+' sampled frames';
+ return result;
+}
+window.splClassifyKitColourSamples=classifyKitColourSamples;
 async function suggestTrackletTeamsByKitColor(){
  const button=$('suggestKitTeams'),tracks=window.splDetectionTracks||[],frames=window.splSampledFrames||[];
  if(!tracks.length||!frames.length)return;
  const ourLab=kitHexToLab($('ourKitColor').value),oppLab=kitHexToLab($('opponentKitColor').value),cache=new Map();
- button.disabled=true;let suggestedOur=0,suggestedOpp=0,ambiguous=0,manual=0,unreadable=0;
+ button.disabled=true;let suggestedOur=0,suggestedOpp=0,ambiguous=0,manual=0,unreadable=0,highConfidence=0,moderateConfidence=0;
  const framePixels=async index=>{
   if(cache.has(index))return cache.get(index);
   const frame=frames[index];if(!frame||!frame.image)throw new Error('A sampled frame image is missing.');
@@ -895,7 +914,7 @@ async function suggestTrackletTeamsByKitColor(){
    const source=window.splTrackletTeamSources[track.id]||'';
    if(window.splTrackletTeams[track.id]&&source!=='kit-colour-suggestion'){manual++;continue}
    if(source==='kit-colour-suggestion'){delete window.splTrackletTeams[track.id];delete window.splTrackletTeamSources[track.id]}
-   const samples=[];
+   const samples=[],sampledFrames=new Set();
    for(const observation of track.observations||[]){
     try{
      const frame=frames[observation.frameIndex],image=await framePixels(observation.frameIndex),box=observation.boxPercent||frame?.detections?.find(d=>d.trackletId===track.id)?.box;
@@ -904,20 +923,21 @@ async function suggestTrackletTeamsByKitColor(){
      const x1=Math.max(0,Math.floor((box.xmin+bw*.25)*image.width/100)),x2=Math.min(image.width-1,Math.ceil((box.xmin+bw*.75)*image.width/100));
      const y1=Math.max(0,Math.floor((box.ymin+bh*.24)*image.height/100)),y2=Math.min(image.height-1,Math.ceil((box.ymin+bh*.68)*image.height/100));
      if(x2<=x1||y2<=y1)continue;
+     sampledFrames.add(Number(observation.frameIndex));
      for(let gy=0;gy<5;gy++)for(let gx=0;gx<5;gx++){
       const x=Math.min(image.width-1,Math.max(0,Math.round(x1+(x2-x1)*(gx+.5)/5))),y=Math.min(image.height-1,Math.max(0,Math.round(y1+(y2-y1)*(gy+.5)/5))),at=(y*image.width+x)*4;
       samples.push(kitHexToLab('#'+[0,1,2].map(k=>image.pixels[at+k].toString(16).padStart(2,'0')).join('')));
      }
     }catch(e){unreadable++}
    }
-   if(samples.length<8){ambiguous++;continue}
-   const median=axis=>{const sorted=samples.map(v=>v[axis]).sort((a,b)=>a-b);return sorted[Math.floor(sorted.length/2)]},colour=[median(0),median(1),median(2)],ourDistance=minimumLabDistance(colour,ourLab),oppDistance=minimumLabDistance(colour,oppLab);
-   if(Math.min(ourDistance,oppDistance)>48||Math.abs(ourDistance-oppDistance)<7){ambiguous++;continue}
-   const team=ourDistance<oppDistance?'ours':'opp';window.splTrackletTeams[track.id]=team;window.splTrackletTeamSources[track.id]='kit-colour-suggestion';
+   const classification=classifyKitColourSamples(samples,sampledFrames.size,ourLab,oppLab);
+   if(!classification.team){ambiguous++;continue}
+   const team=classification.team;window.splTrackletTeams[track.id]=team;window.splTrackletTeamSources[track.id]='kit-colour-suggestion';
    if(team==='ours')suggestedOur++;else suggestedOpp++;
+   if(classification.confidence==='High')highConfidence++;else moderateConfidence++;
   }
   renderTrackletReview();renderDetectedFrameGallery();
-  $('kitColorStatus').textContent='Kit-colour suggestions: '+suggestedOur+' our-team, '+suggestedOpp+' opponent, '+ambiguous+' ambiguous or insufficient evidence, '+manual+' coach-labelled tracklets preserved.'+(unreadable?' '+unreadable+' frame sample(s) could not be read.':'')+' Review every suggestion before using it in analysis.';
+  $('kitColorStatus').textContent='Kit-colour suggestions: '+suggestedOur+' our-team, '+suggestedOpp+' opponent ('+highConfidence+' high-confidence, '+moderateConfidence+' moderate-confidence), '+ambiguous+' ambiguous or insufficient evidence, '+manual+' coach-labelled tracklets preserved. Automatic suggestions require samples from at least 2 distinct frames and reject inconsistent shirt colours.'+(unreadable?' '+unreadable+' frame sample(s) could not be read.':'')+' Review every suggestion before using it in analysis.';
  }catch(e){$('kitColorStatus').textContent='Kit-colour suggestions stopped: '+(e.message||e)}
  finally{button.disabled=!window.splDetectionTracks?.length}
 }
