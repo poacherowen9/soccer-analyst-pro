@@ -82,6 +82,18 @@ assert.equal(JSON.stringify(crossing.tracks),beforeAmbiguousTracks,'ambiguous ob
 assert.equal(crossing.tracks[0].observationCount,1);
 assert.equal(crossing.tracks[1].observationCount,1);
 assert.equal(crossing.stats.ambiguousAssociations,2);
+const columnReservation=tracker.createState();
+tracker.updateState(columnReservation,{timestampSeconds:0,detections:[
+ {label:'person',score:.9,box:box(30)},{label:'person',score:.9,box:box(30)}
+]});
+const beforeColumnReservation=JSON.stringify(columnReservation.tracks);
+frame=tracker.updateState(columnReservation,{timestampSeconds:.2,detections:[
+ {label:'person',score:.9,box:box(30)},{label:'person',score:.2,box:box(30)}
+]});
+assert.equal(frame.detections[0].associationAmbiguous,true,'a high-confidence detection with two indistinguishable candidate tracks must abstain');
+assert.equal(frame.detections[0].trackletId,undefined);
+assert.equal(frame.detections[1].trackletId,undefined,'the low-confidence pass must not claim the alternate candidate track from the ambiguous high-stage column');
+assert.equal(JSON.stringify(columnReservation.tracks),beforeColumnReservation,'all candidate tracks involved in an ambiguous high-stage column must remain unchanged');
 const crossingSummary=tracker.finalize(crossing);
 assert.ok(crossingSummary.tracks.every(t=>t.rosterIdentity===null));
 assert.ok(crossingSummary.tracks.every(t=>t.ambiguousCount===null&&t.ambiguousRate===null&&t.ambiguousRateStatus==='not_attributable_after_ambiguity_abstention'),'unassigned ambiguous observations must not be reported as a zero per-track ambiguity rate');
