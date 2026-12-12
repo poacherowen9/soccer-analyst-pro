@@ -1702,8 +1702,8 @@ const fs = require('fs');
   if(!skillDynamicText.includes('Dynamic event type breakdown')||!skillDynamicText.includes('Dangerous passing options')||!skillDynamicText.includes('Line breaks')||!skillDynamicText.includes('Avg possession EPV')||!skillDynamicText.includes('0.1200'))throw new Error('SkillCorner advanced possession and line-break metrics failed');
   await page.locator('#skillCornerDynamicPlayerA').selectOption({label:'Z. Machach · Melbourne V FC'});
   await page.locator('#skillCornerDynamicPlayerB').selectOption({label:'B. Hamill · Melbourne V FC'});
-  const playerCompareText=await page.locator('#skillCornerDynamicPlayerComparison').innerText();
-  if(!playerCompareText.includes('Z. Machach')||!playerCompareText.includes('B. Hamill')||!playerCompareText.includes('Off-ball runs')||!playerCompareText.includes('Run distance (m)'))throw new Error('SkillCorner player comparison failed: '+playerCompareText);
+  const playerCompareText=(await page.locator('#skillCornerDynamicPlayerComparison').innerText()).toLowerCase();
+  if(!playerCompareText.includes('z. machach')||!playerCompareText.includes('b. hamill')||!playerCompareText.includes('off-ball runs')||!playerCompareText.includes('run distance (m)'))throw new Error('SkillCorner player comparison failed: '+playerCompareText);
 
   await page.locator('#skillCornerDynamicType').selectOption('off_ball_run');
   const filteredSkillEvents=await page.locator('#skillCornerDynamicResults').innerText();
