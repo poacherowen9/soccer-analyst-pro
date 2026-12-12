@@ -117,6 +117,31 @@ Before a public release, add a clear, accessible privacy notice that explains:
 
 If the service is directed to children or knowingly collects personal information online from children under 13, obtain a COPPA-specific review before launch. The FTC identifies children's images and videos as personal information in covered contexts. A general coach-facing tool used by adults is not automatically child-directed, but identifiable youth-player footage still raises privacy, consent, and safeguarding considerations under other laws and policies.
 
+**Current COPPA timing matters:** the FTC's 2025 amendments became effective June 23, 2025, and the general compliance date was April 22, 2026. This audit is dated December 2026, so a covered operator cannot rely on the former transition period. The FTC's current compliance guide describes notice, verifiable parental consent, parental access/deletion rights, reasonable security, and retention/deletion duties. A simple statement asking for parent permission is not a substitute for the required COPPA process. Do not enable child-directed or knowingly under-13 collection workflows until the actual operator, data flows, consent mechanism, third-party disclosures, and retention practices have been reviewed against the current rule.
+
+### G. School and education-record use may trigger FERPA obligations
+
+If a school, college, district, or other covered educational institution uses the product with personally identifiable information from education records, the institution must determine an applicable FERPA basis before disclosing records to the operator. Under the school-official exception, the provider must perform an institutional service/function for which the school would otherwise use employees, be under the school's direct control regarding use and maintenance of education records, meet the institution's legitimate-educational-interest criteria, and comply with restrictions on use and redisclosure. The Department of Education recommends that schools check whether an app is approved by their administration and IT team; a written agreement is a best practice.
+
+The app must not claim FERPA compliance merely because records are stored in a browser or because a coach has access. Before offering school deployment or processing school-provided records:
+- Determine whether the operator is acting for a covered institution and under what FERPA exception or consent.
+- Document permitted purposes, access controls, retention/deletion, redisclosure restrictions, incident handling, and return/destruction of records.
+- Execute appropriate written terms with the institution and ensure the institution retains required direct control.
+- Do not use education records for unrelated analytics, advertising, model training, or product development unless separately authorized under a valid legal basis.
+
+Source: U.S. Department of Education, Protecting Student Privacy FAQ: https://studentprivacy.ed.gov/frequently-asked-questions
+
+### H. Cross-border privacy and accessibility scope
+
+The GDPR can apply to an operator outside the EU where the operator offers goods or services to people in the EU or monitors their behavior there. Mere public accessibility of a website should not be treated as proof that GDPR applies, but intentional targeting, account features, analytics, or monitoring can change the analysis. Assess UK GDPR and other local regimes separately before targeting those markets.
+
+For accessibility, use WCAG 2.1 AA as a practical engineering target. The DOJ Title II web-accessibility rule is specifically directed to state and local public entities and web/mobile content they provide, including content provided through contractual or other arrangements. The DOJ extended the Title II compliance dates in April 2026: April 26, 2027 for covered public entities with populations of 50,000 or more, and April 26, 2028 for smaller public entities and special districts. This does not automatically impose the same Title II rule on every private website, but public-sector customers and contracts require a separate applicability review.
+
+Sources:
+- European Commission, Application of the GDPR: https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/application-gdpr_en
+- U.S. Department of Justice, ADA Title II web rule fact sheet: https://www.ada.gov/resources/2024-03-08-web-rule/
+- Federal Register, 2026 extension of Title II web accessibility compliance dates: https://www.govinfo.gov/content/pkg/FR-2026-04-20/html/2026-07663.htm
+
 ### F. Third-party platform terms remain unreviewed
 
 References to Hudl, Wyscout, StatsBomb, Catapult, STATSports, Veo, Spiideo and other services do not constitute permission to access or reuse their data. A public page, accessible export, or free account does not necessarily grant rights for automated extraction, redistribution, model training, or commercial reuse.
@@ -153,6 +178,11 @@ Do not label a release "commercially cleared" until the owner has reviewed and c
 - SoccerTrack v2 dataset licence: https://github.com/AtomScott/SoccerTrack-v2/blob/main/LICENSE-DATA
 - Football Image Dataset repository: https://github.com/skaczylo/Football-Image-Dataset
 - Infactory referee-tracking dataset card: https://huggingface.co/datasets/infactory-ai/referee-tracking
-- FTC, COPPA FAQs: https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions
+- FTC, COPPA FAQs and current compliance guide: https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions
+- Federal Register, 2025 COPPA amendments and effective date: https://www.govinfo.gov/content/pkg/FR-2025-04-22/pdf/2025-05904.pdf
+- U.S. Department of Education, FERPA FAQs: https://studentprivacy.ed.gov/frequently-asked-questions
+- European Commission, application of the GDPR: https://commission.europa.eu/law/law-topic/data-protection/data-protection-eu_en
+- DOJ, ADA Title II web accessibility rule: https://www.ada.gov/resources/2024-03-08-web-rule/
+- Federal Register, 2026 extension of ADA Title II web accessibility dates: https://www.govinfo.gov/content/pkg/FR-2026-04-20/html/2026-07663.htm
 
 This review is limited to the public repository, observed code integrations, and public source statements available on the review date. It does not verify the legal authority of every uploader, inspect every binary or transitive dependency, or replace legal advice. Re-check source terms and exact artefacts whenever a model, dataset, runtime, provider integration, or distribution method changes.
