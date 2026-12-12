@@ -85,6 +85,17 @@ class FakeVideo extends EventTarget {
   assert.equal(ambiguousResult.trackletMetrics.ambiguousAssociationRateScope, 'match_level_valid_person_detections');
   assert.ok(ambiguousResult.tracklets.every(track => track.ambiguousRate === null),
     'unattributable per-track ambiguity must remain unavailable rather than being converted to zero');
+  const ambiguousCheckpoint = [...ambiguousRecords.entries()].find(([key]) => key.startsWith('checkpoint:'));
+  const corruptAmbiguity = structuredClone(ambiguousCheckpoint[1]);
+  corruptAmbiguity.trackingState.stats.ambiguousAssociations = 0;
+  assert.doesNotThrow(() => tracking.restoreState(corruptAmbiguity.trackingState), 'the corrupted total remains internally plausible');
+  ambiguousRecords.set(ambiguousCheckpoint[0], corruptAmbiguity);
+  await assert.rejects(runner.runVideoAnalysis({
+    video: new FakeVideo(2), file, plan: ambiguousPlan, engine: planner, trackingEngine: tracking,
+    store: { async get(key) { return ambiguousRecords.get(key) || null; }, async put(record) { ambiguousRecords.set(record.key, structuredClone(record)); } },
+    cryptoProvider: webcrypto, inferFrame: async () => ({ detections: [] })
+  }), /tracking checkpoint does not match/);
+  ambiguousRecords.set(ambiguousCheckpoint[0], ambiguousCheckpoint[1]);
 
   const repeated = await runner.runVideoAnalysis(options);
   assert.equal(repeated.status, 'complete');
@@ -230,14 +241,14 @@ class FakeVideo extends EventTarget {
   persistentRecords.set(checkpointEntry[0], missingIndices);
   await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /checkpoint is corrupt/);
   for (const mutate of [
-    state => { state.stats.frames--; },
-    state => { state.stats.detections--; },
+    state => { state.stats.frames++; },
+    state => { state.stats.detections++; },
     state => { state.lastTimestampSeconds += 1; }
   ]) {
     const changed = structuredClone(originalCheckpoint);
     mutate(changed.trackingState);
     persistentRecords.set(checkpointEntry[0], changed);
-    await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /tracking checkpoint does not match|Stored tracking checkpoint is malformed or incompatible/);
+    await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /tracking checkpoint does not match/);
   }
   persistentRecords.set(checkpointEntry[0], originalCheckpoint);
 

@@ -23,7 +23,7 @@
     if((state.stats.frames===0)!==(state.lastTimestampSeconds===null))return fail();
     if(state.stats.frames===0&&(state.tracks.length||state.completedTracks.length||state.stats.detections||state.stats.matchedHigh||state.stats.matchedLow||state.stats.newTracklets||state.stats.ambiguousAssociations||state.stats.expiredTracklets))return fail();
     const allTracks=[...state.tracks,...state.completedTracks],ids=new Set();
-    for(const track of allTracks){if(!validTrack(track)||ids.has(track.id)||state.lastTimestampSeconds===null||track.lastTimestampSeconds>state.lastTimestampSeconds)return fail();ids.add(track.id)}
+    for(const track of allTracks){if(!validTrack(track)||track.observationCount>state.stats.frames||ids.has(track.id)||state.lastTimestampSeconds===null||track.lastTimestampSeconds>state.lastTimestampSeconds)return fail();ids.add(track.id)}
     const maxId=allTracks.reduce((max,t)=>Math.max(max,Number(t.id.slice(1))),0);
     const observationTotal=allTracks.reduce((sum,track)=>sum+track.observationCount,0);
     const assignedDetectionTotal=state.stats.newTracklets+state.stats.matchedHigh+state.stats.matchedLow;

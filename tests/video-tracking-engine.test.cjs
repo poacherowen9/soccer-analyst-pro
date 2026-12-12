@@ -46,7 +46,8 @@ for (const [label,mutate] of [
   ['observation total disagrees with match counters',s=>{s.stats.matchedHigh++}],
   ['zero-frame checkpoint has timestamp',s=>{s.stats.frames=0}],
   ['nonzero frame checkpoint lacks timestamp',s=>{s.lastTimestampSeconds=null}],
-  ['unsafe aggregate counter',s=>{s.stats.detections=Number.MAX_SAFE_INTEGER+1}]
+  ['unsafe aggregate counter',s=>{s.stats.detections=Number.MAX_SAFE_INTEGER+1}],
+  ['track observations exceed frames',s=>{s.stats.frames=2}]
 ]) {
   const corrupted=structuredClone(serialized);
   mutate(corrupted);
@@ -58,6 +59,7 @@ frame=tracker.updateState(resumed,{timestampSeconds:4,detections:[
 ]});
 assert.deepEqual(frame.detections.map(d=>d.trackletId),['T3','T4'],'long gaps must start new tracklets rather than asserting identity continuity');
 assert.equal(resumed.stats.expiredTracklets,2);
+assert.deepEqual(tracker.restoreState(JSON.parse(JSON.stringify(resumed))),resumed,'expired tracks and newly created tracks remain resumable');
 const final=tracker.finalize(resumed);
 assert.equal(final.tracks.length,4,'expired tracklets remain available in final output');
 assert.ok(final.tracks.every(t=>t.identityStatus==='unassigned_tracklet'&&t.rosterIdentity===null));
@@ -111,6 +113,13 @@ assert.equal(JSON.stringify(crossing.tracks),beforeAmbiguousTracks,'ambiguous ob
 assert.equal(crossing.tracks[0].observationCount,1);
 assert.equal(crossing.tracks[1].observationCount,1);
 assert.equal(crossing.stats.ambiguousAssociations,2);
+const restoredCrossing=tracker.restoreState(JSON.parse(JSON.stringify(crossing)));
+assert.deepEqual(restoredCrossing,crossing,'ambiguous and unassigned observations remain valid after restore');
+const nextCrossingFrame={timestampSeconds:4,detections:[{label:'person',score:.9,box:box(30)}]};
+tracker.updateState(restoredCrossing,nextCrossingFrame);
+const uninterruptedCrossing=structuredClone(crossing);
+tracker.updateState(uninterruptedCrossing,nextCrossingFrame);
+assert.deepEqual(restoredCrossing,uninterruptedCrossing,'resumed ambiguity and expiration statistics match uninterrupted tracking');
 const columnReservation=tracker.createState();
 tracker.updateState(columnReservation,{timestampSeconds:0,detections:[
  {label:'person',score:.9,box:box(30)},{label:'person',score:.9,box:box(30)}

@@ -233,7 +233,7 @@
 
     const counts = { uniqueTimestampSampleCount: 0, duplicateDecodedSampleCount: 0, personDetectionCount: 0, ballDetectionCount: 0 };
     const sources = {};
-    let trackedFrames = 0, lastTrackedTime = null;
+    let trackedFrames = 0, lastTrackedTime = null, ambiguousDetections = 0;
     for (let i = 0; i < chunk.sampleCount; i++) {
       const observation = record.observations[i], sample = chunk.samples[i];
       if (!observation || observation.sampleIndex !== sample.sampleIndex ||
@@ -256,7 +256,10 @@
       if (!duplicate && Array.isArray(detections)) { trackedFrames++; lastTrackedTime = observation.decodedTimestampSeconds; }
       sources[observation.timestampSource] = (sources[observation.timestampSource] || 0) + 1;
       for (const detection of detections || []) {
-        if (detection?.label === 'person') counts.personDetectionCount++;
+        if (detection?.label === 'person') {
+          counts.personDetectionCount++;
+          if (detection.associationAmbiguous) ambiguousDetections++;
+        }
         if (detection?.label === 'sports ball') counts.ballDetectionCount++;
       }
     }
@@ -266,7 +269,7 @@
     if (record.timestampSourceCounts !== undefined &&
         (!record.timestampSourceCounts || typeof record.timestampSourceCounts !== 'object' ||
          Array.isArray(record.timestampSourceCounts) || stableStringify(record.timestampSourceCounts) !== stableStringify(sources))) invalid();
-    return { counts, sources, previousTime, trackedFrames, lastTrackedTime };
+    return { counts, sources, previousTime, trackedFrames, lastTrackedTime, ambiguousDetections };
   }
 
   async function runVideoAnalysis(options) {
@@ -310,12 +313,13 @@
     let lastDecodedTimestampSeconds = Number.isFinite(checkpoint.lastDecodedTimestampSeconds) ? checkpoint.lastDecodedTimestampSeconds : null;
     const completedChunks = new Set(checkpoint.completedChunkIndices);
     if (completedChunks.size !== checkpoint.completedChunkIndices.length) throw new Error('Stored checkpoint contains duplicate chunks. Restart or recover this run.');
-    let restoredLastTime = null, restoredTrackedFrames = 0, restoredLastTrackedTime = null;
+    let restoredLastTime = null, restoredTrackedFrames = 0, restoredLastTrackedTime = null, restoredAmbiguousDetections = 0;
     for (const index of orderedCompleted) {
       const saved = await store.get(makeStorageKey(videoSha256, effectivePlan.planKey, index));
       const validated = validateStoredChunk(saved, engine.getChunk(effectivePlan, index), videoSha256, effectivePlan, video.duration, sourceFrameRate, restoredLastTime);
       restoredLastTime = validated.previousTime;
       restoredTrackedFrames += validated.trackedFrames;
+      restoredAmbiguousDetections += validated.ambiguousDetections;
       if (validated.lastTrackedTime !== null) restoredLastTrackedTime = validated.lastTrackedTime;
       completedSamples += saved.sampleCount;
       uniqueTimestampSamples += validated.counts.uniqueTimestampSampleCount;
@@ -327,6 +331,7 @@
     if (completedChunks.size && restoredLastTime !== lastDecodedTimestampSeconds) throw new Error('Stored checkpoint timestamp does not match its chunks. Restart or recover this run.');
     if (trackingState?.format === 'soccer-performance-lab-tracklet-state' &&
         (trackingState.stats.frames !== restoredTrackedFrames || trackingState.stats.detections !== personDetections ||
+         trackingState.stats.ambiguousAssociations !== restoredAmbiguousDetections ||
          trackingState.lastTimestampSeconds !== restoredLastTrackedTime)) {
       throw new Error('Stored tracking checkpoint does not match its chunks. Restart or recover this run.');
     }
