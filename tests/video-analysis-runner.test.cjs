@@ -25,10 +25,10 @@ class FakeVideo extends EventTarget {
   const bytes = new Uint8Array(160 * 1024);
   for (let i = 0; i < bytes.length; i++) bytes[i] = i % 251;
   const file = new Blob([bytes], { type: 'video/mp4' });
-  const firstFingerprint = await runner.sha256File(file, webcrypto, 64 * 1024);
+  const firstFingerprint = await runner.sha256File(file, webcrypto);
   assert.match(firstFingerprint, /^[a-f0-9]{64}$/);
   const changed = new Blob([bytes.slice(0, -1), new Uint8Array([99])], { type: 'video/mp4' });
-  assert.notEqual(await runner.sha256File(changed, webcrypto, 64 * 1024), firstFingerprint);
+  assert.notEqual(await runner.sha256File(changed, webcrypto), firstFingerprint);
 
   const plan = planner.createPlan({ durationSeconds: 2, targetFps: 1, chunkSeconds: 5 });
   const video = new FakeVideo(2);
