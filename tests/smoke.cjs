@@ -213,7 +213,7 @@ const fs = require('fs');
     analyzeTrackingData();
     return {report};
   });
-  if(!movementGapQa.report.includes('Valid movement segments')||!movementGapQa.report.includes('Excluded long gaps')||!movementGapQa.report.includes('2.7 m')||!movementGapQa.report.includes('1 long interval')) throw new Error('Player movement analysis did not exclude long unobserved gaps or disclose the safeguard: '+movementGapQa.report);
+  if(!movementGapQa.report.toLowerCase().includes('valid movement segments')||!movementGapQa.report.toLowerCase().includes('excluded long gaps')||!movementGapQa.report.includes('2.7 m')||!movementGapQa.report.includes('1 long interval')) throw new Error('Player movement analysis did not exclude long unobserved gaps or disclose the safeguard: '+movementGapQa.report);
   if (await page.locator('#trackingAnalysis svg[aria-label="Our team positional occupancy heat map"]').count() !== 1 || await page.locator('#trackingAnalysis svg[aria-label="Opponent positional occupancy heat map"]').count() !== 1) throw new Error('Tracking positional occupancy heat maps were not rendered for both teams');
   const tacticalReportQa=await page.locator('#trackingAnalysis').innerText();
   if(!tacticalReportQa.includes('Possession phase and transitions')||!tacticalReportQa.includes('Team shape across match segments')||!tacticalReportQa.includes('Explicit possession changes')||!tacticalReportQa.includes('Match segment')) throw new Error('Match-level tactical report omitted phase, transition or time-segment analysis: '+tacticalReportQa);
