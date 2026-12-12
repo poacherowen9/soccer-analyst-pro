@@ -556,14 +556,14 @@ const fs = require('fs');
       suggestTeams:async()=>{calls.push('teams');window.splTrackletTeams={A:'ours'};window.splTrackletTeamSources={A:'kit-colour-suggestion'}},
       traceBall:async()=>{calls.push('ball')}
     });
-    const cadence={compatible:result.trackingCadenceCompatible,maxGap:result.maxGapSeconds,people:result.personDetections,balls:result.ballDetections,tracks:result.trackletCount,teams:result.teamCounts,order:calls};
+    const cadence={compatible:result.trackingCadenceCompatible,maxGap:result.maxGapSeconds,people:result.personDetections,balls:result.ballDetections,tracks:result.trackletCount,teams:result.teamCounts,identityEvidence:result.identityEvidence,detectionCoverage:result.detectionCoverage,cameraMotion:result.cameraMotion,order:calls};
     window.splSampledFrames=[{sec:0,detections:[]},{sec:15,detections:[]}];
     window.splDetectionComplete=true;window.splDetectionTracks=[{id:'C'}];window.splTrackletTeams={};window.splTrackletTeamSources={};window.splDetectionCameraShifts=[];
     const sparse=await runAutomaticVideoPipeline({associate:async()=>{},suggestTeams:async()=>{}});
     Object.assign(window,{splSampledFrames:previous.frames,splDetectionComplete:previous.complete,splDetectionPipeline:previous.pipeline,splDetectionTracks:previous.tracks,splTrackletTeams:previous.teams,splTrackletTeamSources:previous.sources,splDetectionCameraShifts:previous.shifts});
     return{cadence,sparseCompatible:sparse.trackingCadenceCompatible,sparseGap:sparse.maxGapSeconds};
   });
-  if(automaticPipelineQa.cadence.order.join('|')!=='detect|associate|teams|ball'||!automaticPipelineQa.cadence.compatible||automaticPipelineQa.cadence.maxGap!==2||automaticPipelineQa.cadence.people!==3||automaticPipelineQa.cadence.balls!==3||automaticPipelineQa.cadence.tracks!==2||automaticPipelineQa.cadence.teams.ours!==1||automaticPipelineQa.sparseCompatible||automaticPipelineQa.sparseGap!==15)throw new Error('Automatic video pipeline did not execute its stages in order or correctly flag sparse sampling: '+JSON.stringify(automaticPipelineQa));
+  if(automaticPipelineQa.cadence.order.join('|')!=='detect|associate|teams|ball'||!automaticPipelineQa.cadence.compatible||automaticPipelineQa.cadence.maxGap!==2||automaticPipelineQa.cadence.people!==3||automaticPipelineQa.cadence.balls!==3||automaticPipelineQa.cadence.tracks!==2||automaticPipelineQa.cadence.teams.ours!==1||automaticPipelineQa.cadence.identityEvidence.limitedEvidence!==2||automaticPipelineQa.cadence.identityEvidence.reviewRecommended!==0||automaticPipelineQa.cadence.detectionCoverage.framesWithPeople!==3||automaticPipelineQa.cadence.cameraMotion.acceptedTransitions!==1||automaticPipelineQa.cadence.cameraMotion.totalTransitions!==2||automaticPipelineQa.cadence.cameraMotion.coverage!==.5||automaticPipelineQa.sparseCompatible||automaticPipelineQa.sparseGap!==15)throw new Error('Automatic video pipeline did not execute its stages in order, report evidence quality/camera coverage, or correctly flag sparse sampling: '+JSON.stringify(automaticPipelineQa));
 
 
   await page.evaluate(() => {
