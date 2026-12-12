@@ -133,6 +133,14 @@
         });
       },
       put(record) { return transaction('readwrite', store => store.put(record)); },
+      listChunks(videoSha256, planKey) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORAGE_STORE, 'readonly');
+          const request = tx.objectStore(STORAGE_STORE).getAll();
+          request.onsuccess = () => resolve((request.result || []).filter(item => item.videoSha256 === videoSha256 && item.planKey === planKey && Number.isInteger(item.chunkIndex)).sort((a, b) => a.chunkIndex - b.chunkIndex));
+          request.onerror = () => reject(request.error);
+        });
+      },
       close() { db.close(); }
     };
   }
