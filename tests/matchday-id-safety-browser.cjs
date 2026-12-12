@@ -19,7 +19,8 @@ const assert = require('node:assert/strict');
       matchdayEvents.splice(0, matchdayEvents.length, { id, minute: 12, type: 'Goal', playerId: id, notes: '' });
       matchdayRatings.splice(0, matchdayRatings.length, { playerId: id, rating: 4, notes: '' });
       $('mdTeam').value = "Men's";
-      renderMatchday();
+      const selectDiagnostics = ['mdMatch','mdTeam','mdStartingXI','mdSubs','mdFormation','mdEventPlayer','mdRatingPlayer'].map(key => { const el = $(key); return { id: key, tag: el?.tagName, selectedOptions: el?.selectedOptions === null ? 'null' : el?.selectedOptions === undefined ? 'undefined' : 'present', options: el?.options === null ? 'null' : el?.options === undefined ? 'undefined' : el.options.length }; });
+      try { renderMatchday(); } catch (error) { return { renderError: error.stack || error.message, selectDiagnostics }; }
       const ids = {
         starting: $('mdStartingXI').options[0]?.value,
         match: $('mdMatch').options[1]?.value,
@@ -37,6 +38,7 @@ const assert = require('node:assert/strict');
         xss: window.__matchdayXss
       };
     }, hostileId);
+    assert.equal(result.renderError, undefined, 'Matchday renderer should handle its required selects: '+JSON.stringify(result.selectDiagnostics));
     assert.equal(result.images, 0, 'hostile IDs must not create HTML elements');
     assert.equal(result.inlineHandlers, 0, 'Matchday action buttons must not use inline JavaScript');
     assert.equal(result.xss, undefined);
