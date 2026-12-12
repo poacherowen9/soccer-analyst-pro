@@ -528,6 +528,37 @@ const fs = require('fs');
   if (!detectionSummary.includes('1 sports-ball detections') || !detectionSummary.includes('people visible in 1/1 frames') || !detectionSummary.includes('ball visible in 1/1 frames') || !detectionSummary.includes('2 invalid, unsupported or low-confidence output(s) rejected') || await page.locator('#frameSampleGallery .detection-box').count() !== 2) throw new Error('Browser-local detection did not filter, render, and report person/ball coverage correctly');
   const calibratedRoleRows=await page.evaluate(()=>{const originalFrames=window.splSampledFrames;window.splPitchCalibration={frameIndex:0,homography:[1,0,0,0,1,0,0,0]};window.splDetectionCameraShifts=[{dxPercent:0,dyPercent:0}];window.splSampledFrames=[{sec:1,detections:[{label:'person',role:'person',trackletId:'T1',score:.9,box:{xmin:10,xmax:20,ymin:10,ymax:30}}]}];window.splTrackletTeams={T1:'ours'};window.splTrackletRoles={T1:'goalkeeper'};window.splTrackletAssignments={};window.splTrackletCustomLabels={};window.splTrackletTeamSources={};db.players=db.players||[];const result=buildCalibratedVideoTrackingData().rows[1];window.splSampledFrames=originalFrames;return result});
   if(calibratedRoleRows[9]!=='goalkeeper')throw new Error('Coach-reviewed role was lost in calibrated tracking CSV');
+  const videoFormationSetup=await page.evaluate(()=>{
+    const previous={frames:window.splSampledFrames,calibration:window.splPitchCalibration,shifts:window.splDetectionCameraShifts,teams:window.splTrackletTeams,roles:window.splTrackletRoles,assignments:window.splTrackletAssignments,sources:window.splTrackletTeamSources,custom:window.splTrackletCustomLabels};
+    const teams={},roles={},detectionsForFrame=()=>{
+      const detections=[],add=(side,id,x,y,role='player')=>{teams[id]=side;roles[id]=role;detections.push({label:'person',score:.95,trackletId:id,box:{xmin:x-1,ymin:y-5,xmax:x+1,ymax:y}})};
+      add('ours','H-GK',50,95,'goalkeeper');
+      [15,38,62,85].forEach((x,i)=>add('ours','H-D'+i,x,75));
+      [20,40,60,80].forEach((x,i)=>add('ours','H-M'+i,x,50));
+      [35,65].forEach((x,i)=>add('ours','H-F'+i,x,25));
+      add('opp','A-GK',50,5,'goalkeeper');
+      [10,30,70,90].forEach((x,i)=>add('opp','A-D'+i,x,25));
+      [10,30,70,90].forEach((x,i)=>add('opp','A-M'+i,x,50));
+      [35,65].forEach((x,i)=>add('opp','A-F'+i,x,75));
+      detections.push({label:'sports ball',score:.9,box:{xmin:37,ymin:49,xmax:39,ymax:51}});
+      return detections;
+    };
+    window.splSampledFrames=[0,1,2].map(sec=>({sec,width:100,height:100,detections:detectionsForFrame()}));
+    window.splPitchCalibration={frameIndex:0,homography:[1,0,0,0,1,0,0,0]};
+    window.splDetectionCameraShifts=[0,1,2].map(()=>({dxPercent:0,dyPercent:0}));
+    window.splTrackletTeams=teams;window.splTrackletRoles=roles;window.splTrackletAssignments={};window.splTrackletTeamSources={};window.splTrackletCustomLabels={};
+    document.querySelector('#trackingAttackDirection').value='up';updatePitchCalibrationButtons();
+    return{previous,enabled:!document.querySelector('#analyzeVideoFormations').disabled,teamCount:Object.keys(teams).length};
+  });
+  if(!videoFormationSetup.enabled||videoFormationSetup.teamCount!==22)throw new Error('Video formation analysis did not enable after calibration and team/role review');
+  await page.locator('#analyzeVideoFormations').click();
+  await page.waitForFunction(()=>document.querySelector('#videoFormationResults')?.innerText.includes('4-4-2'));
+  const videoFormationText=await page.locator('#videoFormationResults').innerText();
+  if(!videoFormationText.includes('Estimated in possession')||!videoFormationText.includes('Estimated out of possession')||!videoFormationText.includes('High')||!videoFormationText.includes('Exactly 11')||!videoFormationText.includes('Consistent runs'))throw new Error('Calibrated video formation analysis failed to distinguish both phases and report confidence/coverage: '+videoFormationText.slice(0,2200));
+  await page.evaluate(previous=>{
+    window.splSampledFrames=previous.frames;window.splPitchCalibration=previous.calibration;window.splDetectionCameraShifts=previous.shifts;window.splTrackletTeams=previous.teams;window.splTrackletRoles=previous.roles;window.splTrackletAssignments=previous.assignments;window.splTrackletTeamSources=previous.sources;window.splTrackletCustomLabels=previous.custom;updatePitchCalibrationButtons();
+  },videoFormationSetup.previous);
+
   const resolvedCoachRoles=await page.evaluate(()=>[{label:'person',trackletId:'T1'},{label:'person',trackletId:'T2'},{label:'sports ball'}].map(d=>resolveTrackletRole(d,{T1:'goalkeeper',T2:'referee'})));
   if(resolvedCoachRoles.join(',')!=='goalkeeper,referee,ball')throw new Error('Coach-reviewed tracklet roles were not resolved into exports');
   const roleOverlayLabels=await page.evaluate(()=>[{label:'person',trackletId:'T1'},{label:'person',trackletId:'T2'},{label:'sports ball'}].map(d=>d.label==='person'?resolveTrackletRole(d,{T1:'goalkeeper',T2:'referee'}):'Ball'));
