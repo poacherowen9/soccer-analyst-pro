@@ -145,7 +145,7 @@
     const {
       video, file, plan, engine, inferFrame, onProgress = () => {},
       signal, isPaused = () => false, waitWhilePaused = async () => {},
-      store, captureFrame = captureVideoFrame, timeoutMs = DEFAULT_TIMEOUT_MS
+      store, captureFrame = captureVideoFrame, timeoutMs = DEFAULT_TIMEOUT_MS, cryptoProvider = globalThis.crypto
     } = options || {};
     if (!video || typeof video.addEventListener !== 'function') throw new TypeError('A browser video element is required.');
     if (!engine || typeof engine.getChunk !== 'function' || typeof engine.remainingChunks !== 'function') throw new TypeError('The video processing planner is required.');
@@ -154,7 +154,7 @@
     if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error('Wait until video metadata has loaded before processing.');
     if (Math.abs(video.duration - plan.durationSeconds) > 0.25) throw new Error('The loaded video duration does not match the processing plan.');
 
-    const videoSha256 = await sha256File(file);
+    const videoSha256 = await sha256File(file, cryptoProvider);
     const checkpointKey = 'checkpoint:' + videoSha256 + ':' + plan.planKey;
     let checkpoint = await store.get(checkpointKey);
     if (checkpoint && engine.validateCheckpoint(plan, videoSha256, checkpoint).valid !== true) {
