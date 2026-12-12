@@ -1872,7 +1872,7 @@ const fs = require('fs');
 
   // Backup restore security: reject unsafe identifiers and active URL schemes, safely render hostile text, and preserve the existing workspace on failure.
   await page.locator('[data-page="players"]').click();
-  const backupSecurityBaseline=await page.evaluate(()=>{const stored=JSON.parse(localStorage.getItem('spl-workspace-v1')||'{}');return Object.fromEntries(Object.keys(blank()).map(key=>[key,Array.isArray(stored[key])?stored[key]:[]]))});
+  const backupSecurityBaseline=await page.evaluate(()=>{const fixture=blank();fixture.players=[{id:'baseline-player-1',name:'Baseline Player',team:"Men's",position:'Midfielder',year:'Sophomore',number:'8'}];return fixture});
   const backupSecurityCases=await page.evaluate(()=>{
     const base=JSON.parse(localStorage.getItem('spl-workspace-v1'));
     const cases=[];
