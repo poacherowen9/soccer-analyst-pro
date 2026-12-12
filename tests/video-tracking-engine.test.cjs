@@ -60,9 +60,15 @@ const crossing=tracker.createState();
 tracker.updateState(crossing,{timestampSeconds:0,detections:[
  {label:'person',score:.9,box:box(30)},{label:'person',score:.9,box:box(30)}
 ]});
+const beforeAmbiguousTracks=JSON.stringify(crossing.tracks);
 frame=tracker.updateState(crossing,{timestampSeconds:.2,detections:[
  {label:'person',score:.9,box:box(30)},{label:'person',score:.9,box:box(30)}
 ]});
 assert.ok(frame.detections.every(d=>d.associationAmbiguous),'indistinguishable associations must be marked ambiguous');
+assert.ok(frame.detections.every(d=>d.trackletId===undefined),'ambiguous detections must abstain from trusted tracklet identity');
+assert.equal(JSON.stringify(crossing.tracks),beforeAmbiguousTracks,'ambiguous observations must not mutate either candidate trajectory or its confidence/appearance history');
+assert.equal(crossing.tracks[0].observationCount,1);
+assert.equal(crossing.tracks[1].observationCount,1);
+assert.equal(crossing.stats.ambiguousAssociations,2);
 assert.ok(tracker.finalize(crossing).tracks.every(t=>t.rosterIdentity===null));
 console.log('Streaming two-stage tracklet engine tests passed.');
