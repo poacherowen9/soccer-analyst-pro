@@ -424,19 +424,19 @@ function buildBallTracklets(frames,maxGapSeconds=4){
   const assignment=minimumCostTrackAssignment(costs,.92),used=new Set(),matched=new Set();
   assignment.forEach((ballIndex,trackIndex)=>{
    if(ballIndex<0||ballIndex>=balls.length||costs[trackIndex]?.[ballIndex]>=.92||used.has(ballIndex))return;
-   const track=eligible[trackIndex],d=balls[ballIndex],alternatives=costs[trackIndex].filter((cost,index)=>index!==ballIndex&&cost<.92).sort((a,b)=>a-b),ambiguous=alternatives.length>0&&alternatives[0]-(costs[trackIndex][ballIndex])<.12;
-   track.observations.push({frameIndex,timestampSeconds:sec,confidence:Number(d.score)||0,box:{...d.box},associationCost:costs[trackIndex][ballIndex],ambiguous});
+   const track=eligible[trackIndex],d=balls[ballIndex],ambiguity=trackletAssociationAmbiguity(costs,trackIndex,ballIndex,.12,.92),ambiguous=ambiguity.ambiguous;
+   track.observations.push({frameIndex,timestampSeconds:sec,confidence:Number(d.score)||0,box:{...d.box},associationCost:costs[trackIndex][ballIndex],ambiguous,competingBallCost:ambiguity.competingCandidateCost,competingTrackCost:ambiguity.competingTrackCost});
    track.lastBox=d.box;track.lastSec=sec;track.lastFrameIndex=frameIndex;d.ballTrackId=track.id;if(ambiguous)track.reviewFlags.push('ambiguous nearby ball candidate');used.add(ballIndex);matched.add(track.id);
   });
   balls.forEach((d,index)=>{if(used.has(index))return;const id='B'+nextId++,track={id,lastBox:d.box,lastSec:sec,lastFrameIndex:frameIndex,observations:[{frameIndex,timestampSeconds:sec,confidence:Number(d.score)||0,box:{...d.box},associationCost:null,ambiguous:false}],reviewFlags:[]};d.ballTrackId=id;tracks.push(track);active.push(track)});
   active.splice(0,active.length,...active.filter(track=>sec-track.lastSec<=maxGapSeconds));
  });
- return tracks.map(track=>({...track,observations:track.observations.map(o=>({...o})),movementSummary:summarizeBallTrackMovement(track),reviewFlags:[...new Set([...track.reviewFlags,...(track.observations.length<2?['single observation only']:[])])]}));
+ return tracks.map(track=>({...track,observations:track.observations.map(o=>({...o})),movementSummary:summarizeBallTrackMovement(track),reviewFlags:[...new Set([...track.reviewFlags,...(track.observations.length<2?['single observation only']:[]),...(track.observations.some(o=>o.ambiguous)?['ambiguous one-to-one ball association']:[])])]}));
 }
 function summarizeBallTrackMovement(track){
  const observations=(track?.observations||[]).slice().sort((a,b)=>Number(a.timestampSeconds)-Number(b.timestampSeconds));
  const center=box=>({x:(Number(box?.xmin)+Number(box?.xmax))/2,y:(Number(box?.ymin)+Number(box?.ymax))/2});
- let path=0,totalTime=0,maxGap=0;const segments=[];
+ let path=0,totalTime=0,maxGap=0;const segments=[],ambiguousObservationCount=observations.filter(o=>o.ambiguous===true).length;
  for(let i=1;i<observations.length;i++){
   const from=observations[i-1],to=observations[i],dt=Number(to.timestampSeconds)-Number(from.timestampSeconds);
   if(!Number.isFinite(dt)||dt<=0||!from.box||!to.box)continue;
@@ -450,7 +450,7 @@ function summarizeBallTrackMovement(track){
  const displacement=start&&end?Math.hypot(end.x-start.x,end.y-start.y):0;
  const angle=start&&end?(Math.atan2(-(end.y-start.y),end.x-start.x)*180/Math.PI+360)%360:null;
  const direction=angle===null?'not enough observations':['east','north-east','north','north-west','west','south-west','south','south-east'][Math.round(angle/45)%8];
- return{sampleCount:observations.length,segmentCount:segments.length,durationSeconds:Number(totalTime.toFixed(3)),pathLengthPercent:Number(path.toFixed(3)),netDisplacementPercent:Number(displacement.toFixed(3)),averageSpeedPercentPerSecond:totalTime>0?Number((path/totalTime).toFixed(3)):null,maxObservationGapSeconds:Number(maxGap.toFixed(3)),direction,screenSpaceOnly:true,segments};
+ return{sampleCount:observations.length,segmentCount:segments.length,ambiguousObservationCount,ambiguityRate:observations.length?Number((ambiguousObservationCount/observations.length).toFixed(4)):0,durationSeconds:Number(totalTime.toFixed(3)),pathLengthPercent:Number(path.toFixed(3)),netDisplacementPercent:Number(displacement.toFixed(3)),averageSpeedPercentPerSecond:totalTime>0?Number((path/totalTime).toFixed(3)):null,maxObservationGapSeconds:Number(maxGap.toFixed(3)),direction,screenSpaceOnly:true,segments};
 }
 window.splSummarizeBallTrackMovement=summarizeBallTrackMovement;
 window.splBuildBallTracklets=buildBallTracklets;
