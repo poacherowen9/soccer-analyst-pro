@@ -1679,11 +1679,11 @@ const fs = require('fs');
       id:2017461,date_time:'2025-05-17T09:35:00Z',home_team:{short_name:'Melbourne V FC'},away_team:{short_name:'Auckland FC'},home_score:0,away_score:1
     })});
     if(url.endsWith('/2017461_dynamic_events.csv'))return route.fulfill({status:200,contentType:'text/csv',body:[
-      'event_type,event_subtype,player_name,team_shortname,player_in_possession_name,duration,distance_covered,speed_avg,xthreat,pass_epv_total,overall_pressure_start,overall_pressure_end,minute_start,second_start,period,team_in_possession_phase_type,team_out_of_possession_phase_type,first_line_break_type,pass_distance',
-      'off_ball_run,run_ahead_of_the_ball,Z. Machach,Melbourne V FC,B. Hamill,1.6,8.86,20.61,0.008,,,,12,34,1,direct,defending_direct,first,',
-      'player_possession,,B. Hamill,Melbourne V FC,,1.4,,,0.005,0.12,no_pressure,high_pressure,12,35,1,direct,defending_direct,,29.29',
-      'passing_option,,J. Inserra,Melbourne V FC,B. Hamill,0.2,,,0.0001,,,,12,35,1,direct,defending_direct,,',
-      'on_ball_engagement,pressure,G. May,Auckland FC,B. Hamill,2.2,,, ,,,12,36,1,direct,defending_direct,,'
+      'event_type,event_subtype,player_name,team_shortname,player_in_possession_name,duration,distance_covered,speed_avg,xthreat,pass_epv_total,overall_pressure_start,overall_pressure_end,minute_start,second_start,period,team_in_possession_phase_type,team_out_of_possession_phase_type,first_line_break_type,pass_distance,dangerous,first_line_break,last_line_break,lead_to_shot,lead_to_goal,pass_outcome,possession_danger,possession_epv_total,first_line_break_type,last_line_break_type,n_passing_options,n_off_ball_runs,defensive_structure,n_defensive_lines,organised_defense',
+      'off_ball_run,run_ahead_of_the_ball,Z. Machach,Melbourne V FC,B. Hamill,1.6,8.86,20.61,0.008,,,,12,34,1,direct,defending_direct,first,,false,false,false,false,false,,false,,first,,0,2,medium_block,4,true',
+      'player_possession,,B. Hamill,Melbourne V FC,,1.4,,,0.005,0.12,no_pressure,high_pressure,12,35,1,direct,defending_direct,,29.29,false,true,false,true,false,successful,true,0.12,first,,3,2,medium_block,4,true',
+      'passing_option,,J. Inserra,Melbourne V FC,B. Hamill,0.2,,,0.0001,,,,12,35,1,direct,defending_direct,,true,false,false,false,false,,false,,first,,5,3,medium_block,4,true',
+      'on_ball_engagement,pressure,G. May,Auckland FC,B. Hamill,2.2,,, ,,,12,36,1,direct,defending_direct,,false,false,false,false,false,,false,,first,,0,0,medium_block,4,true'
     ].join('\n')});
     if(url.endsWith('/2017461_phases_of_play.csv'))return route.fulfill({status:200,contentType:'text/csv',body:[
       'team_in_possession_shortname,team_in_possession_phase_type,team_out_of_possession_phase_type,duration,team_possession_loss_in_phase,team_possession_lead_to_shot,team_possession_lead_to_goal,team_in_possession_width_start,team_in_possession_width_end,team_in_possession_length_start,team_in_possession_length_end',
@@ -1699,6 +1699,7 @@ const fs = require('fs');
   await page.waitForFunction(()=>document.querySelector('#skillCornerDynamicResults')?.innerText.includes('Melbourne V FC 0-1 Auckland FC'));
   const skillDynamicText=await page.locator('#skillCornerDynamicResults').innerText();
   if(!skillDynamicText.includes('Off-ball runs')||!skillDynamicText.includes('Z. Machach')||!skillDynamicText.includes('build_up')||!skillDynamicText.includes('medium_block')||!skillDynamicText.includes('20.6 m/s'))throw new Error('SkillCorner dynamic events and phases analysis failed: '+skillDynamicText.slice(0,1800));
+  if(!skillDynamicText.includes('Dynamic event type breakdown')||!skillDynamicText.includes('Dangerous passing options')||!skillDynamicText.includes('Line breaks')||!skillDynamicText.includes('Avg possession EPV')||!skillDynamicText.includes('0.1200'))throw new Error('SkillCorner advanced possession and line-break metrics failed');
   await page.locator('#skillCornerDynamicType').selectOption('off_ball_run');
   const filteredSkillEvents=await page.locator('#skillCornerDynamicResults').innerText();
   if(!filteredSkillEvents.includes('Z. Machach')||filteredSkillEvents.includes('G. May'))throw new Error('SkillCorner dynamic event type filter failed');
