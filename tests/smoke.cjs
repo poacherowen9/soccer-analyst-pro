@@ -285,7 +285,7 @@ const fs = require('fs');
   const tacticalAnalysisCsv=await tacticalAnalysisCsvPromise;
   if(tacticalAnalysisCsv.suggestedFilename()!=='soccer-performance-lab-tactical-analysis.csv') throw new Error('Tactical analysis export used an unexpected filename: '+tacticalAnalysisCsv.suggestedFilename());
   const trackingCsvText=fs.readFileSync(await tacticalAnalysisCsv.path(),'utf8');
-  if(!trackingCsvText.includes('"timestamp_seconds","team","players_tracked","formation_estimate"')||!trackingCsvText.includes('ours')||!trackingCsvText.includes('opp')||!trackingCsvText.includes('mean_nearest_teammate_distance_m')) throw new Error('Tactical CSV did not include timestamped team metrics and both team records: '+trackingCsvText.slice(0,1200));
+  if(!trackingCsvText.includes('"timestamp_seconds","team","players_tracked","formation_estimate","possession_label_raw","possession_source","phase_possession_team","phase_evidence_status"')||!trackingCsvText.includes('ours')||!trackingCsvText.includes('opp')||!trackingCsvText.includes('mean_nearest_teammate_distance_m')) throw new Error('Tactical CSV did not include timestamped team metrics and both team records: '+trackingCsvText.slice(0,1200));
 
   await page.locator('#trackingFrameSelect').selectOption('0');
   await page.locator('#applyTrackingFrame').click();
