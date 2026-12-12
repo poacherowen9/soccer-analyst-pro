@@ -312,6 +312,15 @@
 
     const complete = completedChunks.size === plan.chunkCount && completedSamples === totalSamples;
     const trackingSummary = trackingEngine ? trackingEngine.finalize(trackingState) : null;
+    const tracklets = trackingSummary?.tracks || [];
+    const trackletMetrics = trackingSummary ? {
+      averageCoverageSeconds: tracklets.length ? tracklets.reduce((sum, track) => sum + (Number(track.coverageSeconds) || 0), 0) / tracklets.length : null,
+      averagePathLengthImagePercent: tracklets.length ? tracklets.reduce((sum, track) => sum + (Number(track.pathLengthPercent) || 0), 0) / tracklets.length : null,
+      averageSpeedImagePercentPerSecond: tracklets.length ? tracklets.reduce((sum, track) => sum + (Number(track.averageSpeedPercentPerSecond) || 0), 0) / tracklets.length : null,
+      ambiguousAssociationRate: tracklets.length ? tracklets.reduce((sum, track) => sum + (Number(track.ambiguousRate) || 0), 0) / tracklets.length : null,
+      coordinateSpace: 'screen-space',
+      physicalDistanceAvailable: false
+    } : null;
     const result = {
       status: complete ? 'complete' : 'incomplete',
       videoSha256,
@@ -323,7 +332,8 @@
       duplicateDecodedSamples,
       personDetections,
       ballDetections,
-      trackletCount: trackingSummary?.tracks?.length ?? null,
+      trackletCount: tracklets.length || (trackingSummary ? 0 : null),
+      trackletMetrics,
       trackingStats: trackingSummary?.stats ?? null,
       processedCadenceFps: plan.targetFps,
       chunkCount: plan.chunkCount,
