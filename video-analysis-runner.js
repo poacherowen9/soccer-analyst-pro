@@ -200,7 +200,7 @@
     const {
       video, file, plan, engine, inferFrame, onProgress = () => {},
       signal, isPaused = () => false, waitWhilePaused = async () => {},
-      store, captureFrame = captureVideoFrame, timeoutMs = DEFAULT_TIMEOUT_MS, cryptoProvider = globalThis.crypto, trackingEngine = null, trackingOptions = {}, modelVersion = 'unspecified-model', runtimeVersion = 'unspecified-runtime', runnerVersion = 2
+      store, captureFrame = captureVideoFrame, timeoutMs = DEFAULT_TIMEOUT_MS, cryptoProvider = globalThis.crypto, trackingEngine = null, trackingOptions = {}, modelVersion = 'unspecified-model', runtimeVersion = 'unspecified-runtime', runnerVersion = 2, inferenceSettings = {}
     } = options || {};
     if (!video || typeof video.addEventListener !== 'function') throw new TypeError('A browser video element is required.');
     if (!engine || typeof engine.getChunk !== 'function' || typeof engine.remainingChunks !== 'function') throw new TypeError('The video processing planner is required.');
@@ -211,7 +211,7 @@
     if (Math.abs(video.duration - plan.durationSeconds) > 0.25) throw new Error('The loaded video duration does not match the processing plan.');
 
     const videoSha256 = await sha256File(file, cryptoProvider, 4 * 1024 * 1024, signal);
-    const processingSignature = await sha256Text(stableStringify({ runnerVersion, modelVersion, runtimeVersion, trackingEngineVersion: trackingEngine?.version ?? null, trackingOptions }), cryptoProvider);
+    const processingSignature = await sha256Text(stableStringify({ runnerVersion, modelVersion, runtimeVersion, trackingEngineVersion: trackingEngine?.version ?? null, trackingOptions, inferenceSettings }), cryptoProvider);
     const effectivePlan = { ...plan, basePlanKey: plan.planKey, planKey: plan.planKey + ':' + processingSignature };
     const checkpointKey = 'checkpoint:' + videoSha256 + ':' + effectivePlan.planKey;
     let checkpoint = await store.get(checkpointKey);
@@ -352,6 +352,7 @@
       modelVersion,
       runtimeVersion,
       runnerVersion,
+      inferenceSettings,
       processedSamples: completedSamples,
       expectedSamples: totalSamples,
       processedFrameCoverage: totalSamples ? completedSamples / totalSamples : 0,
