@@ -72,9 +72,11 @@ tracker.updateState(crossing,{timestampSeconds:0,detections:[
 ]});
 const beforeAmbiguousTracks=JSON.stringify(crossing.tracks);
 frame=tracker.updateState(crossing,{timestampSeconds:.2,detections:[
- {label:'person',score:.9,box:box(30)},{label:'person',score:.9,box:box(30)}
+ {label:'person',score:.9,box:box(30)},{label:'person',score:.9,box:box(30)},{label:'person',score:.2,box:box(30)}
 ]});
-assert.ok(frame.detections.every(d=>d.associationAmbiguous),'indistinguishable associations must be marked ambiguous');
+assert.ok(frame.detections.slice(0,2).every(d=>d.associationAmbiguous),'indistinguishable high-confidence associations must be marked ambiguous');
+assert.equal(frame.detections[2].trackletId,undefined,'a low-confidence detection must not claim a candidate track reserved by an ambiguous high-confidence assignment');
+assert.equal(frame.detections[2].associationAmbiguous,undefined,'the low-confidence detection is left unassigned rather than falsely attributed');
 assert.ok(frame.detections.every(d=>d.trackletId===undefined),'ambiguous detections must abstain from trusted tracklet identity');
 assert.equal(JSON.stringify(crossing.tracks),beforeAmbiguousTracks,'ambiguous observations must not mutate either candidate trajectory or its confidence/appearance history');
 assert.equal(crossing.tracks[0].observationCount,1);
