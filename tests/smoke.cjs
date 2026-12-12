@@ -1673,7 +1673,7 @@ const fs = require('fs');
   await page.route('https://raw.githubusercontent.com/SkillCorner/opendata/master/data/**',route=>{
     const url=route.request().url();
     if(url.endsWith('/matches.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
-      {id:2017461,date_time:'2025-05-17T09:35:00Z',home_team:{short_name:'Melbourne V FC'},away_team:{short_name:'Auckland FC'},home_score:0,away_score:1}
+      {id:2017461,date_time:'2025-05-17T09:35:00Z',home_team:{short_name:'Melbourne V FC'},away_team:{short_name:'Auckland FC'},home_team_score:0,away_team_score:1}
     ])});
     if(url.endsWith('/2017461_match.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({
       id:2017461,date_time:'2025-05-17T09:35:00Z',home_team:{short_name:'Melbourne V FC'},away_team:{short_name:'Auckland FC'},home_score:0,away_score:1
