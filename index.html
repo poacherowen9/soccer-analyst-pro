@@ -1447,7 +1447,8 @@ function validateWorkspaceBackup(parsed){
  if(parsed.schemaVersion!==1)throw new Error('Unsupported backup version. Export a fresh backup from this version of Soccer Performance Lab.');
  if(required.some(k=>!Array.isArray(parsed[k]))||(parsed.clips!==undefined&&!Array.isArray(parsed.clips)))throw new Error('Backup structure is invalid.');
  const allowed=new Set([...keys,'schemaVersion']);
- if(Object.keys(parsed).some(k=>!allowed.has(k)))throw new Error('Backup contains an unsupported top-level field.');
+ const unknownKeys=Object.keys(parsed).filter(k=>!allowed.has(k));
+ if(unknownKeys.some(k=>! /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(k)||['__proto__','prototype','constructor'].includes(k)))throw new Error('Backup contains an invalid future collection name.');
  const limits={wyscoutImports:10000,players:5000,prospects:10000,matches:10000,events:100000,boards:10000,customFormations:1000,opposition:10000,gps:100000,training:10000,clips:10000,tacticalSnapshots:10000,trackingFrames:100000,developmentPlans:10000,matchdays:10000,loadEntries:100000};
  let nodes=0;
  const safeUrlKey=/^(?:href|src|poster)$/i;const isUrlField=key=>safeUrlKey.test(key)||/url$/i.test(key);
@@ -1489,7 +1490,8 @@ function validateWorkspaceBackup(parsed){
    walk(rows[i],key+'['+i+']',0,'');
   }
  }
- return Object.fromEntries(keys.map(k=>[k,Array.isArray(parsed[k])?parsed[k]:[]]));
+ for(const key of unknownKeys)walk(parsed[key],key,0,key);
+ return{...Object.fromEntries(keys.map(k=>[k,Array.isArray(parsed[k])?parsed[k]:[]])),...Object.fromEntries(unknownKeys.map(k=>[k,parsed[k]]))};
 }
 $('restore').onclick=async()=>{const f=$('restoreFile').files[0];if(!f)return alert('Choose a backup file.');try{if(f.size>25*1024*1024)throw new Error('Backup file exceeds the 25 MB safety limit.');const parsed=JSON.parse(await f.text()),restored=validateWorkspaceBackup(parsed);if(!confirm('This replaces current local data. Continue?'))return;const previous=db,previousStorage=localStorage.getItem(KEY);try{localStorage.setItem(KEY,JSON.stringify(restored));db=restored;workspaceRecovery=null;$('workspaceRecoveryNotice')?.remove();render();$('storageWarning')?.remove();alert('Backup restored.')}catch(commitError){db=previous;if(previousStorage===null)localStorage.removeItem(KEY);else localStorage.setItem(KEY,previousStorage);render();throw commitError;}}catch(e){alert('Backup not restored: '+(e.message||'invalid backup file')+'. Your current data has been kept.')}};
 function parseCsvRows(source){
