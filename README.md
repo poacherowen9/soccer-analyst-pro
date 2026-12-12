@@ -6,7 +6,22 @@ A free, browser-based football coaching workspace for match review, tactical pla
 
 ## Data import compatibility
 
-The physical-data CSV importer accepts roster-matched player/athlete names and common summary headers used by generic GPS exports, Catapult OpenField CTR-style reports, and STATSports Sonra custom CSV reports. It handles quoted CSV fields, escaped quotes, embedded newlines and UTF-8 BOM headers. Common distance fields expressed in kilometres are converted to metres; maximum speed fields expressed in km/h are converted to m/s. High-speed-running distance is retained in metres. Invalid metric rows and names that do not match the local roster are skipped and counted. Export layouts are configurable, so users should include player, date (optional), total distance, maximum speed, HSR distance and RPE/sRPE columns. This is CSV compatibility, not a direct Catapult or STATSports account/API connection. Catapult 10 Hz sensor streams and ClearSky positional exports are not yet ingested by this summary importer.
+The physical-data importer accepts **summary CSV files only**, including custom Catapult OpenField CTR-style or STATSports Sonra exports **only when their columns match the aliases below**. Vendor layouts vary; no specific vendor export version has been verified. This is not a vendor account or API integration. Catapult 10 Hz sensor streams, ClearSky positional exports, other vendor-specific layouts and unsupported units are not supported by this importer.
+
+Headers are case-insensitive; punctuation, spaces and a UTF-8 BOM are removed before matching. The following table lists the exact normalized aliases. All columns except date are required; if multiple columns match a metric, the first column in the file is used.
+
+| Field | Accepted normalized headers | Unit |
+| --- | --- | --- |
+| Player | `player`, `playername`, `athlete`, `athletename`, `name` | Name matched to the local roster, ignoring case and surrounding spaces |
+| Date (optional) | `date`, `sessiondate`, `activitydate` | Stored as provided; not validated or converted |
+| Total distance | `distance`, `totaldistance`, `distancem`, `totaldistancem`, `distancekm`, `totaldistancekm` | Metres; `km` suffix converts kilometres to metres |
+| Maximum speed | `topspeed`, `maxtopspeed`, `maxspeed`, `maxvelocity`, `maxvelocityms`, `maxvelocitymps`, `topspeedkmh`, `maxspeedkmh`, `maxvelocitykmh` | m/s; `kmh` suffix converts km/h to m/s |
+| High-speed distance | `hsr`, `hsrdistance`, `hsrdistancem`, `hsrdistancekm`, `highspeeddistance`, `highspeeddistancem`, `highspeeddistancekm`, `highspeedrunningdistance`, `highspeedrunningdistancem`, `highspeedrunningdistancekm` | Metres; `km` suffix converts kilometres to metres |
+| Exertion | `rpe`, `srpe`, `sessionrpe`, `ratingofperceivedexertion` | Numeric value from 0 to 10 |
+
+Unlabelled units use the defaults above, so rename columns only after confirming the exported units. Quoted fields, escaped quotes and embedded newlines are supported. Rows with unmatched names, missing/non-finite/negative metrics or RPE above 10 are skipped and counted; an unclosed quoted field stops the import. Extra fields are ignored and row widths, dates, duplicates, plausible physical ranges and ambiguous roster names are not checked. Imports record only `CSV import` as their source, not a vendor, filename, original units or verification status. The workspace JSON backup includes these records; there is no dedicated physical-data CSV export.
+
+Player performance reports require six coach-entered ratings and identify those ratings as unverified. Match statistics and evidence notes are optional; missing statistics are not zero, and imported event evidence is separate from the coach rating. Match/event datasets are not continuous tracking; provider coverage, rights and attribution limitations are recorded in the [dataset register](docs/FOOTBALL-DATASET-REGISTER.md).
 
 ## Main workflows
 
