@@ -1873,8 +1873,7 @@ const fs = require('fs');
   // Backup restore security: reject unsafe identifiers and active URL schemes, safely render hostile text, and preserve the existing workspace on failure.
   await page.locator('[data-page="players"]').click();
   const backupSecurityBaseline=await page.evaluate(()=>{const fixture=blank();fixture.players=[{id:'baseline-player-1',name:'Baseline Player',team:"Men's",position:'Midfielder',year:'Sophomore',number:'8'}];return fixture});
-  const backupSecurityCases=await page.evaluate(()=>{
-    const base=JSON.parse(localStorage.getItem('spl-workspace-v1'));
+  const backupSecurityCases=await page.evaluate(base=>{
     const cases=[];
     const unsafeId=structuredClone(base);unsafeId.players[0].id="player' onclick='alert(1)";
     try{validateWorkspaceBackup({...unsafeId,schemaVersion:1});cases.push('unsafe identifier accepted')}catch(e){}
@@ -1885,7 +1884,7 @@ const fs = require('fs');
     const nested=structuredClone(base);let deep='too deep';for(let i=0;i<26;i++)deep={child:deep};nested.players=[{id:'safe1',profile:deep}];
     try{validateWorkspaceBackup({...nested,schemaVersion:1});cases.push('excessive nesting accepted')}catch(e){}
     return cases;
-  });
+  },backupSecurityBaseline);
   if(backupSecurityCases.length)throw new Error('Backup validation security regression: '+backupSecurityCases.join(', '));
   const hostileBackup=structuredClone(backupSecurityBaseline);
   hostileBackup.schemaVersion=1;
