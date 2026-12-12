@@ -578,6 +578,15 @@ const fs = require('fs');
   if(syntheticCoverage.personDetections!==2||syntheticCoverage.ballDetections!==1||syntheticCoverage.longestNoPersonRunFrames!==0||syntheticCoverage.longestNoBallRunFrames!==1||syntheticCoverage.longestInferenceFailureRunFrames!==2||Math.abs(syntheticCoverage.personSampleCoverage-0.5)>1e-9)throw new Error('Detection coverage did not report detection counts, sample rates, and consecutive blind sample runs: '+JSON.stringify(syntheticCoverage));
   const emptyCoverage=await page.evaluate(()=>summarizeFrameDetectionCoverage([]));
   if(emptyCoverage.personSampleCoverage!==0||emptyCoverage.ballSampleCoverage!==0||emptyCoverage.sampleSpanSeconds!==0)throw new Error('Empty detection coverage input produced invalid rates or duration: '+JSON.stringify(emptyCoverage));
+  const frameGalleryStatusQa=await page.evaluate(()=>{
+    const previous=window.splSampledFrames,image=previous[0]?.image||'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+    window.splSampledFrames=[{sec:3,image,detections:[]},{sec:4,image,detections:[],detectionError:'mock inference failure'}];
+    renderDetectedFrameGallery();
+    const captions=Array.from(document.querySelectorAll('#frameSampleGallery .hint'),caption=>caption.textContent);
+    window.splSampledFrames=previous;renderDetectedFrameGallery();
+    return captions;
+  });
+  if(!frameGalleryStatusQa[0]?.includes('0 people')||frameGalleryStatusQa[0].includes('inference failed')||!frameGalleryStatusQa[1]?.includes('inference failed'))throw new Error('Frame gallery did not distinguish an empty detection result from an inference failure: '+JSON.stringify(frameGalleryStatusQa));
   const detectionExportPromise=page.waitForEvent('download');
   await page.locator('#exportDetections').click();
   const detectionExport=await detectionExportPromise,detectionExportPath=await detectionExport.path(),detectionExportData=JSON.parse(fs.readFileSync(detectionExportPath,'utf8'));
