@@ -14,7 +14,7 @@ const fs = require('node:fs');
       return { context, page };
     }
 
-    for (const raw of ['{malformed-json', JSON.stringify({ players: {}, matches: [] }), JSON.stringify({ players: [null] })]) {
+    for (const raw of ['{malformed-json', JSON.stringify({ players: {}, matches: [] }), JSON.stringify({ players: [null] }), '{"players":[],"__proto__":{"polluted":true}}', '{"players":[],"constructor":[]}', '{"players":[],"bad key":[]}']) {
       const { context, page } = await openWithStoredValue(raw);
       await page.locator('#workspaceRecoveryNotice').waitFor();
       assert.match(await page.locator('#workspaceRecoveryNotice').innerText(), /original saved data has been preserved/i);
@@ -65,6 +65,22 @@ const fs = require('node:fs');
     const restored = await page.evaluate(() => validateWorkspaceBackup({ schemaVersion: 1, ...db }));
     assert.deepEqual(restored.futureCollection, [{ id: 'preserve-me' }], 'unknown future collections must survive validated backup export/import');
     await context.close();
+
+    const versionedRaw = JSON.stringify({ players: [], schemaVersion: 999, futureCollection: [{ id: 'future-1' }] });
+    const versioned = await openWithStoredValue(versionedRaw);
+    assert.equal(await versioned.page.evaluate(() => localStorage.getItem('spl-workspace-v1')), versionedRaw);
+    await versioned.page.locator('[data-page="data"]').click();
+    const [versionedDownload] = await Promise.all([
+      versioned.page.waitForEvent('download'),
+      versioned.page.locator('#backup').click()
+    ]);
+    const exported = JSON.parse(fs.readFileSync(await versionedDownload.path(), 'utf8'));
+    assert.equal(exported.schemaVersion, 1, 'stored metadata must not override backup format version');
+    assert.deepEqual(exported.futureCollection, [{ id: 'future-1' }]);
+    assert.equal(await versioned.page.evaluate(value => validateWorkspaceBackup(value).futureCollection[0].id, exported), 'future-1');
+    await versioned.page.evaluate(() => save());
+    assert.equal(JSON.parse(await versioned.page.evaluate(() => localStorage.getItem('spl-workspace-v1'))).schemaVersion, 999, 'ordinary saves must preserve stored metadata');
+    await versioned.context.close();
 
     const raw = '{preserve-before-restore';
     const recovery = await openWithStoredValue(raw);
