@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const path=require('node:path');
 const vm=require('node:vm');
 
 const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
@@ -27,6 +28,13 @@ async function importCsv(text){
     rpe:['rpe','srpe','sessionrpe','ratingofperceivedexertion'],
     date:['date','sessiondate','activitydate']
   };
+  const readme=fs.readFileSync(path.join(__dirname,'../README.md'),'utf8');
+  for(const [key,label] of Object.entries({player:'Player',date:'Date (optional)',distance:'Total distance',top:'Maximum speed',hsr:'High-speed distance',rpe:'Exertion'})){
+    const line=readme.split('\n').find(row=>row.startsWith(`| ${label} |`));
+    assert.ok(line,`README missing ${label} aliases`);
+    const documented=Array.from(line.split('|')[2].matchAll(/`([^`]+)`/g),match=>match[1]);
+    assert.deepEqual(documented,aliases[key],`README aliases differ for ${key}`);
+  }
   for(const [key,names] of Object.entries(aliases)){
     for(const name of names){
       const headers={player:'player',distance:'distance',top:'topspeed',hsr:'hsr',rpe:'rpe',date:'date',[key]:name};
@@ -40,16 +48,26 @@ async function importCsv(text){
       assert.equal(record.source,'CSV import',name);
     }
   }
-  const provider=await importCsv('\uFEFFAthlete,Activity Date,Total Distance (km),Max Velocity (km/h),HSR Distance (km),sRPE\r\n"Test Player",2026-12-11,10.25,32.4,0.825,7');
-  assert.equal(provider.records[0].distance,10250);
-  assert.ok(Math.abs(provider.records[0].top-9)<1e-10);
-  assert.equal(provider.records[0].hsr,825);
-  assert.equal(provider.records[0].source,'CSV import');
-  const rows=await importCsv('player,distance,topspeed,hsr,rpe\nTest Player,0,0,0,0\nTest Player,,1,1,1\nTest Player,-1,1,1,1\nTest Player,1,Infinity,1,1\nTest Player,1,1,1,11\nUnknown,1,1,1,1');
+  for(const [file,expected] of [
+    ['generic-metres.csv',{distance:10000,top:8.5,hsr:700,rpe:6,date:'2026-12-10'}],
+    ['generic-kilometres.csv',{distance:10250,top:9,hsr:825,rpe:7,date:'2026-12-11'}]
+  ]){
+    const text=fs.readFileSync(path.join(__dirname,'fixtures/gps-csv',file),'utf8');
+    const result=await importCsv('\uFEFF'+text.replace(/\n/g,'\r\n'));
+    assert.equal(result.records.length,1,file);
+    for(const [key,value] of Object.entries(expected)){
+      if(key==='top')assert.ok(Math.abs(result.records[0][key]-value)<1e-10,file);
+      else assert.equal(result.records[0][key],value,file);
+    }
+    assert.equal(result.records[0].source,'CSV import',file);
+  }
+  const rows=await importCsv('player,distance,topspeed,hsr,rpe\nTest Player,0,0,0,0\nTest Player,,1,1,1\nTest Player,-1,1,1,1\nTest Player,1,Infinity,1,1\nTest Player,1,1,1,11\nTest Player,1,12x,1,1\nTest Player,1,1, ,1\nTest Player,1,1,1,NaN\nUnknown,1,1,1,1');
   assert.equal(rows.records.length,1);
   assert.equal(rows.records[0].date,'');
-  assert.match(rows.status,/Skipped 1 rows with unmatched players and 4 rows with missing or invalid metrics/);
+  assert.match(rows.status,/Skipped 1 rows with unmatched players and 7 rows with missing or invalid metrics/);
   assert.equal(rows.saves,1);
+  const first=await importCsv('player,distance,distancekm,topspeed,hsr,rpe\nTest Player,10,99,1,1,1');
+  assert.equal(first.records[0].distance,10);
   const missing=await importCsv('player,distance (miles),topspeed,hsr,rpe\nTest Player,1,1,1,1');
   assert.match(missing.status,/Missing required columns: distance/);
   assert.equal(missing.saves,0);
