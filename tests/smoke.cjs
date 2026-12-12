@@ -1370,10 +1370,10 @@ const fs = require('fs');
 
   // The shared CSV parser must support BOM headers, quoted commas, escaped quotes and embedded newlines.
   const csvParserQa = await page.evaluate(() => {
-    const rows = parseCsvRows('\\uFEFFplayer,notes\\r\\n"QA, Test Player","Coach said ""press""\\nand recover"\\r\\n');
+    const rows = parseCsvRows('\uFEFFplayer,notes\r\n"QA, Test Player","Coach said ""press""\nand recover"\r\n');
     return rows;
   });
-  if (csvParserQa.length !== 2 || csvParserQa[1][0] !== 'QA, Test Player' || csvParserQa[1][1] !== 'Coach said "press"\\nand recover') {
+  if (csvParserQa.length !== 2 || csvParserQa[1][0] !== 'QA, Test Player' || csvParserQa[1][1] !== 'Coach said "press"\nand recover') {
     throw new Error('CSV parser failed quoted commas, escaped quotes, BOM or embedded newline handling');
   }
 
