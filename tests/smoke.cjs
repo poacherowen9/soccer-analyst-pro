@@ -1645,19 +1645,19 @@ const fs = require('fs');
   const skillBase='https://raw.githubusercontent.com/SkillCorner/opendata/master/data/aggregates/';
   await page.route(skillBase+'*',route=>{
     const url=route.request().url();
-    if(url.includes('physicalaggregates'))return route.fulfill({status:200,contentType:'text/csv',body:'player_name,player_id,team_name,position_group,minutes_full_all,count_match,total_distance_full_all,hsr_distance_full_all,sprint_distance_full_all,sprint_count_full_all,psv99\nSample Player,1,Test FC,Central Defender,900,10,90000,5000,1000,20,25'});
-    if(url.includes('passingaggregates'))return route.fulfill({status:200,contentType:'text/csv',body:'player_id,position_group,pass_pct_completed,pass_count_attempted_total,pass_count_linebreak_attempted_p30tip\n1,Central Defender,88.5,500,42'});
-    if(url.includes('obraggregates'))return route.fulfill({status:200,contentType:'text/csv',body:'player_id,position_group,offballrun_count_total\n1,Central Defender,120'});
+    if(url.includes('physicalaggregates'))return route.fulfill({status:200,contentType:'text/csv',body:'player_name,player_id,team_name,position_group,minutes_full_all,count_match,total_distance_full_all,hsr_distance_full_all,sprint_distance_full_all,sprint_count_full_all,psv99\nSample Player,1,Test FC,Central Defender,900,10,90000,5000,1000,20,25\nSecond Player,2,Test FC,Central Defender,900,10,80000,4000,800,15,22'});
+    if(url.includes('passingaggregates'))return route.fulfill({status:200,contentType:'text/csv',body:'player_id,position_group,pass_pct_completed,pass_count_attempted_total,pass_count_linebreak_attempted_p30tip\n1,Central Defender,88.5,500,42\n2,Central Defender,80,400,30'});
+    if(url.includes('obraggregates'))return route.fulfill({status:200,contentType:'text/csv',body:'player_id,position_group,offballrun_count_total\n1,Central Defender,120\n2,Central Defender,100'});
     return route.fulfill({status:404,body:'not found'});
   });
   await page.locator('#loadSkillCornerOpenData').click();
-  await page.waitForFunction(()=>document.querySelector('#skillCornerOpenDataStatus')?.textContent.includes('Loaded 1 position-specific'));
+  await page.waitForFunction(()=>document.querySelector('#skillCornerOpenDataStatus')?.textContent.includes('Loaded 2 position-specific'));
   const skillCornerQa=await page.evaluate(()=>({
     status:document.querySelector('#skillCornerOpenDataStatus').textContent,
     table:document.querySelector('#skillCornerOpenDataResults').innerText,
     saved:JSON.parse(localStorage.getItem('spl-workspace-v1')).skillCornerOpenData
   }));
-  if(!skillCornerQa.table.includes('Sample Player')||!skillCornerQa.table.includes('90000')||!skillCornerQa.table.includes('88.5%')||skillCornerQa.saved.players[0].offBallRuns!==120)throw new Error('SkillCorner public aggregate import failed: '+JSON.stringify(skillCornerQa));
+  if(!skillCornerQa.table.includes('Sample Player')||!skillCornerQa.table.includes('90000')||!skillCornerQa.table.includes('88.5%')||!skillCornerQa.table.includes('Distance pct.')||!skillCornerQa.table.includes('100th')||skillCornerQa.saved.players[0].offBallRuns!==120)throw new Error('SkillCorner public aggregate import failed: '+JSON.stringify(skillCornerQa));
   await page.locator('#skillCornerSearch').fill('Test FC');
   if(!(await page.locator('#skillCornerOpenDataResults').innerText()).includes('Sample Player'))throw new Error('SkillCorner player/team search failed');
   await page.locator('#skillCornerSearch').fill('');
@@ -1665,7 +1665,7 @@ const fs = require('fs');
   await page.locator('#exportSkillCornerOpenData').click();
   const csvDownload=await csvDownloadPromise;
   const exportedCsv=fs.readFileSync(await csvDownload.path(),'utf8');
-  if(exportedCsv.split(/\r?\n/).length!==2||!csvDownload.suggestedFilename().includes('skillcorner-2024-25-filtered.csv')||!exportedCsv.includes('Sample Player')||!exportedCsv.includes('line_break_attempts_per_30_tip_minutes')||!exportedCsv.includes('120'))throw new Error('SkillCorner filtered CSV export failed: '+csvDownload.suggestedFilename());
+  if(exportedCsv.split(/\r?\n/).length!==3||!csvDownload.suggestedFilename().includes('skillcorner-2024-25-filtered.csv')||!exportedCsv.includes('Sample Player')||!exportedCsv.includes('line_break_attempts_per_30_tip_minutes')||!exportedCsv.includes('120'))throw new Error('SkillCorner filtered CSV export failed: '+csvDownload.suggestedFilename());
   await page.locator('#skillCornerSearch').fill('no-such-player');
   await page.locator('#exportSkillCornerOpenData').click();
   if(!(await page.locator('#skillCornerOpenDataStatus').innerText()).includes('No matching players'))throw new Error('SkillCorner empty-filter export did not provide a useful message');
