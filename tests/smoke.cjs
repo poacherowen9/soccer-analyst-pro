@@ -8,6 +8,17 @@ const fs = require('fs');
   await page.route('https://www.youtube.com/iframe_api', route => route.fulfill({contentType:'application/javascript',body:`window.YT={Player:function(id,opts){let t=75;this.getCurrentTime=()=>t;this.seekTo=v=>{t=v};this.destroy=()=>{};setTimeout(()=>opts.events.onReady(),0)}};`}));
   await page.route('https://player.vimeo.com/api/player.js', route => route.fulfill({contentType:'application/javascript',body:`window.Vimeo={Player:function(){let t=42,handlers={};this.on=(name,fn)=>{handlers[name]=fn;if(name==='loaded')setTimeout(fn,0)};this.getCurrentTime=()=>Promise.resolve(t);this.setCurrentTime=v=>{t=v;return Promise.resolve({seconds:t})};this.unload=()=>Promise.resolve();setTimeout(()=>handlers.timeupdate&&handlers.timeupdate({seconds:t}),0)}};`}));
   await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
+  const privacyDisclosure=page.locator('details').filter({hasText:'Privacy and browser storage'});
+  if(await privacyDisclosure.count()!==1||await privacyDisclosure.evaluate(el=>el.open))throw new Error('Privacy disclosure should be present and collapsed on initial load');
+  await privacyDisclosure.locator('summary').click();
+  const privacyNoticeText=await privacyDisclosure.innerText();
+  for(const phrase of ['does not sync your workspace','not intentionally uploaded','contacts the selected provider or asset host',"Clear this site's browser data",'does not remove downloaded backups'])if(!privacyNoticeText.includes(phrase))throw new Error('Privacy disclosure is missing: '+phrase);
+  await privacyDisclosure.locator('summary').click();
+  const assessmentPrivacyPage=await browser.newPage();
+  await assessmentPrivacyPage.goto('http://127.0.0.1:4173/player-idp.html');
+  const assessmentPrivacyText=await assessmentPrivacyPage.locator('.notice').innerText();
+  for(const phrase of ['not uploaded or sent to your coach automatically','not a parental-consent mechanism','under 13'])if(!assessmentPrivacyText.includes(phrase))throw new Error('Player self-assessment safeguard is missing: '+phrase);
+  await assessmentPrivacyPage.close();
   const formationQa=await page.evaluate(()=>{
     const options=Array.from(document.querySelectorAll('#formation option')).map(o=>o.value||o.textContent);
     return {count:options.length,invalid:options.filter(name=>positions(name).length!==11),names:options};
