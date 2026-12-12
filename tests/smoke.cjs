@@ -1775,7 +1775,7 @@ const fs = require('fs');
   await page.locator('#exportStatsBombCoachReport').click();
   const statsBombReportDownload=await statsBombReportDownloadPromise;
   const statsBombReport=fs.readFileSync(await statsBombReportDownload.path(),'utf8');
-  if(!statsBombReport.includes('STATSBOMB MATCH INTELLIGENCE REPORT')||!statsBombReport.includes('Home vs Away')||!statsBombReport.includes('0.35')||!statsBombReport.includes('Home Striker')||!statsBombReport.includes('StatsBomb 360 freeze-frames')||!statsBombReport.includes('DATA INTERPRETATION NOTES'))throw new Error('StatsBomb coach-ready report export failed');
+  if(!statsBombReport.includes('STATSBOMB MATCH INTELLIGENCE REPORT')||!statsBombReport.includes('Home FC vs Away FC')||!statsBombReport.includes('0.35')||!statsBombReport.includes('Home Striker')||!statsBombReport.includes('StatsBomb 360 freeze-frames')||!statsBombReport.includes('DATA INTERPRETATION NOTES'))throw new Error('StatsBomb coach-ready report export failed');
 
   await page.locator('#statsBombMatch').selectOption('124');
   await page.locator('#loadStatsBombMatch').click();
