@@ -155,11 +155,17 @@ const fs = require('fs');
       {timestamp:2,player_id:'away-far2',team:'away',x:.9,y:.9},
       {timestamp:2,player_id:'ball',team:'ball',x:.5,y:.5,isBall:true},
       {timestamp:3,player_id:'home-only',team:'home',x:.5,y:.5},
-      {timestamp:3,player_id:'ball',team:'ball',x:.51,y:.5,isBall:true}
+      {timestamp:3,player_id:'ball',team:'ball',x:.51,y:.5,isBall:true},
+      {timestamp:4,player_id:'home-near-4',team:'home',x:.5,y:.5},
+      {timestamp:4,player_id:'away-far-4',team:'away',x:.9,y:.9},
+      {timestamp:4,player_id:'ball',team:'ball',x:.51,y:.5,isBall:true},
+      {timestamp:5,player_id:'home-near-5',team:'home',x:.5,y:.5},
+      {timestamp:5,player_id:'away-far-5',team:'away',x:.9,y:.9},
+      {timestamp:5,player_id:'ball',team:'ball',x:.51,y:.5,isBall:true}
     ];
-    return normalizeTrackingRows(rows).map(f=>({team:f.possessionTeam||'',source:f.possessionSource||''}));
+    return normalizeTrackingRows(rows).map(f=>({team:f.possessionTeam||'',source:f.possessionSource||'',phaseTeam:f.possessionPhaseTeam||'',phaseStatus:f.possessionPhaseStatus||''}));
   });
-  if(possessionEstimateQa[0].team!=='ours'||possessionEstimateQa[0].source!=='ball-proximity-estimate'||possessionEstimateQa[1].team!=='opp'||possessionEstimateQa[1].source!=='explicit'||possessionEstimateQa[2].team||possessionEstimateQa[3].team) throw new Error('Tracking possession estimation did not preserve explicit labels, estimate only close ball control, and leave ambiguous frames unknown: '+JSON.stringify(possessionEstimateQa));
+  if(possessionEstimateQa[0].team!=='ours'||possessionEstimateQa[0].source!=='ball-proximity-estimate'||possessionEstimateQa[0].phaseTeam||possessionEstimateQa[0].phaseStatus!=='single-sample-estimate'||possessionEstimateQa[1].team!=='opp'||possessionEstimateQa[1].source!=='explicit'||possessionEstimateQa[1].phaseTeam!=='opp'||possessionEstimateQa[2].team||possessionEstimateQa[3].team||possessionEstimateQa[4].phaseTeam!=='ours'||possessionEstimateQa[5].phaseTeam!=='ours'||possessionEstimateQa[4].phaseStatus!=='repeated-proximity-estimate') throw new Error('Tracking possession estimates did not preserve raw evidence while requiring repeated samples for phase classification: '+JSON.stringify(possessionEstimateQa));
   const contestedPossessionQa=await page.evaluate(()=>{
     const make=(homeX,awayX)=>({ball:{x:50,y:50},players:[{id:'h',side:'ours',x:homeX,y:50},{id:'a',side:'opp',x:awayX,y:50}]});
     const contested=window.splEstimateBallProximityPossession(make(50,50.02));
