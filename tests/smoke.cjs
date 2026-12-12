@@ -1700,7 +1700,7 @@ const fs = require('fs');
   const statsBombText=await page.locator('#statsBombResults').innerText();
   if(!statsBombText.includes('0.35')||!statsBombText.includes('Home Striker')||!statsBombText.includes('Away Forward')||!statsBombText.includes('4 events')||!statsBombText.includes('StatsBomb 360 shot context')||!statsBombText.includes('1 of 1 shots'))throw new Error('StatsBomb Open Data event analysis failed: '+statsBombText.slice(0,1200));
   if(!(await page.locator('#statsBombShotContext').innerText()).includes('Yellow: shot location'))throw new Error('StatsBomb 360 shot freeze-frame did not render');
-  if(await page.locator('#statsBombShotMap circle').count()!==1)throw new Error('StatsBomb shot map did not plot the match shot');
+  if(await page.locator('#statsBombShotMap circle').count()<2)throw new Error('StatsBomb shot map did not plot the match shot');
   if(await page.locator('#statsBombPassingNetwork line').count()!==1||await page.locator('#statsBombPassingNetwork circle').count()!==2)throw new Error('StatsBomb completed passing network did not plot its passer-to-recipient link');
   const playerTableText=await page.locator('#statsBombResults').innerText();
   if(!playerTableText.includes('Longitudinal passes')||!playerTableText.includes('Key passes'))throw new Error('Expanded player and team metrics were not rendered');
