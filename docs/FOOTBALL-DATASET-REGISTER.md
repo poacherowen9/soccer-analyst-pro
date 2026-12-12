@@ -1,6 +1,6 @@
 # Football video and annotation dataset register
 
-Updated: 2026-12-11
+Updated: 2026-12-12
 
 This register is a rights-and-fit screening record for future football-specific model training and evaluation. Do not download third-party footage into the public app repository or train commercial weights from a dataset until its licence, provenance, and the rights in the underlying footage have been checked.
 
@@ -14,6 +14,24 @@ This register is a rights-and-fit screening record for future football-specific 
 - retaining and processing footage for the stated purposes.
 
 Use informed participant/guardian consent where appropriate, and avoid unnecessary names or personal identifiers. Keep signed permission records outside the public repository. This gives the project a clearer chain of rights than relying on an open dataset whose upstream footage provenance may be difficult to audit.
+
+## In-app public data integrations
+
+These sources are already referenced by the application. Their presence in the app does not mean every possible use is permitted.
+
+| Source | What the upstream source says | Safe current boundary |
+|---|---|---|
+| [StatsBomb Open Data](https://github.com/hudl/open-data) | The upstream README says selected leagues are freely available for research projects and genuine interest in football analytics. It asks users who publish, share, or distribute research, analysis, or insights based on the data to identify StatsBomb as the source and use its logo from the Media Pack. It does not provide a blanket commercial-product or model-training licence. | Use only within the source's stated research/genuine-interest context and follow its attribution/logo request. Do not redistribute raw data, train commercial weights, or make it a commercial product data source unless StatsBomb confirms that intended use in writing. |
+| [SkillCorner Open Data](https://github.com/SkillCorner/opendata) | The repository describes 10 matches of broadcast tracking data and season aggregates, released in a joint initiative with PySport. It has an MIT licence, but the licence text is software-oriented and the repository also contains third-party match data. The README asks users to credit SkillCorner and notes the data's research/community purpose. | Do not assume the repository's MIT code licence automatically grants commercial redistribution, model training, or sublicensing rights for every tracking record, body-pose file, dynamic event, and aggregate. Credit SkillCorner and PySport. Obtain written clarification for commercial use, redistribution, or model training; until then, do not republish raw data or use it in commercial model training. |
+| [Wyscout Soccer Match Event Dataset](https://figshare.com/collections/Soccer_match_event_dataset/4415000) | The original Pappalardo/Massucco Figshare collection is identified by the associated research paper and CC BY 4.0 terms in dataset documentation. The app currently reads a processed copy from a third-party GitHub mirror (koenvo/wyscout-soccer-match-event-dataset), not directly from Figshare. | Preserve the original dataset citation, attribution, CC BY 4.0 notice, and change notice where applicable. Verify that the processed mirror contains the same licensed dataset and no additional unlicensed material. Prefer the original Figshare source for future imports. CC BY 4.0 permits commercial reuse of licensed material with attribution, but does not grant unrelated privacy, publicity, trademark, or other third-party rights. |
+
+### Additional source conditions
+
+- Public access is not itself a licence. Check the source's actual terms for the specific use: local analysis, caching, exports, redistribution, model training, derived weights, and commercial use are distinct activities.
+- Do not bypass logins, paywalls, signed URLs, rate limits, or provider technical controls.
+- Do not treat a repository's MIT licence as covering data unless the rights holder clearly says that the data files are included.
+- Keep source attribution with exported reports where required. Do not use a provider's logo or name in a way that implies sponsorship or endorsement.
+- If a provider's terms are ambiguous, disable that source for the questionable use until written permission is obtained.
 
 ## Public candidates
 
