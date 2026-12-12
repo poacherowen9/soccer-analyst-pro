@@ -60,7 +60,6 @@ class FakeVideo extends EventTarget {
   assert.equal(result.trackletCount, 1);
   assert.equal(result.trackingStatus, 'provisional_tracklets_not_roster_identity');
   assert.equal(result.identityStatus, 'not_established_by_frame_runner');
-  assert.equal(result.trackingStatus, 'not_performed_by_frame_runner');
   assert.deepEqual(seen.map(item => item.sampleIndex), [0, 1]);
   assert.deepEqual(seen.map(item => item.requestedTimestampSeconds), [0, 1]);
   assert.ok(seen.every(item => item.videoSha256 === firstFingerprint));
