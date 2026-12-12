@@ -1882,6 +1882,7 @@ const fs = require('fs');
   hostileBackup.schemaVersion=1;
   hostileBackup.players[0].name="O'Connor & <img src=x onerror=window.__backupXss=1>";
   page.on('dialog',dialog=>dialog.accept());
+  await page.locator('[data-page="data"]').click();
   await page.locator('#restoreFile').setInputFiles({name:'hostile-but-valid-text.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(hostileBackup))});
   await page.locator('#restore').click();
   await page.locator('#players').getByText("O'Connor & <img src=x onerror=window.__backupXss=1>").waitFor();
