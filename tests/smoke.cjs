@@ -28,7 +28,7 @@ const fs = require('fs');
     db.players=originalPlayers;localStorage.removeItem('spl-full-match-tracklet-links-v1');splFullMatchTrackletAssignments={};splFullMatchLastRun=null;document.querySelector('#fullMatchTrackletDetails').hidden=true;document.querySelector('#fullMatchTrackletTable').replaceChildren();
     return {visible,cells,selectLabel,buttonText,savedStatus:saved?.reviewStatus};
   });
-  if(!trackletUi.visible||trackletUi.cells!==9||trackletUi.selectLabel!=='Assign a roster player to anonymous tracklet T1'||trackletUi.buttonText!=='Save link'||trackletUi.savedStatus!=='coach-confirmed-manual')throw new Error('Coach-reviewed anonymous tracklet table or manual roster link failed: '+JSON.stringify(trackletUi));
+  if(!trackletUi.visible||trackletUi.cells!==10||trackletUi.selectLabel!=='Assign a roster player to anonymous tracklet T1'||trackletUi.buttonText!=='Save link'||trackletUi.savedStatus!=='coach-confirmed-manual')throw new Error('Coach-reviewed anonymous tracklet table or manual roster link failed: '+JSON.stringify(trackletUi));
   const formationQa=await page.evaluate(()=>{
     const options=Array.from(document.querySelectorAll('#formation option')).map(o=>o.value||o.textContent);
     return {count:options.length,invalid:options.filter(name=>positions(name).length!==11),names:options};
