@@ -39,6 +39,10 @@ const assert=require('node:assert/strict');
   await page.locator('#refreshEventMatches').click();
   assert.equal(await page.locator('#eventMatch option').count(),2,'Refresh should reload the imported match list without duplicating options');
   assert.equal(await page.locator('#overallRating').innerText(),ratingBefore);
+  await page.locator('#saveEvaluation').click();
+  assert.match(await page.locator('#status').innerText(),/saved/i,'Refreshing event evidence must not invalidate the coach evaluation');
+  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#downloadRecord').click()]);
+  assert.equal(download.suggestedFilename(),'player-match-performance.json');
   console.log('Player event-evidence browser tests passed.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exit(1);});
