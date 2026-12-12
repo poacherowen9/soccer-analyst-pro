@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   quality-audit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -45,7 +45,7 @@ jobs:
   report-failure:
     if: always() && needs.quality-audit.result == 'failure'
     needs: quality-audit
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
