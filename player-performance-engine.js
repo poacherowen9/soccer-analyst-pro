@@ -100,6 +100,12 @@
     const rates=pairs.map(([label,a,b])=>{const x=num(a),y=num(b);return {label,value:x!==null&&y>0?Number((100*x/y).toFixed(1)):null,denominator:y};});
     return {goals:num('goals'),assists:num('assists'),shotsOnTarget:num('shotsOnTarget'),chancesCreated:num('chancesCreated'),recoveries:num('recoveries'),interceptions:num('interceptions'),saves:num('saves'),rates};
   }
+  function sameData(a,b){
+    if(a===b)return true;
+    if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+    const ak=Object.keys(a).sort(),bk=Object.keys(b).sort();
+    return ak.length===bk.length&&ak.every((key,i)=>key===bk[i]&&sameData(a[key],b[key]));
+  }
   function validateRecord(record){
     if(!record||record.type!=='spl-player-match-performance'||record.version!==1||typeof record.playerName!=='string'||!record.playerName.trim())throw new Error('Invalid player performance record.');
     const expected=record.indicators===undefined?evaluate({role:record.role,ratings:record.ratings}):evaluateIndicators(record.role,record.indicators);
@@ -113,6 +119,10 @@
     if(expected.rating===null){if(record.evaluation.rating!==null||record.evaluation.status!=='insufficient_evidence')throw new Error('Insufficient-evidence records must not contain a numeric match rating.');}
     else if(!Number.isFinite(Number(record.evaluation.rating))||Number(record.evaluation.rating)!==expected.rating)throw new Error('Stored match rating does not match the supplied domain ratings.');
     if(expected.status&&record.evaluation.status!==expected.status)throw new Error('Stored evidence status does not match the supplied observations.');
+    const derivedFields=record.indicators===undefined
+      ?['ratings','weights','ranked','strengths','development','role','roleLabel','confidence']
+      :['ratings','weights','effectiveWeights','ranked','strengths','development','role','roleLabel','coverage','minimumEvidence','confidence'];
+    if(derivedFields.some(key=>!sameData(record.evaluation[key],expected[key])))throw new Error('Stored evaluation details do not match the supplied observations.');
     if(typeof record.opponent!=='string'||!record.opponent.trim()||typeof record.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(record.date))throw new Error('Match details are missing or invalid.');
     const parts=record.date.split('-').map(Number),calendarDate=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));
     if(calendarDate.getUTCFullYear()!==parts[0]||calendarDate.getUTCMonth()!==parts[1]-1||calendarDate.getUTCDate()!==parts[2])throw new Error('Match date is not a valid calendar date.');
