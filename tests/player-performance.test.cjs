@@ -41,6 +41,8 @@ assert.equal(partial.ratings.tactical,null);
 assert.equal(partial.rating,8.4);
 assert.deepEqual(partial.coverage.domains.technical,{observed:2,total:2});
 assert.equal(partial.coverage.observed,3);
+assert.equal(partial.strengths[0].key,'defending');
+assert.equal(partial.development[0].key,'technical');
 assert.equal(engine.evaluateIndicators('striker',{attacking1:5}).rating,5);
 assert.deepEqual(engine.evaluateIndicators('striker',{attacking1:5}).development,[]);
 assert.throws(()=>engine.evaluateIndicators('striker',{attacking1:0}),/1 to 10/i);

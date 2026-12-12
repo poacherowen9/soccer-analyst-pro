@@ -1968,6 +1968,35 @@ const fs = require('fs');
   const restoredBaseline=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if(restoredBaseline.players[0].name!==backupSecurityBaseline.players[0].name)throw new Error('Valid backup restore failed after security tests');
 
+  await page.goto('http://127.0.0.1:4173/player-performance.html');
+  await page.locator('#playerName').fill('Performance Test');
+  await page.locator('#opponent').fill('Test FC');
+  await page.locator('#matchDate').fill('2026-12-12');
+  for(const role of ['goalkeeper','centreback','fullback','midfielder','winger','striker']){
+    await page.locator('#role').selectOption(role);
+    if(await page.locator('#scoreInputs select').count()!==12)throw new Error('Expected 12 indicators for '+role);
+    await page.locator('#evaluate').click();
+    if(!/at least one/i.test(await page.locator('#status').textContent()))throw new Error('Missing evidence accepted for '+role);
+    await page.locator('#indicator-technical1').selectOption('8');
+    await page.locator('#evaluate').click();
+    if(!/8\.0/.test(await page.locator('#overallRating').textContent())||!/1\/12 indicators observed/.test(await page.locator('#methodNote').textContent()))throw new Error('Partial indicator calculation failed for '+role);
+    if(!/Not observed/.test(await page.locator('#legend').textContent())||await page.locator('#radar circle').count()!==1)throw new Error('Missing domains were plotted or hidden for '+role);
+  }
+  await page.locator('#goals').fill('3');
+  if(await page.locator('#result').isVisible())throw new Error('Changed input left a stale evaluation visible');
+  await page.locator('#evaluate').click();
+  if(!/8\.0/.test(await page.locator('#overallRating').textContent()))throw new Error('Raw statistics changed the coach rating');
+  await page.locator('#saveEvaluation').click();
+  const savedPerformance=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-player-performance-v1')));
+  if(savedPerformance[0].ratings.tactical!==null||savedPerformance[0].indicators.technical2!==null)throw new Error('Missing observations were not retained as unavailable');
+  const legacy=await page.evaluate(()=>{const ratings=Object.fromEntries(window.SPLPlayerPerformance.DOMAINS.map(k=>[k,7]));return {type:'spl-player-match-performance',version:1,id:'legacy-test',playerName:'Legacy Test',role:'midfielder',opponent:'Test FC',date:'2026-12-12',ratings,evaluation:window.SPLPlayerPerformance.evaluate({role:'midfielder',ratings})};});
+  await page.locator('#importHistoryFile').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('1 evaluation(s) imported'));
+  await page.reload();
+  if(!/Legacy Test/.test(await page.locator('#history').textContent())||!/Performance Test/.test(await page.locator('#history').textContent()))throw new Error('Legacy or indicator-based history did not survive reload');
+  await page.locator('#importHistoryFile').setInputFiles({name:'new.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...savedPerformance[0],id:'indicator-import'}))});
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('1 evaluation(s) imported'));
+
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
   console.log('PASS: navigation, player CRUD, recruiting contact persistence/counter, match creation, event tagging/timeline, training creation, local persistence, and zero uncaught browser errors.');
   await browser.close();

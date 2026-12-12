@@ -77,7 +77,8 @@
     const weights=WEIGHTS[role],available=DOMAINS.filter(k=>ratings[k]!==null),weightTotal=available.reduce((sum,k)=>sum+weights[k],0);
     const rating=available.reduce((sum,k)=>sum+ratings[k]*weights[k],0)/weightTotal;
     const ranked=available.map(k=>({key:k,label:LABELS[k],score:ratings[k],weight:weights[k]})).sort((a,b)=>b.score-a.score);
-    return {rating:Number(rating.toFixed(1)),ratings,weights:{...weights},ranked,strengths:ranked.slice(0,Math.min(2,ranked.length)),development:ranked.slice(Math.max(2,ranked.length-2)).reverse(),role,roleLabel:ROLE_LABELS[role],coverage,confidence:'Coverage describes observed indicators, not accuracy or reliability; coach ratings are subjective and not independently verified.'};
+    const strengthCount=Math.min(2,Math.ceil(ranked.length/2));
+    return {rating:Number(rating.toFixed(1)),ratings,weights:{...weights},ranked,strengths:ranked.slice(0,strengthCount),development:ranked.slice(Math.max(strengthCount,ranked.length-2)).reverse(),role,roleLabel:ROLE_LABELS[role],coverage,confidence:'Coverage describes observed indicators, not accuracy or reliability; coach ratings are subjective and not independently verified.'};
   }
   function evaluate(input){
     if(!input||!WEIGHTS[input.role])throw new Error('Choose a supported playing role.');
