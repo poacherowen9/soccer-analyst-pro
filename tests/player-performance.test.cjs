@@ -30,10 +30,31 @@ assert.throws(()=>engine.validateRecord({...valid,date:'2026-02-31'}),/calendar 
 assert.throws(()=>engine.validateRecord({...valid,evaluation:{rating:10}}),/does not match/i);
 assert.throws(()=>engine.validateRecord({...valid,stats:{passesCompleted:12,passesAttempted:10}}),/cannot exceed/i);
 assert.throws(()=>engine.validateRecord({...valid,stats:{goals:-1}}),/non-negative/i);
-for(const value of ['', '  ', false, [], {}, 1.5, Infinity]){
+for(const value of ['', '  ', false, [], {}, 1.5, Infinity, '0x10', '1e2', '12goals', Number.MAX_SAFE_INTEGER+1]){
   assert.throws(()=>engine.validateRecord({...valid,stats:{goals:value}}),/non-negative/i);
+  assert.equal(engine.statSummary({goals:value}).goals,null);
 }
 assert.equal(engine.validateRecord({...valid,stats:{goals:1,passesCompleted:8,passesAttempted:10},evidenceNotes:'Two strong line-breaking passes.'}),true);
 assert.equal(engine.validateRecord({...valid,stats:{goals:'0',passesCompleted:null}}),true);
 assert.match(cb.confidence,/coach-entered.*not independently verified/i);
+const fs=require('node:fs');
+const vm=require('node:vm');
+const html=fs.readFileSync(require('node:path').join(__dirname,'../player-performance.html'),'utf8');
+const readStatsSource=html.slice(html.indexOf('function readStats()'),html.indexOf('function record()'));
+assert.match(readStatsSource,/function readStats/);
+const fields={};
+const readStats=vm.runInNewContext(`(${readStatsSource.trim()})`,{engine,$:key=>({value:fields[key]??''})});
+fields.goals='0';
+fields.passesCompleted='4';
+fields.passesAttempted='5';
+const formStats=readStats();
+assert.equal(formStats.goals,0);
+assert.equal(formStats.assists,null);
+assert.equal(engine.statSummary(formStats).rates[0].value,80);
+fields.passesAttempted='3';
+assert.throws(()=>readStats(),/cannot exceed/i);
+fields.passesAttempted='5';
+fields.goals='9007199254740992';
+assert.throws(()=>readStats(),/non-negative/i);
+assert.equal(engine.evaluate({role:'centreback',ratings,stats:formStats,gps:{distance:10000}}).rating,cb.rating);
 console.log('Player performance engine tests passed.');
