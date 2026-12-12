@@ -252,12 +252,18 @@ $('applyTrackingFrame').onclick=()=>{
  $('shapeResult').textContent='Tracking frame at '+fmt(f.timestamp)+' loaded. Review the positions and run the shape analyzer.';
 };
 function inferTrackingFormation(players,team){
- if(players.length!==11)return null;
+ if(!Array.isArray(players)||players.length!==11||players.some(p=>!Number.isFinite(Number(p.x))||!Number.isFinite(Number(p.y))||Number(p.x)<0||Number(p.x)>100||Number(p.y)<0||Number(p.y)>100))return null;
  const ourAttackUp=$('trackingAttackDirection')?.value!=='down',teamAttackUp=team==='ours'?ourAttackUp:!ourAttackUp,relativeY=p=>teamAttackUp?Number(p.y):100-Number(p.y);
- const ordered=players.slice().sort((a,b)=>relativeY(b)-relativeY(a)),keeper=ordered.find(p=>/^(gk|goalkeeper)$/i.test(String(p.label||''))||/^(gk|goalkeeper)$/i.test(String(p.role||'')))||ordered[0],out=ordered.filter(p=>p!==keeper).sort((a,b)=>relativeY(b)-relativeY(a)),groups=[];
+ const isKeeper=p=>/^(gk|goalkeeper|goal keeper|keeper|goalie)$/i.test(String(p.role||'').trim())||/^(gk|goalkeeper|goal keeper|keeper|goalie)$/i.test(String(p.label||'').trim());
+ const marked=players.filter(isKeeper);if(marked.length>1)return null;
+ const ordered=players.slice().sort((a,b)=>relativeY(b)-relativeY(a));
+ const keeper=marked[0]||ordered[0],keeperDepthGap=relativeY(keeper)-Math.max(...ordered.filter(p=>p!==keeper).map(relativeY));
+ // If no role/label identifies the goalkeeper, require visible separation from the deepest outfield line.
+ if(!marked.length&&keeperDepthGap<4)return null;
+ const out=ordered.filter(p=>p!==keeper).sort((a,b)=>relativeY(b)-relativeY(a)),groups=[];
  out.forEach(p=>{let g=groups[groups.length-1],y=relativeY(p);if(!g||g.y-y>12)groups.push({y,players:[p]});else{g.players.push(p);g.y=g.players.reduce((sum,q)=>sum+relativeY(q),0)/g.players.length}});
  const lines=groups.map(g=>g.players.length),valid=lines.length>=2&&lines.length<=4&&lines.every(n=>n>=1&&n<=5)&&lines.reduce((a,b)=>a+b,0)===10;
- return valid?{formation:lines.join('-'),lines,keeperLabel:keeper.label}:null
+ return valid?{formation:lines.join('-'),lines,keeperLabel:keeper.label,goalkeeperSource:marked.length?'role-or-label':'deepest-isolated-player',goalkeeperDepthGap:Number(keeperDepthGap.toFixed(1))}:null
 }
 function analyzeTrackingData(){
  const frames=(db.trackingFrames||[]).filter(f=>Number.isFinite(Number(f.timestamp))).slice().sort((a,b)=>a.timestamp-b.timestamp);
@@ -289,7 +295,7 @@ function analyzeTrackingData(){
  const shapeRows=teamNames.flatMap(team=>Object.entries(shapeCounts[team]).map(([key,count])=>{const [phase,formation]=key.split('|');return {team,phase,formation,count,eligible:shapePhaseFrames[team][phase]||0,share:(count/(shapePhaseFrames[team][phase]||1))*100}})).sort((a,b)=>a.team.localeCompare(b.team)||a.phase.localeCompare(b.phase)||b.count-a.count);
  const coverageRows=teamNames.map(team=>{const c=coverage[team],avgPlayers=(c.players/frames.length).toFixed(1);return '<tr><td><b>'+labels[team]+'</b></td><td>'+c.withPositions+'/'+frames.length+'</td><td>'+c.exact11+'</td><td>'+c.under11+'</td><td>'+c.over11+'</td><td>'+avgPlayers+'</td></tr>'}).join('');
  const ballFrames=frames.filter(f=>f.ball&&Number.isFinite(Number(f.ball.x))&&Number.isFinite(Number(f.ball.y))).length,explicitPossessionFrames=frames.filter(f=>(f.possessionTeam==='ours'||f.possessionTeam==='opp')&&f.possessionSource!=='ball-proximity-estimate').length,estimatedPossessionFrames=frames.filter(f=>f.possessionSource==='ball-proximity-estimate').length,unlabelledPossessionFrames=frames.length-explicitPossessionFrames-estimatedPossessionFrames;const contestedPossessionFrames=frames.filter(f=>f.possessionEstimateStatus==='contested-near-ball').length;
- const shapeMarkup=shapeRows.length?'<div class="tablewrap"><table><tr><th>Team</th><th>Possession phase</th><th>Estimated shape</th><th>Frames</th><th>Share of valid phase samples</th></tr>'+shapeRows.map(r=>'<tr><td>'+labels[r.team]+'</td><td>'+esc(r.phase)+'</td><td><b>'+esc(r.formation)+'</b></td><td>'+r.count+'/'+r.eligible+'</td><td>'+r.share.toFixed(1)+'%</td></tr>').join('')+'</table></div><p class="hint">Shape share is the proportion of valid 11-player frames in that phase that produced this line grouping. It is a sample-consistency measure, not model confidence or proof of a fixed formation.</p>':'<p>No valid 11-player team shapes were found. Each team needs exactly 11 tracked positions in a frame, with a goalkeeper label or a goalkeeper at the deepest line.</p>';
+ const shapeMarkup=shapeRows.length?'<div class="tablewrap"><table><tr><th>Team</th><th>Possession phase</th><th>Estimated shape</th><th>Frames</th><th>Share of valid phase samples</th></tr>'+shapeRows.map(r=>'<tr><td>'+labels[r.team]+'</td><td>'+esc(r.phase)+'</td><td><b>'+esc(r.formation)+'</b></td><td>'+r.count+'/'+r.eligible+'</td><td>'+r.share.toFixed(1)+'%</td></tr>').join('')+'</table></div><p class="hint">Shape share is the proportion of valid 11-player frames in that phase that produced this line grouping. It is a sample-consistency measure, not model confidence or proof of a fixed formation.</p>':'<p>No valid 11-player team shapes were found. Each team needs exactly 11 valid pitch positions and one identifiable goalkeeper. Unlabelled goalkeepers must be clearly separated from the deepest outfield line.</p>';
  const movementMaxGapSeconds=10;
  const movement=[...tracks.entries()].map(([key,samples])=>{
   samples.sort((a,b)=>a.timestamp-b.timestamp);let distance=0,seconds=0,excludedLongGaps=0,maxGapSeconds=0,validSegments=0;
