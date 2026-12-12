@@ -153,12 +153,13 @@
     const {
       video, file, plan, engine, inferFrame, onProgress = () => {},
       signal, isPaused = () => false, waitWhilePaused = async () => {},
-      store, captureFrame = captureVideoFrame, timeoutMs = DEFAULT_TIMEOUT_MS, cryptoProvider = globalThis.crypto
+      store, captureFrame = captureVideoFrame, timeoutMs = DEFAULT_TIMEOUT_MS, cryptoProvider = globalThis.crypto, trackingEngine = null, trackingOptions = {}
     } = options || {};
     if (!video || typeof video.addEventListener !== 'function') throw new TypeError('A browser video element is required.');
     if (!engine || typeof engine.getChunk !== 'function' || typeof engine.remainingChunks !== 'function') throw new TypeError('The video processing planner is required.');
     if (typeof inferFrame !== 'function') throw new TypeError('A local frame inference adapter is required.');
     if (!store || typeof store.get !== 'function' || typeof store.put !== 'function') throw new TypeError('A local checkpoint store is required.');
+    if (trackingEngine && (typeof trackingEngine.createState !== 'function' || typeof trackingEngine.updateState !== 'function' || typeof trackingEngine.finalize !== 'function')) throw new TypeError('A compatible streaming tracking engine is required.');
     if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error('Wait until video metadata has loaded before processing.');
     if (Math.abs(video.duration - plan.durationSeconds) > 0.25) throw new Error('The loaded video duration does not match the processing plan.');
 
@@ -169,6 +170,9 @@
       throw new Error('Stored checkpoint does not match this video and processing plan.');
     }
     if (!checkpoint) checkpoint = engine.createCheckpoint(plan, videoSha256, []);
+    if (trackingEngine && checkpoint.completedChunkIndices.length && (checkpoint.trackingEngineVersion !== trackingEngine.version || !checkpoint.trackingState)) throw new Error('The saved run has no compatible tracking checkpoint. Restart this run to build tracklets from the beginning.');
+    if (trackingEngine && checkpoint.trackingEngineVersion && checkpoint.trackingEngineVersion !== trackingEngine.version) throw new Error('The saved tracking checkpoint was created by a different tracker version.');
+    let trackingState = trackingEngine ? (checkpoint.trackingState ? trackingEngine.restoreState(checkpoint.trackingState) : trackingEngine.createState()) : null;
 
     const totalSamples = plan.sampleCount;
     let completedSamples = 0, personDetections = 0, ballDetections = 0;
@@ -201,7 +205,7 @@
         }
         const timing = await seekVideo(video, sample.timestampSeconds, { signal, timeoutMs });
         const frame = await captureFrame(video);
-        const inference = await inferFrame(frame, {
+        let inference = await inferFrame(frame, {
           sampleIndex: sample.sampleIndex,
           chunkIndex,
           requestedTimestampSeconds: sample.timestampSeconds,
@@ -239,6 +243,10 @@
       personDetections += personDetectionCount;
       ballDetections += ballDetectionCount;
       checkpoint = engine.completeChunk(plan, videoSha256, checkpoint, chunkIndex);
+      if (trackingEngine) {
+        checkpoint.trackingEngineVersion = trackingEngine.version;
+        checkpoint.trackingState = trackingState;
+      }
       checkpoint.updatedAt = new Date().toISOString();
       await store.put({ key: checkpointKey, ...checkpoint });
       completedChunks.add(chunkIndex);
@@ -246,6 +254,7 @@
     }
 
     const complete = completedChunks.size === plan.chunkCount && completedSamples === totalSamples;
+    const trackingSummary = trackingEngine ? trackingEngine.finalize(trackingState) : null;
     const result = {
       status: complete ? 'complete' : 'incomplete',
       videoSha256,
@@ -255,11 +264,13 @@
       processedFrameCoverage: totalSamples ? completedSamples / totalSamples : 0,
       personDetections,
       ballDetections,
+      trackletCount: trackingSummary?.tracks?.length ?? null,
+      trackingStats: trackingSummary?.stats ?? null,
       processedCadenceFps: plan.targetFps,
       chunkCount: plan.chunkCount,
       completedChunkCount: completedChunks.size,
       identityStatus: 'not_established_by_frame_runner',
-      trackingStatus: 'not_performed_by_frame_runner'
+      trackingStatus: trackingEngine ? 'provisional_tracklets_not_roster_identity' : 'not_performed_by_frame_runner'
     };
     onProgress(result);
     return result;
