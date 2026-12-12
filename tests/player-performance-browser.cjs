@@ -1,0 +1,41 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({acceptDownloads:true});
+  await page.addInitScript(()=>localStorage.setItem('spl-workspace-v1',JSON.stringify({players:[{id:'qa-player-1',name:'QA Player',team:'Blue'}]})));
+  await page.goto('http://127.0.0.1:4173/player-performance.html',{waitUntil:'networkidle'});
+  await page.locator('#rosterPlayer').selectOption('qa-player-1');
+  assert.equal(await page.locator('#playerName').inputValue(),'QA Player');
+  await page.locator('#role').selectOption('centreback');
+  await page.locator('#opponent').fill('QA United');
+  await page.locator('#matchDate').fill('2026-12-11');
+  await page.locator('#minutes').fill('90');
+  for(const [key,value] of Object.entries({technical:'8',tactical:'7',attacking:'6',defending:'9',physical:'8',mental:'7'})) await page.locator('#score-'+key).selectOption(value);
+  await page.locator('#passesCompleted').fill('8');
+  await page.locator('#passesAttempted').fill('10');
+  await page.locator('#evidenceNotes').fill('Two line-breaking passes and strong recovery positioning.');
+  await page.locator('#evaluate').click();
+  assert.match(await page.locator('#overallRating').innerText(),/7\.8/);
+  assert.equal(await page.locator('#radar polygon').count(),6);
+  assert.match(await page.locator('#statOutput').innerText(),/80%/);
+  await page.locator('#saveEvaluation').click();
+  let records=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-player-performance-v1')));
+  assert.equal(records.length,1);
+  assert.equal(records[0].playerId,'qa-player-1');
+  assert.match(records[0].evidenceNotes,/line-breaking/);
+  await page.locator('#matchDate').fill('2026-12-12');
+  for(const key of ['technical','tactical','attacking','defending','physical','mental']) await page.locator('#score-'+key).selectOption('9');
+  await page.locator('#evaluate').click();
+  await page.locator('#saveEvaluation').click();
+  records=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-player-performance-v1')));
+  assert.equal(records.length,2);
+  assert.match(await page.locator('#trendChart').innerHTML(),/polyline/);
+  assert.match(await page.locator('#trendSummary').innerText(),/up 1\.2 points/);
+  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#downloadRecord').click()]);
+  assert.equal(download.suggestedFilename(),'player-match-performance.json');
+  await browser.close();
+  console.log('Player performance browser tests passed.');
+ }finally{await browser.close().catch(()=>{});}
+})().catch(e=>{console.error(e);process.exit(1);});
