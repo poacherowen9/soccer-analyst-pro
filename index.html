@@ -683,11 +683,13 @@ function trackletRelinkCandidates(track,allTracks=window.splDetectionTracks||[])
   const otherTeam=window.splTrackletTeams?.[other.id];
   if(currentTeam&&otherTeam&&currentTeam!==otherTeam)return null;
   const nextBox=first.boxPercent,nc=center(nextBox),ns=size(nextBox),shifts=window.splDetectionCameraShifts||[];
-  let camera={x:0,y:0};
-  if(Number.isFinite(lastFrame)&&Number.isFinite(firstFrame)&&firstFrame>lastFrame){for(let i=lastFrame+1;i<=firstFrame;i++){camera.x+=Number(shifts[i]?.dxPercent)||0;camera.y+=Number(shifts[i]?.dyPercent)||0;}}
+  let camera={x:0,y:0},cameraSamples=[],cameraExpected=0;
+  if(Number.isFinite(lastFrame)&&Number.isFinite(firstFrame)&&firstFrame>lastFrame){cameraExpected=firstFrame-lastFrame;for(let i=lastFrame+1;i<=firstFrame;i++){const shift=shifts[i];camera.x+=Number(shift?.dxPercent)||0;camera.y+=Number(shift?.dyPercent)||0;if(shift&&Number.isFinite(Number(shift.confidence)))cameraSamples.push(Number(shift.confidence));}}
+  const cameraMotionCoverage=cameraExpected?cameraSamples.length/cameraExpected:null,cameraMotionConfidence=cameraSamples.length?cameraSamples.reduce((sum,value)=>sum+value,0)/cameraSamples.length:null,cameraMotionReliable=cameraMotionCoverage!==null&&cameraMotionCoverage>=.8&&cameraMotionConfidence>=.06;
   const predicted={x:c.x+vx*gap+camera.x,y:c.y+vy*gap+camera.y},diag=Math.sqrt((sz.w*sz.w+sz.h*sz.h+ns.w*ns.w+ns.h*ns.h)/2),distance=Math.hypot(predicted.x-nc.x,predicted.y-nc.y)/Math.max(.001,diag),scale=Math.max(sz.w/ns.w,ns.w/sz.w,sz.h/ns.h,ns.h/sz.h);
   if(!Number.isFinite(distance)||!Number.isFinite(scale)||distance>2.5||scale>2.4)return null;
-  return{id:other.id,gapSeconds:Number(gap.toFixed(2)),predictedCenterDistance:Number(distance.toFixed(3)),boxScaleRatio:Number(scale.toFixed(3)),motionEvidenceSamples:motion.sampleCount,motionModel:motion.method,reviewStrength:distance<.8&&scale<1.4&&gap<=6.5?'stronger geometric candidate':'weak geometric candidate'};
+  const geometryLooksStrong=distance<.8&&scale<1.4&&gap<=6.5;
+  return{id:other.id,gapSeconds:Number(gap.toFixed(2)),predictedCenterDistance:Number(distance.toFixed(3)),boxScaleRatio:Number(scale.toFixed(3)),motionEvidenceSamples:motion.sampleCount,motionModel:motion.method,cameraMotionCoverage:cameraMotionCoverage===null?null:Number(cameraMotionCoverage.toFixed(3)),cameraMotionConfidence:cameraMotionConfidence===null?null:Number(cameraMotionConfidence.toFixed(3)),cameraMotionReliable,cameraMotionStatus:cameraMotionReliable?'reliable camera estimate':cameraMotionCoverage===null?'camera evidence unavailable':'camera estimate uncertain',reviewStrength:geometryLooksStrong&&cameraMotionReliable?'stronger geometric candidate':'weak geometric candidate'};
  }).filter(Boolean).sort((a,b)=>a.predictedCenterDistance-b.predictedCenterDistance).slice(0,3);
 }
 function trackletQualitySummary(track){
@@ -730,7 +732,7 @@ function trackletReviewFlags(quality){
  if(quality.maxBoxScaleRatio!==null&&quality.maxBoxScaleRatio!==undefined&&quality.maxBoxScaleRatio>2)flags.push('large box-scale change');
  if(quality.detectorRoleConsistent===false)flags.push('detector role conflict');
  if((quality.identityOverlapTracklets||[]).length)flags.push('same roster player assigned to overlapping tracklets: '+quality.identityOverlapTracklets.join(', '));
- if((quality.relinkCandidates||[]).length)flags.push('possible continuation after gap: '+quality.relinkCandidates.map(c=>c.id+' ('+c.gapSeconds+'s gap, distance '+c.predictedCenterDistance+')').join(', ')+'; coach verification required');
+ if((quality.relinkCandidates||[]).length)flags.push('possible continuation after gap: '+quality.relinkCandidates.map(c=>c.id+' ('+c.gapSeconds+'s gap, distance '+c.predictedCenterDistance+', '+c.cameraMotionStatus+')').join(', ')+'; coach verification required');
  return flags;
 }
 function renderTrackletReview(){
