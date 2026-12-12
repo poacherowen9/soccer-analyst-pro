@@ -2603,11 +2603,11 @@ function renderFullMatchTrackletTable(tracklets){
   ];
   values.forEach(value=>{const cell=document.createElement('td');cell.textContent=String(value);cell.style.cssText='padding:7px;border-bottom:1px solid #edf0f4;white-space:nowrap';row.appendChild(cell)});
   const linkCell=document.createElement('td'),select=document.createElement('select'),saveButton=document.createElement('button'),status=document.createElement('span'),assignmentKey=[splFullMatchLastRun.videoSha256,splFullMatchLastRun.planKey,track.id].join(':');
-  select.style.cssText='max-width:190px;padding:5px;border:1px solid #d8e0ea;border-radius:6px';const unassigned=document.createElement('option');unassigned.value='';unassigned.textContent='Unassigned';select.appendChild(unassigned);
+  select.setAttribute('aria-label','Assign a roster player to anonymous tracklet '+track.id);select.style.cssText='max-width:190px;padding:5px;border:1px solid #d8e0ea;border-radius:6px';const unassigned=document.createElement('option');unassigned.value='';unassigned.textContent='Unassigned';select.appendChild(unassigned);
   (Array.isArray(db.players)?db.players:[]).forEach(player=>{const option=document.createElement('option');option.value=String(player.id);option.textContent=String(player.name||'Unnamed player')+(player.position?' • '+player.position:'');select.appendChild(option)});
   select.value=splFullMatchTrackletAssignments[assignmentKey]?.playerId||'';
   saveButton.type='button';saveButton.className='btn';saveButton.textContent='Save link';saveButton.style.cssText='padding:5px 8px;margin-left:5px';
-  status.className='hint';status.style.cssText='display:block;white-space:normal';
+  status.className='hint';status.setAttribute('role','status');status.style.cssText='display:block;white-space:normal';
   saveButton.addEventListener('click',()=>{try{if(select.value)splFullMatchTrackletAssignments[assignmentKey]={playerId:select.value,reviewStatus:'coach-confirmed-manual',reviewedAt:new Date().toISOString()};else delete splFullMatchTrackletAssignments[assignmentKey];localStorage.setItem('spl-full-match-tracklet-links-v1',JSON.stringify(splFullMatchTrackletAssignments));status.textContent=select.value?'Saved manual roster link':'Link cleared';}catch(error){status.textContent='Could not save local link: '+error.message}});
   linkCell.append(select,saveButton,status);row.appendChild(linkCell);
   body.appendChild(row);
