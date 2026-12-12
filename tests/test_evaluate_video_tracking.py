@@ -134,6 +134,26 @@ class VideoEvaluationTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("video_sha256", result.stderr)
 
+    def test_manifest_paths_cannot_escape_manifest_directory(self):
+        reference, prediction = sample()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_dir = root / "manifest"
+            manifest_dir.mkdir()
+            outside = root / "outside.json"
+            outside.write_text(json.dumps(reference), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "relative"):
+                evaluator.resolve_input_path(manifest_dir, str(outside.resolve()))
+            with self.assertRaisesRegex(ValueError, "outside"):
+                evaluator.resolve_input_path(manifest_dir, "../outside.json")
+            link = manifest_dir / "escape.json"
+            link.symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, "outside"):
+                evaluator.resolve_input_path(manifest_dir, "escape.json")
+            (manifest_dir / "inside.json").write_text(json.dumps(prediction), encoding="utf-8")
+            self.assertEqual(evaluator.resolve_input_path(manifest_dir, "inside.json"),
+                             (manifest_dir / "inside.json").resolve())
+
 
 if __name__ == "__main__":
     unittest.main()
