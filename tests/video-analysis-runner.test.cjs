@@ -202,6 +202,34 @@ class FakeVideo extends EventTarget {
   await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /missing its last decoded timestamp/);
   persistentRecords.set(checkpointEntry[0], originalCheckpoint);
 
+  class BoundaryVideo extends FakeVideo {
+    requestVideoFrameCallback(callback) {
+      const time = this.currentTime === 5 ? 4.5 : Math.floor(this.currentTime * 2) / 2;
+      queueMicrotask(() => callback(0, { mediaTime: time })); return 1;
+    }
+    cancelVideoFrameCallback() {}
+  }
+  const boundaryPlan = planner.createPlan({ durationSeconds: 6, targetFps: 5, chunkSeconds: 5 });
+  const boundaryRecords = new Map(), boundaryAbort = new AbortController(), boundarySeen = [];
+  const boundaryStore = {
+    async get(key) { return boundaryRecords.get(key) || null; },
+    async put(record) { boundaryRecords.set(record.key, structuredClone(record)); }
+  };
+  const boundaryOptions = {
+    video: new BoundaryVideo(6), file, plan: boundaryPlan, engine: planner, trackingEngine: tracking,
+    store: boundaryStore, cryptoProvider: webcrypto, signal: boundaryAbort.signal,
+    captureFrame: async () => ({ width: 640, height: 360 }),
+    inferFrame: async (_frame, p) => { boundarySeen.push(p.sampleIndex); return { detections: [] }; },
+    onProgress: p => { if (p.completedChunks === 1) boundaryAbort.abort(); }
+  };
+  await assert.rejects(runner.runVideoAnalysis(boundaryOptions), error => error.name === 'AbortError');
+  const boundaryResult = await runner.runVideoAnalysis({ ...boundaryOptions, video: new BoundaryVideo(6), signal: undefined, onProgress: () => {} });
+  const boundaryChunk = [...boundaryRecords.values()].find(record => record.chunkIndex === 1);
+  assert.equal(boundaryChunk.observations[0].sampleIndex, 25);
+  assert.equal(boundaryChunk.observations[0].duplicateDecodedFrame, true);
+  assert.ok(!boundarySeen.includes(25), 'a repeated frame across the resume boundary must not be inferred again');
+  assert.equal(boundaryResult.uniqueTimestampSamples + boundaryResult.duplicateDecodedSamples, 30);
+
   for (const failCheckpoint of [false, true]) {
     const records = new Map();
     let failed = false;
