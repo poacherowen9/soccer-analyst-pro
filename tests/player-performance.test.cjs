@@ -18,4 +18,8 @@ assert.equal(engine.statSummary({passesCompleted:5,passesAttempted:0}).rates[0].
 const valid={type:'spl-player-match-performance',version:1,playerName:'Test Player',role:'midfielder',opponent:'Test FC',date:'2026-12-12',ratings,evaluation:engine.evaluate({role:'midfielder',ratings})};
 assert.equal(engine.validateRecord(valid),true);
 assert.throws(()=>engine.validateRecord({...valid,ratings:{...ratings,technical:0}}),/1 to 10/i);
+assert.throws(()=>engine.validateRecord({...valid,date:'not-a-date'}),/invalid/i);
+assert.throws(()=>engine.validateRecord({...valid,stats:{passesCompleted:12,passesAttempted:10}}),/cannot exceed/i);
+assert.throws(()=>engine.validateRecord({...valid,stats:{goals:-1}}),/non-negative/i);
+assert.equal(engine.validateRecord({...valid,stats:{goals:1,passesCompleted:8,passesAttempted:10},evidenceNotes:'Two strong line-breaking passes.'}),true);
 console.log('Player performance engine tests passed.');
