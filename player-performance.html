@@ -129,6 +129,10 @@ $('rosterStatus').textContent=players.length?players.length+' squad player(s) fo
 $('rosterPlayer').addEventListener('change',()=>{let db=null;try{db=JSON.parse(localStorage.getItem('spl-workspace-v1')||'null');}catch(e){}const p=db?.players?.find(x=>String(x.id)===String($('rosterPlayer').value));if(p){$('playerName').value=p.name;renderTrend();}});
 $('playerName').addEventListener('input',()=>{const db=(()=>{try{return JSON.parse(localStorage.getItem('spl-workspace-v1')||'null');}catch(e){return null;}})();const p=db?.players?.find(x=>String(x.id)===String($('rosterPlayer').value));if(p&&p.name!==$('playerName').value)$('rosterPlayer').value='';renderTrend();});
 $('role').addEventListener('change',()=>{updateRoleGuidance();current=null;$('result').classList.add('hidden');$('emptyResult').classList.remove('hidden');$('status').textContent='Role-specific indicators updated.';});
+function invalidateEvaluation(){if(!current)return;current=null;$('result').classList.add('hidden');$('emptyResult').classList.remove('hidden');$('status').textContent='Match inputs changed. Recalculate the evaluation before saving, downloading or printing.';}
+['rosterPlayer','playerName','role','opponent','matchDate','minutes','competition','evidenceNotes','goals','assists','shotsOnTarget','chancesCreated','passesCompleted','passesAttempted','duelsWon','duelsAttempted','recoveries','interceptions','saves'].forEach(id=>{const el=$(id);if(el){el.addEventListener('input',invalidateEvaluation);el.addEventListener('change',invalidateEvaluation);}});
+$('scoreInputs').addEventListener('input',invalidateEvaluation);
+$('scoreInputs').addEventListener('change',invalidateEvaluation);
 $('matchDate').value=new Date().toISOString().slice(0,10);updateRoleGuidance();loadRoster();loadImportedEventMatches();history();
 })();
 </script></body></html>
