@@ -1388,7 +1388,7 @@ function parseCsvRows(source){
 function normalizeGpsCsvHeader(value){return String(value??'').replace(/^\uFEFF/,'').toLowerCase().replace(/[^a-z0-9]/g,'')}
 $('importCsv').onclick=async()=>{
  const file=$('csvFile').files[0];if(!file){$('csvStatus').textContent='Choose a CSV file first.';return}
- const button=$('importCsv');button.disabled=true;
+ const button=$('importCsv');button.disabled=true;$('csvStatus').textContent='Importing CSV…';
  try{
   const rows=parseCsvRows(await file.text());
   if(rows.length<2)throw new Error('The CSV must contain a header and at least one data row.');
