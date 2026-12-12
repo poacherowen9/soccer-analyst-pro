@@ -75,11 +75,27 @@
     return { canvas, width, height };
   }
 
-  async function sha256File(file, cryptoProvider = globalThis.crypto) {
-    if (!file || typeof file.arrayBuffer !== 'function') throw new TypeError('A local video File is required.');
+  async function sha256File(file, cryptoProvider = globalThis.crypto, chunkBytes = 4 * 1024 * 1024) {
+    if (!file || typeof file.slice !== 'function' || !Number.isFinite(file.size) || file.size <= 0) throw new TypeError('A non-empty local video File is required.');
     if (!cryptoProvider?.subtle?.digest) throw new Error('This browser does not support local SHA-256 hashing.');
-    const digest = await cryptoProvider.subtle.digest('SHA-256', await file.arrayBuffer());
-    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    if (!Number.isInteger(chunkBytes) || chunkBytes < 65536) throw new RangeError('Hash chunk size must be at least 64 KiB.');
+    // WebCrypto has no streaming digest API. Hash bounded file slices, then hash
+    // their ordered digest manifest. This is content-bound and memory-bounded,
+    // but deliberately is NOT represented as the SHA-256 of the raw whole file.
+    const chunkDigests = [];
+    for (let offset = 0; offset < file.size; offset += chunkBytes) {
+      const bytes = await file.slice(offset, Math.min(file.size, offset + chunkBytes)).arrayBuffer();
+      const digest = await cryptoProvider.subtle.digest('SHA-256', bytes);
+      chunkDigests.push(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join(''));
+    }
+    const manifest = JSON.stringify({
+      algorithm: 'sha256-chunk-manifest-v1',
+      size: file.size,
+      chunkBytes,
+      chunkDigests
+    });
+    const finalDigest = await cryptoProvider.subtle.digest('SHA-256', new TextEncoder().encode(manifest));
+    return Array.from(new Uint8Array(finalDigest), byte => byte.toString(16).padStart(2, '0')).join('');
   }
 
   function openLocalStore(indexedDBProvider = globalThis.indexedDB) {
