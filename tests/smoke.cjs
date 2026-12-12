@@ -1792,6 +1792,7 @@ const fs = require('fs');
   if(shotPressure.defendersWithin5!==1||shotPressure.defendersWithin10!==1||Math.abs(shotPressure.nearestDefender-3.5)>0.01||Math.abs(shotPressure.goalkeeperDistance-14)>0.01)throw new Error('StatsBomb 360 proximity calculations were incorrect: '+JSON.stringify(shotPressure));
   if(await page.locator('#statsBombShotMap circle').count()<2)throw new Error('StatsBomb shot map did not plot the match shot');
   if(await page.locator('#statsBombPassingNetwork line').count()<2||await page.locator('#statsBombPassingNetwork circle').count()<3)throw new Error('StatsBomb completed passing network did not plot its passer-to-recipient link');
+  if(!statsBombText.includes('Pressures / 100 opposition passes')||!statsBombText.includes('100.0'))throw new Error('Normalized StatsBomb pressure frequency was not calculated or displayed');
   const statsBombHeaders=await page.locator('#statsBombResults th').allTextContents();
   if(!statsBombHeaders.some(h=>h.includes('Longitudinal passes'))||!statsBombHeaders.some(h=>h.includes('Key passes')))throw new Error('Expanded player and team metrics were not rendered: '+JSON.stringify(statsBombHeaders));
   const playerTableText=await page.locator('#statsBombResults').innerText();
@@ -1810,7 +1811,7 @@ const fs = require('fs');
   await page.locator('#exportStatsBombCoachReport').click();
   const statsBombReportDownload=await statsBombReportDownloadPromise;
   const statsBombReport=fs.readFileSync(await statsBombReportDownload.path(),'utf8');
-  if(!statsBombReport.includes('STATSBOMB MATCH INTELLIGENCE REPORT')||!statsBombReport.includes('Home FC vs Away FC')||!statsBombReport.includes('0.35')||!statsBombReport.includes('Home Striker')||!statsBombReport.includes('StatsBomb 360 freeze-frames')||!statsBombReport.includes('360 SHOT DEFENSIVE CONTEXT')||!statsBombReport.includes('defenders within 5m')||!statsBombReport.includes('DATA INTERPRETATION NOTES'))throw new Error('StatsBomb coach-ready report export failed');
+  if(!statsBombReport.includes('STATSBOMB MATCH INTELLIGENCE REPORT')||!statsBombReport.includes('Home FC vs Away FC')||!statsBombReport.includes('0.35')||!statsBombReport.includes('Home Striker')||!statsBombReport.includes('StatsBomb 360 freeze-frames')||!statsBombReport.includes('360 SHOT DEFENSIVE CONTEXT')||!statsBombReport.includes('pressure events per 100 opposition passes')||!statsBombReport.includes('defenders within 5m')||!statsBombReport.includes('DATA INTERPRETATION NOTES'))throw new Error('StatsBomb coach-ready report export failed');
 
   await page.locator('#statsBombMatch').selectOption('124');
   await page.locator('#loadStatsBombMatch').click();
