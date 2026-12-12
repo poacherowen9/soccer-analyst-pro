@@ -181,7 +181,8 @@ Do not label a release "commercially cleared" until the owner has reviewed and c
 - FTC, COPPA FAQs and current compliance guide: https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions
 - Federal Register, 2025 COPPA amendments and effective date: https://www.govinfo.gov/content/pkg/FR-2025-04-22/pdf/2025-05904.pdf
 - U.S. Department of Education, FERPA FAQs: https://studentprivacy.ed.gov/frequently-asked-questions
-- European Commission, application of the GDPR: https://commission.europa.eu/law/law-topic/data-protection/data-protection-eu_en
+- European Commission, application of the GDPR: https://commission.europa.eu/law/law-topic/data-protection/data-protection-eu/application-gdpr_en
+- Missouri Attorney General, privacy and data security statutory guide: https://ago.mo.gov/get-help/programs-services-from-a-z/identity-theft-data-security/statutory-guide/
 - DOJ, ADA Title II web accessibility rule: https://www.ada.gov/resources/2024-03-08-web-rule/
 - Federal Register, 2026 extension of ADA Title II web accessibility dates: https://www.govinfo.gov/content/pkg/FR-2026-04-20/html/2026-07663.htm
 
