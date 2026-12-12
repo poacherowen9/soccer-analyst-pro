@@ -1,0 +1,43 @@
+{
+  "format": "soccertrack-benchmark",
+  "version": 2,
+  "dataset_id": "SoccerTrack-v2",
+  "dataset_revision": "v1.2",
+  "annotation_revision": null,
+  "attribution": {
+    "citation": null,
+    "source_url": "https://atomscott.github.io/SoccerTrack-v2/",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "changes": null
+  },
+  "purpose": null,
+  "split_override": null,
+  "model_config": {
+    "model_id": null,
+    "model_revision": null,
+    "settings_sha256": null
+  },
+  "model_config_sha256": null,
+  "code_commit": null,
+  "evaluation_date": null,
+  "matches": [{
+    "match_id": null,
+    "source_match_id": null,
+    "split": null,
+    "video_id": null,
+    "video_fingerprint": {"algorithm": null, "digest": null},
+    "annotation_id": null,
+    "annotations": null,
+    "annotations_sha256": null,
+    "predictions": null,
+    "predictions_sha256": null,
+    "fps": {"numerator": null, "denominator": null},
+    "dimensions": {"width": null, "height": null},
+    "video_frame_count": null,
+    "period": null,
+    "annotation_schema": null,
+    "annotation_source": null,
+    "annotation_review": {"reviewer_id": null, "review_version": null, "status": null, "reviewed_frames": null, "total_sampled_frames": null},
+    "sampling": {"first_frame": null, "frame_count": null, "frame_step": null, "frame_index_origin": null}
+  }]
+}

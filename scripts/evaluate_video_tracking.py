@@ -224,6 +224,9 @@ def run_manifest(path, threshold):
     manifest = read_json(path)
     if not isinstance(manifest, dict):
         raise ValueError("manifest must be a JSON object")
+    if manifest.get("format") == "soccertrack-benchmark":
+        import soccertrack_benchmark
+        return soccertrack_benchmark.run(manifest, path, threshold, sys.modules[__name__])
     entries = manifest.get("matches")
     if not isinstance(entries, list) or not entries:
         raise ValueError("manifest matches must be a non-empty array")

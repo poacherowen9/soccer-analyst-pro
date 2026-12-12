@@ -105,6 +105,96 @@ The selected RF-DETR Nano checkpoint is a generic COCO person/sports-ball detect
 
 The project currently has no user-supplied, authorized, manually annotated real match benchmark available. Therefore no real-match validation result can be claimed yet.
 
+## 7a. SoccerTrack v2 v1.2 offline benchmark input
+
+`docs/templates/soccertrack-benchmark-manifest.json` is an intentionally incomplete,
+data-free version 2 template for the existing `scripts/evaluate_video_tracking.py`
+CLI. Fill every null, except `split_override` for the official split, and run
+`python3 scripts/evaluate_video_tracking.py path/to/manifest.json`. Annotation and
+prediction paths must be relative to and contained in the manifest directory.
+Keep the completed manifest, predictions and annotations private when necessary;
+do not include URLs with credentials, tokens, signed links, video or raw frames.
+File identifiers are opaque identifiers, not access URLs.
+
+The official match-level policy is train M1/117092, M3/118575, M4/118576,
+M5/118577, M6/118578 and M8/128058; validation M2/117093 and M10/132877;
+test M7/128057 and M9/132831. A changed assignment requires a nonempty
+`split_override` reason and produces `official_split_comparable: false`.
+Test matches cannot be included in a `tuning` run, even with an override.
+These checks do not prove that earlier tuning did not use test data; freeze the
+model and configuration before accessing the held-out results, and independently
+audit that history. `official_split_comparable` concerns split assignment only,
+not annotation quality or benchmark validity.
+Video fingerprints must use one consistent algorithm throughout the manifest;
+duplicates are rejected even if the declared IDs differ. `sha256` means the
+conventional whole-file digest; `sha256-chunk-manifest-v1` is the browser
+runner's different 4 MiB-slice manifest fingerprint. This check depends on
+honest, correct fingerprints and cannot detect edited clips from the same match.
+
+The model configuration hash is SHA-256 of UTF-8 JSON with sorted keys, compact
+separators and ASCII escaping (`soccertrack_benchmark.canonical_hash`). The
+settings hash must bind the actual complete settings and model artifact selection;
+the tool checks the declared hash and prediction provenance, not the contents of
+an external model or the truth of user-entered declarations. Record a full commit
+SHA and the SHA-256 of each local annotation and prediction file. The prediction
+export must include a `benchmark` object with exactly `dataset_revision`,
+`video_id`, `annotation_revision`, `annotation_id`, `model_config_sha256`, and
+`code_commit`, matching the manifest.
+
+The annotation file is **not native GSR or BAS**. It is an optional,
+separately prepared `soccertrack-independent-image-boxes` version 2 JSON object
+with `dataset_revision`, `annotation_revision`, `annotation_id`, `annotation_schema`, `frames`, and
+`events`. Each sampled frame contains `frameIndex`, `timestampSeconds`,
+`coverage: "complete"`, and
+`objects`; each object has `id`, evaluator-compatible `label` and `boxPercent`,
+and `evidence`. Every detection-metric object must be `observed`. Derived and
+interpolated objects, including auxiliary reconstructed ball tracks, are rejected
+as independent detection ground truth. GSR pitch coordinates do not themselves
+establish observed image bounding boxes; use separately annotated boxes or
+do not run box metrics. Native GSR pitch-space scoring, GS-HOTA, IDF1 and BAS
+mAP are **unsupported**. The scorer does not implement a native-file adapter.
+The source identifier and review record (`reviewer_id`, `review_version`, status,
+reviewed frame count and sampled-frame denominator) are required assertions;
+even `independent_review_asserted` is not verified by this validator.
+That assertion requires at least one reviewed sampled frame and does not imply
+complete independent review; inspect its numerator and denominator.
+`coverage: "complete"` and `observed` are likewise assertions, not proof.
+The legacy generic evaluator format
+does not enforce SoccerTrack policy; use this versioned format for that policy.
+Sampling specifies the first index, count, step and explicit 0- or 1-based
+origin; every declared sample must be present in order. With rational `fps`,
+the timestamp must equal `(frameIndex - frame_index_origin) / fps` within one
+nanosecond. This assumes a constant-rate, first-decoded-frame timebase; variable
+frame rate and unverifiable timestamps are unsupported.
+
+Each optional BAS metadata record preserves `raw_position_ms`, `raw_clock`,
+`period`, `period_provenance`, `raw_label`, `canonical_label`, `evidence` and
+`alignment`. For the declared video period, alignment requires `method:
+"externally_verified_mapping_asserted"`, `version`, `provenance`, `half_local_ms`
+and `frameIndex`. The validator checks only that the asserted half-local mapping
+is internally consistent using `floor(half_local_ms * fps / 1000) +
+frame_index_origin`; it cannot verify that the raw match clock actually maps to
+that time. A nominal 45-minute subtraction is approximate and is not accepted
+as frame-exact. Period 3 and events from a different video period are retained
+with null alignment, never silently mapped to period 2. Verify frameStart and
+release-specific conventions independently. BAS event metadata is preserved in
+the local report but **no event matching, precision, recall or mAP is computed**.
+
+The report names image-box source and declared review coverage, and reports
+generic person/ball box results only over sampled frames. Custom sampled-frame
+switch/fragmentation diagnostics are not HOTA, IDF1, continuous tracking or
+player identity accuracy. Each normalized annotation and prediction JSON is
+limited to 8 MiB before parsing; larger files are rejected. Multi-gigabyte native
+GSR JSON is not supported by this path. The earlier version 1 SoccerTrack
+profile is rejected; it lacked required timing and review provenance.
+
+For CC BY 4.0, supply a suitable SoccerTrack v2 citation, the dataset source,
+the [license](https://creativecommons.org/licenses/by/4.0/) link, and a
+description of changes (or explicitly state none). The report includes these
+fields, dataset/annotation revisions, source IDs, split, input hashes, settings,
+commit, timebase and dimensions. Synthetic tests validate software only; they
+do not validate a detector, identify footballers, or establish real-match accuracy.
+
 ## 8. Privacy and rights
 
 Only analyze footage the uploader is authorized to process. Keep processing local, do not bypass provider controls, and do not upload video or annotations to external inference/storage services. Treat identifiable player video and roster mappings as sensitive personal data; apply appropriate notices, access restrictions, retention and deletion controls, especially where minors may appear. This engineering protocol is not legal advice or a legal compliance certification.

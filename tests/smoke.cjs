@@ -17,6 +17,33 @@ const fs = require('fs');
     trackletDetailsHidden:document.querySelector('#fullMatchTrackletDetails')?.hidden
   }));
   if(!fullMatchWiring.planner||!fullMatchWiring.tracker||!fullMatchWiring.runner||!fullMatchWiring.startDisabled||!fullMatchWiring.exportDisabled||!fullMatchWiring.trackletDetailsHidden)throw new Error('Full-match local analysis modules or safe initial control states did not load: '+JSON.stringify(fullMatchWiring));
+  const localResume=await page.evaluate(async()=>{
+    const normalize=normalizeFootballDetection;
+    const normalized=normalize({label:'person',score:.8,box:{xmin:10,ymin:20,xmax:30,ymax:40}});
+    if(normalized?.label!=='person'||normalized.box.xmin!==10||normalize({label:'car',score:.8,box:{xmin:10,ymin:20,xmax:30,ymax:40}})!==null||normalize({label:'sports ball',score:.8,box:{xmin:-1,ymin:0,xmax:1,ymax:1}})!==null||normalize({label:'person',score:true,box:{xmin:10,ymin:20,xmax:30,ymax:40}})!==null||normalize({label:'person',score:'0.8',box:{xmin:10,ymin:20,xmax:30,ymax:40}})!==null||normalize({label:'person',score:.8,box:{xmin:'10',ymin:20,xmax:30,ymax:40}})!==null)throw new Error('Detector label, strict numeric confidence or percentage box normalization failed');
+    class Video extends EventTarget{
+      constructor(){super();this.duration=12;this.videoWidth=640;this.videoHeight=360;this.readyState=2;this.error=null;this.time=0}
+      get currentTime(){return this.time}
+      set currentTime(value){this.time=value;queueMicrotask(()=>this.dispatchEvent(new Event('seeked')))}
+    }
+    const runner=window.SoccerVideoAnalysisRunner,engine=window.SoccerVideoProcessingEngine,tracking=window.SoccerVideoTrackingEngine;
+    const file=new Blob(['synthetic-browser-resume-test']),plan=engine.createPlan({durationSeconds:12,targetFps:1,chunkSeconds:5});
+    const controller=new AbortController();
+    let store=runner.createIndexedDbStore(await runner.openLocalStore());
+    const options={video:new Video(),file,plan,engine,trackingEngine:tracking,store,signal:controller.signal,
+      captureFrame:async()=>({width:640,height:360}),
+      inferFrame:async(_frame,p)=>{if(p.sampleIndex===6)controller.abort();return{detections:[normalized]}}};
+    try{await runner.runVideoAnalysis(options);throw new Error('Expected cancellation')}catch(error){if(error.name!=='AbortError')throw error}
+    store.close();
+    store=runner.createIndexedDbStore(await runner.openLocalStore());
+    const result=await runner.runVideoAnalysis({...options,video:new Video(),store,signal:undefined,inferFrame:async()=>({detections:[normalized]})});
+    const chunks=await store.listChunks(result.videoSha256,result.planKey);
+    const indices=chunks.flatMap(chunk=>chunk.observations.map(item=>item.sampleIndex));
+    const persisted=chunks.every(chunk=>chunk.observations.every(item=>item.inference.detections[0].trackletId==='T1'));
+    store.close();
+    return{indices,persisted,observations:result.tracklets[0]?.observationCount,identity:result.tracklets[0]?.rosterIdentity};
+  });
+  if(JSON.stringify(localResume.indices)!==JSON.stringify(Array.from({length:12},(_,i)=>i))||!localResume.persisted||localResume.observations!==12||localResume.identity!==null)throw new Error('IndexedDB reopen/resume failed: '+JSON.stringify(localResume));
   const trackletUi=await page.evaluate(()=>{
     const originalPlayers=db.players.slice();db.players.push({id:'qa-tracklet-player',name:'QA Tracklet Player',position:'Midfielder'});
     splFullMatchLastRun={videoSha256:'a'.repeat(64),planKey:'qa-tracklet-review'};
