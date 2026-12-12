@@ -1972,6 +1972,7 @@ function statsBombBuildCoachReport(match,events,lineups){
  const possessionRows=possession.summaries.map(p=>p.team+': '+p.possessions+' identified possessions; average event span '+p.avgDuration.toFixed(1)+'s; '+p.avgPasses.toFixed(1)+' passes per possession; '+p.shotPossessions+' shot possessions; '+p.goals+' goals');
  const patternRows=possession.patterns.map(p=>p.team+' | '+p.pattern+': '+p.count);
  const shotRows=shots.map(e=>(e.minute??'?')+"' "+(e.player?.name||'Unknown player')+' ('+(e.team?.name||'Unknown team')+'): '+(e.shot?.outcome?.name||'outcome not supplied')+'; xG '+(Number.isFinite(Number(e.shot?.statsbomb_xg))?Number(e.shot.statsbomb_xg).toFixed(3):'not supplied'));
+ const shotContextRows=shots.map(e=>statsBomb360ShotMetrics(e)).filter(Boolean).map(r=>(r.event.minute??'?')+"' "+(r.event.player?.name||'Unknown player')+' ('+(r.event.team?.name||'Unknown team')+'): '+r.defendersWithin5+' defenders within 5m, '+r.defendersWithin10+' within 10m, nearest defender '+(r.nearestDefender===null?'n/a':r.nearestDefender.toFixed(1)+'m')+', nearest teammate '+(r.nearestTeammate===null?'n/a':r.nearestTeammate.toFixed(1)+'m')+', goalkeeper '+(r.goalkeeperDistance===null?'n/a':r.goalkeeperDistance.toFixed(1)+'m'));
  const lineupCount=Array.isArray(lineups)?lineups.reduce((n,t)=>n+(t.lineup?.length||0),0):0;
  return [
   'SOCCER PERFORMANCE LAB | STATSBOMB MATCH INTELLIGENCE REPORT',
@@ -2000,6 +2001,9 @@ function statsBombBuildCoachReport(match,events,lineups){
   '',
   'SHOT LOG',
   ...(shotRows.length?shotRows:['No shots were recorded.']),
+  '',
+  '360 SHOT DEFENSIVE CONTEXT',
+  ...(shotContextRows.length?shotContextRows:['No usable 360 freeze-frame distance data was available.']),
   '',
   'DATA INTERPRETATION NOTES',
   'Player involvement counts are recorded on-ball events, not total contribution or off-ball work. Pass completion is calculated as passes without a recorded outcome divided by all passes.',
@@ -2096,7 +2100,7 @@ function renderStatsBombMatch(match,events,lineups){
  $('statsBombShotSelect')?.addEventListener('change',e=>{const selected=shots[Number(e.target.value)];$('statsBombShotContext').innerHTML=selected?statsBombShotContextMarkup(selected):''});
  $('statsBombNetworkTeam')?.addEventListener('change',e=>{$('statsBombPassingNetwork').innerHTML=statsBombPassingNetworkMarkup(events,e.target.value)});
  $('exportStatsBombPlayers')?.addEventListener('click',()=>statsBombDownloadCsv('statsbomb-player-involvement.csv',summary.players));
- $('exportStatsBombEvents')?.addEventListener('click',()=>statsBombDownloadCsv('statsbomb-match-events.csv',events.map(e=>({event_id:e.id,index:e.index,period:e.period?.name,minute:e.minute,second:e.second,team:e.team?.name,player:e.player?.name,type:e.type?.name,location_x:e.location?.[0],location_y:e.location?.[1],pass_recipient:e.pass?.recipient?.name,pass_outcome:e.pass?.outcome?.name,shot_outcome:e.shot?.outcome?.name,shot_xg:e.shot?.statsbomb_xg,carry_end_x:e.carry?.end_location?.[0],carry_end_y:e.carry?.end_location?.[1],possession_team:e.possession_team?.name,play_pattern:e.play_pattern?.name}))));
+ $('exportStatsBombEvents')?.addEventListener('click',()=>statsBombDownloadCsv('statsbomb-match-events.csv',events.map(e=>({event_id:e.id,index:e.index,period:e.period?.name,minute:e.minute,second:e.second,team:e.team?.name,player:e.player?.name,type:e.type?.name,location_x:e.location?.[0],location_y:e.location?.[1],pass_recipient:e.pass?.recipient?.name,pass_outcome:e.pass?.outcome?.name,shot_outcome:e.shot?.outcome?.name,shot_xg:e.shot?.statsbomb_xg,carry_end_x:e.carry?.end_location?.[0],carry_end_y:e.carry?.end_location?.[1],possession_team:e.possession_team?.name,play_pattern:e.play_pattern?.name,shot_360_defenders_within_5m:statsBomb360ShotMetrics(e)?.defendersWithin5,shot_360_defenders_within_10m:statsBomb360ShotMetrics(e)?.defendersWithin10,shot_360_nearest_defender_m:statsBomb360ShotMetrics(e)?.nearestDefender,shot_360_nearest_teammate_m:statsBomb360ShotMetrics(e)?.nearestTeammate,shot_360_goalkeeper_distance_m:statsBomb360ShotMetrics(e)?.goalkeeperDistance}))));
  $('exportStatsBombCoachReport')?.addEventListener('click',()=>statsBombDownloadText('statsbomb-'+match.match_id+'-coach-report.txt',statsBombBuildCoachReport(match,events,lineups)));
 }
 async function loadStatsBombCompetitions(){
