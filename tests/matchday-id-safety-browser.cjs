@@ -140,6 +140,32 @@ const assert = require('node:assert/strict');
     assert.deepEqual(training.rawIds, [hostileId, hostileId]);
     assert.equal(training.inlineHandlers, 0, 'saved training actions must not use inline JavaScript');
     assert.equal(training.images, 0, 'hostile training IDs must not create HTML elements');
+    const hostileValue = '<img src=x onerror=window.__storedValueXss=1>';
+    const persistedValues = await page.evaluate(value => {
+      db.developmentPlans = [{
+        id: 'qa-plan', playerId: hostileId, focus: 'Technical', status: 'Active', progress: 20,
+        cornerRatings: { technical: { coach: value, player: value } },
+        skillRatings: { 'First touch': { coach: value, player: value, evidence: value } },
+        ratingHistory: [{ date: '2026-12-12', cornerRatings: { technical: { coach: value, player: value } }, skillRatings: { 'First touch': { coach: value, player: value } } }],
+        reviews: [], playerAssessment: null
+      }];
+      renderDevelopmentPlans();
+      matchdayEvents.splice(0, matchdayEvents.length, { id: 'qa-event', minute: value, type: 'Goal', playerId: hostileId, notes: value });
+      matchdayRatings.splice(0, matchdayRatings.length, { playerId: hostileId, rating: value, notes: value });
+      renderMatchdayLists();
+      db.loadEntries = [{ id: 'qa-load', player: hostileId, date: '2026-12-12', activity: value, duration: value, rpe: value, load: value, minutesPlayed: value, attendance: value, availability: value, notes: value }];
+      db.gps = [{ id: 'qa-gps', player: hostileId, date: '2026-12-12', distance: value, top: value, hsr: value, rpe: value }];
+      renderLoadData(); renderGps();
+      const containers = ['developmentPlans', 'mdEvents', 'mdRatings', 'loadEntries', 'gpsList'];
+      return {
+        images: containers.reduce((n, id) => n + $(id).querySelectorAll('img').length, 0),
+        xss: window.__storedValueXss,
+        escapedText: containers.map(id => $(id).textContent.includes(value))
+      };
+    }, hostileValue);
+    assert.equal(persistedValues.images, 0, 'persisted numeric-looking values must not create HTML elements');
+    assert.equal(persistedValues.xss, undefined, 'persisted rating and workload values must not execute HTML');
+    assert.ok(persistedValues.escapedText.every(Boolean), 'hostile values should remain visible as literal text');
     console.log('Matchday hostile-ID browser tests passed.');
   } finally {
     await browser.close();
