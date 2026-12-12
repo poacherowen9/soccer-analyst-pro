@@ -180,6 +180,18 @@
     };
   }
 
+  function stableStringify(value) {
+    if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
+    if (value && typeof value === 'object') return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + stableStringify(value[key])).join(',') + '}';
+    return JSON.stringify(value);
+  }
+
+  async function sha256Text(value, cryptoProvider = globalThis.crypto) {
+    if (!cryptoProvider?.subtle?.digest) throw new Error('This browser does not support SHA-256 processing signatures.');
+    const digest = await cryptoProvider.subtle.digest('SHA-256', new TextEncoder().encode(String(value)));
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+
   function makeStorageKey(videoSha256, planKey, chunkIndex) {
     return [videoSha256, planKey, chunkIndex].join(':');
   }
@@ -188,7 +200,7 @@
     const {
       video, file, plan, engine, inferFrame, onProgress = () => {},
       signal, isPaused = () => false, waitWhilePaused = async () => {},
-      store, captureFrame = captureVideoFrame, timeoutMs = DEFAULT_TIMEOUT_MS, cryptoProvider = globalThis.crypto, trackingEngine = null, trackingOptions = {}
+      store, captureFrame = captureVideoFrame, timeoutMs = DEFAULT_TIMEOUT_MS, cryptoProvider = globalThis.crypto, trackingEngine = null, trackingOptions = {}, modelVersion = 'unspecified-model', runtimeVersion = 'unspecified-runtime', runnerVersion = 2
     } = options || {};
     if (!video || typeof video.addEventListener !== 'function') throw new TypeError('A browser video element is required.');
     if (!engine || typeof engine.getChunk !== 'function' || typeof engine.remainingChunks !== 'function') throw new TypeError('The video processing planner is required.');
@@ -199,12 +211,14 @@
     if (Math.abs(video.duration - plan.durationSeconds) > 0.25) throw new Error('The loaded video duration does not match the processing plan.');
 
     const videoSha256 = await sha256File(file, cryptoProvider, 4 * 1024 * 1024, signal);
-    const checkpointKey = 'checkpoint:' + videoSha256 + ':' + plan.planKey;
+    const processingSignature = await sha256Text(stableStringify({ runnerVersion, modelVersion, runtimeVersion, trackingEngineVersion: trackingEngine?.version ?? null, trackingOptions }), cryptoProvider);
+    const effectivePlan = { ...plan, basePlanKey: plan.planKey, planKey: plan.planKey + ':' + processingSignature };
+    const checkpointKey = 'checkpoint:' + videoSha256 + ':' + effectivePlan.planKey;
     let checkpoint = await store.get(checkpointKey);
-    if (checkpoint && engine.validateCheckpoint(plan, videoSha256, checkpoint).valid !== true) {
+    if (checkpoint && engine.validateCheckpoint(effectivePlan, videoSha256, checkpoint).valid !== true) {
       throw new Error('Stored checkpoint does not match this video and processing plan.');
     }
-    if (!checkpoint) checkpoint = engine.createCheckpoint(plan, videoSha256, []);
+    if (!checkpoint) checkpoint = engine.createCheckpoint(effectivePlan, videoSha256, []);
     if (trackingEngine && checkpoint.completedChunkIndices.length && (checkpoint.trackingEngineVersion !== trackingEngine.version || !checkpoint.trackingState)) throw new Error('The saved run has no compatible tracking checkpoint. Restart this run to build tracklets from the beginning.');
     if (trackingEngine && checkpoint.trackingEngineVersion && checkpoint.trackingEngineVersion !== trackingEngine.version) throw new Error('The saved tracking checkpoint was created by a different tracker version.');
     let trackingState = trackingEngine ? (checkpoint.trackingState ? trackingEngine.restoreState(checkpoint.trackingState) : trackingEngine.createState()) : null;
@@ -215,8 +229,8 @@
     let lastDecodedTimestampSeconds = Number.isFinite(checkpoint.lastDecodedTimestampSeconds) ? checkpoint.lastDecodedTimestampSeconds : null;
     const completedChunks = new Set(checkpoint.completedChunkIndices);
     for (const index of completedChunks) {
-      const saved = await store.get(makeStorageKey(videoSha256, plan.planKey, index));
-      if (!saved || saved.sampleCount !== engine.getChunk(plan, index).sampleCount) throw new Error('A completed checkpoint chunk is missing or incomplete in local storage: ' + index);
+      const saved = await store.get(makeStorageKey(videoSha256, effectivePlan.planKey, index));
+      if (!saved || saved.sampleCount !== engine.getChunk(effectivePlan, index).sampleCount) throw new Error('A completed checkpoint chunk is missing or incomplete in local storage: ' + index);
       completedSamples += saved.sampleCount;
       uniqueTimestampSamples += Number(saved.uniqueTimestampSampleCount) || saved.sampleCount;
       Object.entries(saved.timestampSourceCounts || {}).forEach(([source, count]) => { timestampSourceCounts[source] = (timestampSourceCounts[source] || 0) + (Number(count) || 0); });
@@ -226,7 +240,7 @@
     }
     onProgress({ status: 'running', completedSamples, totalSamples, completedChunks: completedChunks.size, totalChunks: plan.chunkCount, coverage: totalSamples ? completedSamples / totalSamples : 0 });
 
-    for (const chunkIndex of engine.remainingChunks(plan, checkpoint)) {
+    for (const chunkIndex of engine.remainingChunks(effectivePlan, checkpoint)) {
       throwIfAborted(signal);
       while (isPaused()) {
         onProgress({ status: 'paused', completedSamples, totalSamples, completedChunks: completedChunks.size, totalChunks: plan.chunkCount });
@@ -234,7 +248,7 @@
         throwIfAborted(signal);
       }
 
-      const chunk = engine.getChunk(plan, chunkIndex);
+      const chunk = engine.getChunk(effectivePlan, chunkIndex);
       const observations = [];
       for (const sample of chunk.samples) {
         throwIfAborted(signal);
@@ -290,9 +304,9 @@
       const personDetectionCount = observations.reduce((sum, item) => sum + (item.inference?.detections || []).filter(d => d?.label === 'person').length, 0);
       const ballDetectionCount = observations.reduce((sum, item) => sum + (item.inference?.detections || []).filter(d => d?.label === 'sports ball').length, 0);
       const chunkRecord = {
-        key: makeStorageKey(videoSha256, plan.planKey, chunkIndex),
+        key: makeStorageKey(videoSha256, effectivePlan.planKey, chunkIndex),
         videoSha256,
-        planKey: plan.planKey,
+        planKey: effectivePlan.planKey,
         chunkIndex,
         firstSampleIndex: chunk.firstSampleIndex,
         sampleCount: chunk.sampleCount,
@@ -306,7 +320,7 @@
       await store.put(chunkRecord);
       personDetections += personDetectionCount;
       ballDetections += ballDetectionCount;
-      checkpoint = engine.completeChunk(plan, videoSha256, checkpoint, chunkIndex);
+      checkpoint = engine.completeChunk(effectivePlan, videoSha256, checkpoint, chunkIndex);
       if (trackingEngine) {
         checkpoint.trackingEngineVersion = trackingEngine.version;
         checkpoint.trackingState = trackingState;
@@ -332,7 +346,12 @@
     const result = {
       status: complete ? 'complete' : 'incomplete',
       videoSha256,
-      planKey: plan.planKey,
+      planKey: effectivePlan.planKey,
+      basePlanKey: plan.planKey,
+      processingSignature,
+      modelVersion,
+      runtimeVersion,
+      runnerVersion,
       processedSamples: completedSamples,
       expectedSamples: totalSamples,
       processedFrameCoverage: totalSamples ? completedSamples / totalSamples : 0,
@@ -355,7 +374,7 @@
     return result;
   }
 
-  const api = { seekVideo, waitForPresentedVideoFrame, captureVideoFrame, sha256File, openLocalStore, createIndexedDbStore, makeStorageKey, runVideoAnalysis };
+  const api = { seekVideo, waitForPresentedVideoFrame, captureVideoFrame, sha256File, sha256Text, stableStringify, openLocalStore, createIndexedDbStore, makeStorageKey, runVideoAnalysis };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SoccerVideoAnalysisRunner = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
