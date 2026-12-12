@@ -1984,7 +1984,7 @@ const fs = require('fs');
     for(const [key,value] of [['technical2','7'],['tactical1','7'],['defending1','8'],['physical1','7'],['mental1','8']])await page.locator('#indicator-'+key).selectOption(value);
     await page.locator('#evaluate').click();
     if(!/\d\.\d \/ 10/.test(await page.locator('#overallRating').textContent())||!/6\/12 indicators across 5\/6 domains observed/.test(await page.locator('#methodNote').textContent()))throw new Error('Minimum-evidence provisional rating failed for '+role);
-    if(await page.locator('#radar circle').count()!==6||await page.locator('#radar line').count()<3)throw new Error('Partial radar did not plot observed axes without inventing missing values for '+role);
+    if(await page.locator('#radar circle').count()!==5||await page.locator('#radar line').count()<3)throw new Error('Partial radar did not plot the five observed domains without inventing missing values for '+role);
   }
   await page.locator('#goals').fill('3');
   await page.locator('#evidence-technical1').fill('12:34 — controlled first touch');
