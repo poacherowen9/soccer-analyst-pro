@@ -1572,7 +1572,40 @@ const fs = require('fs');
   const roleAwareAssociationQa=await page.evaluate(async()=>{const box={xmin:30,ymin:10,xmax:42,ymax:40},image='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';window.splDetectionComplete=true;window.splSampledFrames=[{sec:0,image,detections:[{label:'person',role:'goalkeeper',score:.95,box}]},{sec:1,image,detections:[{label:'person',role:'referee',score:.95,box}]}];await associateFrameDetections();return window.splDetectionTracks.map(t=>({role:t.role,observations:t.observations.length}))});
   if(roleAwareAssociationQa.length!==2||roleAwareAssociationQa.some(t=>t.observations!==1)||roleAwareAssociationQa.map(t=>t.role).sort().join(',')!=='goalkeeper,referee')throw new Error('Role-aware association merged incompatible goalkeeper and referee detections: '+JSON.stringify(roleAwareAssociationQa));
 
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('[data-page="video"]').click();
+  const wyscoutBase='https://raw.githubusercontent.com/koenvo/wyscout-soccer-match-event-dataset/main/';
+  await page.route(wyscoutBase+'processed-v2/files/1694390.json',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
+    {id:1,eventId:8,eventName:'Pass',subEventName:'Simple pass',playerId:26010,teamId:4418,matchPeriod:'1H',eventSec:1.25,positions:[{x:50,y:48},{x:47,y:50}],tags:[{id:1801}]},
+    {id:2,eventId:10,eventName:'Shot',subEventName:'Shot',playerId:3682,teamId:4418,matchPeriod:'1H',eventSec:20.5,positions:[{x:91,y:29},{x:0,y:0}],tags:[{id:1801}]},
+    {id:3,eventId:1,eventName:'Duel',subEventName:'Ground defending duel',playerId:83575,teamId:11944,matchPeriod:'1H',eventSec:32.1,positions:[{x:11,y:94},{x:15,y:100}],tags:[{id:1802}]}
+  ])}));
+  await page.route(wyscoutBase+'raw_data/players.json',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
+    {wyId:26010,firstName:'Harun',lastName:'Tekin',shortName:'H. Tekin',role:{name:'Goalkeeper'},passportArea:{name:'Turkey'},foot:'right',birthDate:'1989-06-17'},
+    {wyId:3682,firstName:'Antoine',lastName:'Griezmann',shortName:'A. Griezmann',role:{name:'Forward'},passportArea:{name:'France'},foot:'left',birthDate:'1991-03-21'},
+    {wyId:83575,firstName:'Cristiano',lastName:'Ronaldo',shortName:'C. Ronaldo',role:{name:'Forward'},passportArea:{name:'Portugal'},foot:'right',birthDate:'1985-02-05'}
+  ])}));
+  await page.route(wyscoutBase+'raw_data/teams.json',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
+    {wyId:4418,name:'France',area:{name:'France'}},{wyId:11944,name:'Romania',area:{name:'Romania'}}
+  ])}));
+  await page.route(wyscoutBase+'processed-v2/README.md',route=>route.fulfill({status:200,contentType:'text/markdown',body:'| ID | Label | Date | Source file |\\n|----|-------|------|-------------|\\n|[1694390](files/1694390.json)|France - Romania, 2 - 1|June 10, 2016|matches_European_Championship.json|'}));
+  await page.locator('#loadWyscoutMatch').click();
+  await page.locator('#wyscoutDatasetStatus').getByText('Loaded 3 events').waitFor({timeout:10000});
+  const wyscoutImportQa=await page.evaluate(()=>({
+    status:document.querySelector('#wyscoutDatasetStatus').textContent,
+    summary:document.querySelector('#wyscoutDatasetResults').innerText,
+    eventRows:document.querySelector('#wyscoutEventRows').innerText,
+    stored:JSON.parse(localStorage.getItem('spl-workspace-v1')).wyscoutImports
+  }));
+  if(!wyscoutImportQa.status.includes('France - Romania')||!wyscoutImportQa.summary.includes('France')||!wyscoutImportQa.summary.includes('Romania')||!wyscoutImportQa.summary.includes('H. Tekin')||!wyscoutImportQa.summary.includes('Goalkeeper')||!wyscoutImportQa.eventRows.includes('H. Tekin')||!wyscoutImportQa.stored?.[0]?.events?.[0]?.playerName)throw new Error('Wyscout public match import failed to parse event arrays, match index, or player/team metadata: '+JSON.stringify(wyscoutImportQa));
+  await page.locator('#wyscoutEventSearch').fill('H. Tekin');
+  const wyscoutSearchRows=await page.locator('#wyscoutEventRows').innerText();
+  if(!wyscoutSearchRows.includes('H. Tekin')||wyscoutSearchRows.includes('A. Griezmann'))throw new Error('Wyscout event search did not match enriched player names: '+wyscoutSearchRows);
+  await page.locator('#wyscoutEventSearch').fill('');
+  await page.locator('#removeWyscoutMatch').click();
+  await page.reload({waitUntil:'networkidle'});
+  const removedWyscout=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')).wyscoutImports.length);
+  if(removedWyscout!==0)throw new Error('Removing the Wyscout import did not persist after reload');
+
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if (!saved.players.length || !saved.prospects.length || !saved.matches.length || !saved.events.length || !saved.training.length) {
     throw new Error('One or more records did not survive a page reload');
