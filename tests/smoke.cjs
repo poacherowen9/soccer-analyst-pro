@@ -309,8 +309,8 @@ const fs = require('fs');
     const ours=positions('4-2-3-1').map(([x,y],i)=>({id:'home-'+i,label:i===0?'GK':String(i),side:'ours',x,y}));
     const opp=positions('4-4-2').map(([x,y],i)=>({id:'away-'+i,label:i===0?'GK':'O'+i,side:'opp',x,y:100-y}));
     db.trackingFrames=[
-      {timestamp:0,possessionTeam:'ours',players:[...ours,...opp]},
-      {timestamp:10,possessionTeam:'opp',players:[...ours,...opp]}
+      {timestamp:0,possessionTeam:'ours',possessionSource:'explicit',players:[...ours,...opp]},
+      {timestamp:10,possessionTeam:'opp',possessionSource:'explicit',players:[...ours,...opp]}
     ];
     analyzeTrackingData();
   });
