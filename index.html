@@ -2531,12 +2531,12 @@ let splFullMatchAbortController=null,splFullMatchPaused=false,splFullMatchResume
 function updateFullMatchPlan(){
  const host=$('fullMatchPlanStatus');if(!host)return;
  const file=window.splSourceVideoFile;
- if(!file||!Number.isFinite(vid.duration)||vid.duration<=0){host.textContent='Choose a local video file and wait for metadata to load. Direct URLs and embedded players are not eligible for resumable full-match processing.';$('startFullMatchAnalysis').disabled=true;return}
+ if(!file||!Number.isFinite(vid.duration)||vid.duration<=0||vid.readyState<2){host.textContent='Choose a local video file and wait for metadata to load. Direct URLs and embedded players are not eligible for resumable full-match processing.';$('startFullMatchAnalysis').disabled=true;return}
  const fps=Number($('fullMatchCadence').value)||5,chunkSeconds=Number($('fullMatchChunk').value)||30;
  try{const plan=SoccerVideoProcessingEngine.createPlan({durationSeconds:vid.duration,targetFps:fps,chunkSeconds});const minutes=Math.round(vid.duration/60);host.textContent='Ready: '+fmt(vid.duration)+' video • '+plan.sampleCount.toLocaleString()+' processed timestamps • '+plan.chunkCount.toLocaleString()+' resumable chunks • '+fps+' processed frames/sec. '+(minutes>=80?'A full-length match may take substantial time depending on your device.':'');$('startFullMatchAnalysis').disabled=!!splFullMatchAbortController;$('fullMatchProgress').style.width='0%'}catch(error){host.textContent=error.message;$('startFullMatchAnalysis').disabled=true}
 }
 ['fullMatchCadence','fullMatchChunk'].forEach(id=>$(id).addEventListener('change',updateFullMatchPlan));
-vid.addEventListener('loadedmetadata',updateFullMatchPlan);
+vid.addEventListener('loadedmetadata',updateFullMatchPlan);vid.addEventListener('loadeddata',updateFullMatchPlan);
 function waitForFullMatchResume(){return new Promise(resolve=>{splFullMatchResumeResolver=resolve})}
 async function startFullMatchAnalysis(){
  const file=window.splSourceVideoFile;
