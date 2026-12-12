@@ -76,10 +76,12 @@
     if(!coverage.observed)throw new Error('Rate at least one observed indicator before calculating a match rating.');
     const weights=WEIGHTS[role],available=DOMAINS.filter(k=>ratings[k]!==null),weightTotal=available.reduce((sum,k)=>sum+weights[k],0);
     const effectiveWeights=Object.fromEntries(DOMAINS.map(k=>[k,ratings[k]===null?null:Number((weights[k]/weightTotal).toFixed(6))]));
-    const rating=available.reduce((sum,k)=>sum+ratings[k]*weights[k],0)/weightTotal;
+    const sufficient=coverage.observed>=6&&available.length>=3;
+    const rawRating=available.reduce((sum,k)=>sum+ratings[k]*weights[k],0)/weightTotal;
+    const rating=sufficient?Number(rawRating.toFixed(1)):null;
     const ranked=available.map(k=>({key:k,label:LABELS[k],score:ratings[k],weight:weights[k],baselineWeight:weights[k],effectiveWeight:effectiveWeights[k]})).sort((a,b)=>b.score-a.score);
     const strengthCount=Math.min(2,Math.ceil(ranked.length/2));
-    return {rating:Number(rating.toFixed(1)),ratings,weights:{...weights},effectiveWeights,ranked,strengths:ranked.slice(0,strengthCount),development:ranked.slice(Math.max(strengthCount,ranked.length-2)).reverse(),role,roleLabel:ROLE_LABELS[role],coverage,confidence:'Coverage describes observed indicators, not accuracy or reliability; coach ratings are subjective and not independently verified.'};
+    return {rating, status:sufficient?'provisional':'insufficient_evidence', minimumEvidence:{indicators:6,domains:3}, ratings,weights:{...weights},effectiveWeights,ranked,strengths:ranked.slice(0,strengthCount),development:ranked.slice(Math.max(strengthCount,ranked.length-2)).reverse(),role,roleLabel:ROLE_LABELS[role],coverage,confidence:'A rating is provisional and requires at least 6 of 12 indicators across at least 3 of 6 domains. Coverage describes observed indicators, not accuracy or reliability; coach ratings are subjective and not independently verified.'};
   }
   function evaluate(input){
     if(!input||!WEIGHTS[input.role])throw new Error('Choose a supported playing role.');
@@ -107,7 +109,10 @@
       const keys=DOMAINS.flatMap(k=>INDICATORS[record.role][k].map((_,i)=>k+(i+1)));
       if(Object.entries(record.indicatorEvidence).some(([k,v])=>!keys.includes(k)||typeof v!=='string'||v.length>500))throw new Error('Indicator evidence must contain known indicators and text no longer than 500 characters.');
     }
-    if(!record.evaluation||!Number.isFinite(Number(record.evaluation.rating))||Number(record.evaluation.rating)!==expected.rating)throw new Error('Stored match rating does not match the supplied domain ratings.');
+    if(!record.evaluation)throw new Error('Stored match rating does not match the supplied domain ratings.');
+    if(expected.rating===null){if(record.evaluation.rating!==null||record.evaluation.status!=='insufficient_evidence')throw new Error('Insufficient-evidence records must not contain a numeric match rating.');}
+    else if(!Number.isFinite(Number(record.evaluation.rating))||Number(record.evaluation.rating)!==expected.rating)throw new Error('Stored match rating does not match the supplied domain ratings.');
+    if(expected.status&&record.evaluation.status!==expected.status)throw new Error('Stored evidence status does not match the supplied observations.');
     if(typeof record.opponent!=='string'||!record.opponent.trim()||typeof record.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(record.date))throw new Error('Match details are missing or invalid.');
     const parts=record.date.split('-').map(Number),calendarDate=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));
     if(calendarDate.getUTCFullYear()!==parts[0]||calendarDate.getUTCMonth()!==parts[1]-1||calendarDate.getUTCDate()!==parts[2])throw new Error('Match date is not a valid calendar date.');
