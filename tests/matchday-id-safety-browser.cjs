@@ -142,6 +142,10 @@ const assert = require('node:assert/strict');
     assert.equal(training.images, 0, 'hostile training IDs must not create HTML elements');
     const hostileValue = '<img src=x onerror=window.__storedValueXss=1>';
     const persistedValues = await page.evaluate((value, id) => {
+      if (db.players[0]) db.players[0].name = value;
+      db.tacticalSnapshots = [{ id: 'qa-snapshot', phase: value, formation: value, confidence: value }];
+      db.clips = [{ id: 'qa-clip', start: 0, end: 5, label: value }];
+      renderTacticalSnapshots(); renderClips();
       db.developmentPlans = [{
         id: 'qa-plan', playerId: id, focus: 'Technical', status: 'Active', progress: 20,
         cornerRatings: { technical: { coach: value, player: value } },
@@ -156,7 +160,7 @@ const assert = require('node:assert/strict');
       db.loadEntries = [{ id: 'qa-load', player: id, date: '2026-12-12', activity: value, duration: value, rpe: value, load: value, minutesPlayed: value, attendance: value, availability: value, notes: value }];
       db.gps = [{ id: 'qa-gps', player: id, date: '2026-12-12', distance: value, top: value, hsr: value, rpe: value }];
       renderLoadData(); renderGps();
-      const containers = ['developmentPlans', 'mdEvents', 'mdRatings', 'loadEntries', 'gpsList'];
+      const containers = ['developmentPlans', 'mdEvents', 'mdRatings', 'loadEntries', 'gpsList', 'shapeSnapshots', 'clipList'];
       return {
         images: containers.reduce((n, id) => n + $(id).querySelectorAll('img').length, 0),
         xss: window.__storedValueXss,
