@@ -1680,7 +1680,7 @@ const fs = require('fs');
       {match_id:123,match_date:'2025-01-01',competition:{name:'Test League'},season:{name:'2024/2025'},home_team:{home_team_name:'Home FC'},away_team:{away_team_name:'Away FC'},home_score:2,away_score:1}
     ])});
     if(url.endsWith('/events/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
-      {index:1,minute:2,second:5,type:{name:'Pass'},team:{name:'Home FC'},player:{name:'Home Mid'},pass:{}},
+      {index:1,minute:2,second:5,location:[10,20],type:{name:'Pass'},team:{name:'Home FC'},player:{name:'Home Mid'},pass:{end_location:[25,20],shot_assist:true}},
       {id:'shot-1',index:2,minute:8,second:12,location:[100,40],type:{name:'Shot'},team:{name:'Home FC'},player:{name:'Home Striker'},shot:{statsbomb_xg:0.35,outcome:{name:'Goal'}}},
       {index:3,minute:20,second:1,type:{name:'Pressure'},team:{name:'Away FC'},player:{name:'Away Forward'}},
       {index:4,minute:24,second:10,type:{name:'Pass'},team:{name:'Away FC'},player:{name:'Away Mid'},pass:{outcome:{name:'Incomplete'}}}
@@ -1700,6 +1700,20 @@ const fs = require('fs');
   const statsBombText=await page.locator('#statsBombResults').innerText();
   if(!statsBombText.includes('0.35')||!statsBombText.includes('Home Striker')||!statsBombText.includes('Away Forward')||!statsBombText.includes('4 events')||!statsBombText.includes('StatsBomb 360 shot context')||!statsBombText.includes('1 of 1 shots'))throw new Error('StatsBomb Open Data event analysis failed: '+statsBombText.slice(0,1200));
   if(!(await page.locator('#statsBombShotContext').innerText()).includes('Yellow: shot location'))throw new Error('StatsBomb 360 shot freeze-frame did not render');
+  if(await page.locator('#statsBombShotMap circle').count()!==1)throw new Error('StatsBomb shot map did not plot the match shot');
+  const playerTableText=await page.locator('#statsBombResults').innerText();
+  if(!playerTableText.includes('Progressive passes')||!playerTableText.includes('Key passes'))throw new Error('Expanded player and team metrics were not rendered');
+  const statsBombPlayerDownloadPromise=page.waitForEvent('download');
+  await page.locator('#exportStatsBombPlayers').click();
+  const statsBombPlayerDownload=await statsBombPlayerDownloadPromise;
+  const statsBombPlayerCsv=fs.readFileSync(await statsBombPlayerDownload.path(),'utf8');
+  if(!statsBombPlayerCsv.includes('keyPasses')||!statsBombPlayerCsv.includes('Home Mid')||!statsBombPlayerCsv.includes('progressivePasses'))throw new Error('StatsBomb player CSV export failed');
+  const statsBombEventDownloadPromise=page.waitForEvent('download');
+  await page.locator('#exportStatsBombEvents').click();
+  const statsBombEventDownload=await statsBombEventDownloadPromise;
+  const statsBombEventCsv=fs.readFileSync(await statsBombEventDownload.path(),'utf8');
+  if(!statsBombEventCsv.includes('shot_xg')||!statsBombEventCsv.includes('Home Striker')||!statsBombEventCsv.includes('possession_team'))throw new Error('StatsBomb event CSV export failed');
+
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if (!saved.players.length || !saved.prospects.length || !saved.matches.length || !saved.events.length || !saved.training.length) {
     throw new Error('One or more records did not survive a page reload');
