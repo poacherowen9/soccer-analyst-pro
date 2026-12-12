@@ -214,6 +214,11 @@
           videoSha256,
           coordinateSpace: 'source-video-pixels'
         });
+        if (trackingEngine && Array.isArray(inference?.detections)) {
+          const tracked = trackingEngine.updateState(trackingState, { timestampSeconds: timing.actualTime, detections: inference.detections }, trackingOptions);
+          trackingState = tracked.state;
+          inference = { ...inference, detections: tracked.detections, tracking: { activeTrackletCount: tracked.activeTrackletCount, expiredTrackletCount: tracked.expiredTrackletCount } };
+        }
         observations.push({
           sampleIndex: sample.sampleIndex,
           requestedTimestampSeconds: sample.timestampSeconds,
