@@ -2529,7 +2529,7 @@ $('exportSkillCornerDynamicEvents')?.addEventListener('click',()=>{if(!skillCorn
 $('exportSkillCornerPhases')?.addEventListener('click',()=>{if(!skillCornerDynamicState)return;statsBombDownloadCsv('skillcorner-'+skillCornerDynamicState.match.id+'-phases-of-play.csv',skillCornerDynamicState.phases)});
 $('exportSkillCornerCoachReport')?.addEventListener('click',skillCornerDownloadCoachReport);
 
-let splFullMatchAbortController=null,splFullMatchPaused=false,splFullMatchResumeResolver=null,splFullMatchLastRun=null;
+let splFullMatchAbortController=null,splFullMatchPaused=false,splFullMatchResumeResolver=null,splFullMatchLastRun=null,splFullMatchTrackletAssignments=loadFullMatchTrackletAssignments();
 function updateFullMatchPlan(){
  const host=$('fullMatchPlanStatus');if(!host)return;
  const file=window.splSourceVideoFile;
@@ -2576,6 +2576,7 @@ async function startFullMatchAnalysis(){
   updateFullMatchPlan();
  }
 }
+function loadFullMatchTrackletAssignments(){try{const value=JSON.parse(localStorage.getItem('spl-full-match-tracklet-links-v1')||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch{return{}}}
 function renderFullMatchTrackletTable(tracklets){
  const details=$('fullMatchTrackletDetails'),summary=$('fullMatchTrackletSummary'),host=$('fullMatchTrackletTable');
  host.replaceChildren();
@@ -2584,7 +2585,7 @@ function renderFullMatchTrackletTable(tracklets){
  summary.textContent='Anonymous tracklet metrics ('+list.length+')';
  if(!list.length)return;
  const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;font-size:11px;min-width:760px';
- const headers=['Tracklet','First → last','Observations','Coverage (s)','Mean confidence','Ambiguous','Path (image-% points)','Avg speed (image-%/s)'];
+ const headers=['Tracklet','First → last','Observations','Coverage (s)','Mean confidence','Ambiguous','Path (image-% points)','Avg speed (image-%/s)','Coach-reviewed roster link'];
  const head=document.createElement('thead'),headRow=document.createElement('tr');
  headers.forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='position:sticky;top:0;background:#f3f6fa;text-align:left;padding:7px;border-bottom:1px solid #dce3ed';headRow.appendChild(th)});
  head.appendChild(headRow);table.appendChild(head);
@@ -2601,6 +2602,14 @@ function renderFullMatchTrackletTable(tracklets){
    Number.isFinite(track.averageSpeedPercentPerSecond)?track.averageSpeedPercentPerSecond.toFixed(2):'n/a'
   ];
   values.forEach(value=>{const cell=document.createElement('td');cell.textContent=String(value);cell.style.cssText='padding:7px;border-bottom:1px solid #edf0f4;white-space:nowrap';row.appendChild(cell)});
+  const linkCell=document.createElement('td'),select=document.createElement('select'),saveButton=document.createElement('button'),status=document.createElement('span'),assignmentKey=[splFullMatchLastRun.videoSha256,splFullMatchLastRun.planKey,track.id].join(':');
+  select.style.cssText='max-width:190px;padding:5px;border:1px solid #d8e0ea;border-radius:6px';const unassigned=document.createElement('option');unassigned.value='';unassigned.textContent='Unassigned';select.appendChild(unassigned);
+  (Array.isArray(db.players)?db.players:[]).forEach(player=>{const option=document.createElement('option');option.value=String(player.id);option.textContent=String(player.name||'Unnamed player')+(player.position?' • '+player.position:'');select.appendChild(option)});
+  select.value=splFullMatchTrackletAssignments[assignmentKey]?.playerId||'';
+  saveButton.type='button';saveButton.className='btn';saveButton.textContent='Save link';saveButton.style.cssText='padding:5px 8px;margin-left:5px';
+  status.className='hint';status.style.cssText='display:block;white-space:normal';
+  saveButton.addEventListener('click',()=>{try{if(select.value)splFullMatchTrackletAssignments[assignmentKey]={playerId:select.value,reviewStatus:'coach-confirmed-manual',reviewedAt:new Date().toISOString()};else delete splFullMatchTrackletAssignments[assignmentKey];localStorage.setItem('spl-full-match-tracklet-links-v1',JSON.stringify(splFullMatchTrackletAssignments));status.textContent=select.value?'Saved manual roster link':'Link cleared';}catch(error){status.textContent='Could not save local link: '+error.message}});
+  linkCell.append(select,saveButton,status);row.appendChild(linkCell);
   body.appendChild(row);
  });
  table.appendChild(body);host.appendChild(table);
@@ -2612,7 +2621,7 @@ function exportFullMatchTracklets(){
   source:{fileName:run.sourceFileName,fileSizeBytes:run.sourceFileSize,contentManifestSha256:run.videoSha256},
   processing:{durationSeconds:run.plan.durationSeconds,startSeconds:run.plan.startSeconds,endSeconds:run.plan.endSeconds,samplesPerVideoSecond:run.processedCadenceFps,chunkSeconds:run.plan.chunkSeconds,scheduledSamples:run.expectedSamples,processedSamples:run.processedSamples,uniqueTimestampSamples:run.uniqueTimestampSamples,timestampSourceCounts:run.timestampSourceCounts,duplicateSamplesSkipped:run.duplicateDecodedSamples,sampleScheduleCoverage:run.processedFrameCoverage,completedChunks:run.completedChunkCount,totalChunks:run.chunkCount},
   detections:{genericPersonDetections:run.personDetections,sportsBallDetections:run.ballDetections},
-  tracking:{status:run.trackingStatus,identityStatus:run.identityStatus,trackletCount:run.trackletCount,summary:run.trackingStats,metrics:run.trackletMetrics,tracklets:run.tracklets},
+  tracking:{status:run.trackingStatus,identityStatus:run.identityStatus,trackletCount:run.trackletCount,summary:run.trackingStats,metrics:run.trackletMetrics,tracklets:(run.tracklets||[]).map(track=>({...track,coachAssignment:splFullMatchTrackletAssignments[[run.videoSha256,run.planKey,track.id].join(':')]||null}))},
   interpretationLimits:['Tracklet IDs are anonymous visual segments, not roster identities.','Movement values are screen-space image-percentage units, not metres or GPS-equivalent speed.','The integrated tracker has no camera-motion compensation or appearance embedding in this browser path.','No pass, shot, tackle, interception, pressure or other event totals are confirmed by this report.','This report is not a validated player performance rating.']
  };
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');
