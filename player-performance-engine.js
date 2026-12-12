@@ -18,7 +18,7 @@
     winger:{technical:['Ball control in wide areas','Passing and crossing technique'],tactical:['Positioning to create width','Decisions when receiving'],attacking:['Attacking individual duels','Runs into scoring or crossing areas'],defending:['Pressing opposition build-up','Tracking opposing wide players'],physical:['Acceleration into space','Repeated attacking and recovery runs'],mental:['Communication with teammates','Response after an unsuccessful action']},
     striker:{technical:['First touch under pressure','Finishing technique'],tactical:['Movement to create space','Decisions when linking play'],attacking:['Runs behind the defence','Finishing opportunities'],defending:['Pressing opposition defenders','Screening passing lanes'],physical:['Contesting physical duels','Repeated runs into space'],mental:['Communication with teammates','Response after a missed chance']}
   };
-  function clampScore(value){const n=Number(value);if(!Number.isFinite(n)||n<1||n>10)throw new Error('Each performance domain must be a number from 1 to 10.');return n;}
+  function clampScore(value){if(typeof value!=='number'||!Number.isInteger(value)||value<1||value>10)throw new Error('Each performance domain must be an integer number from 1 to 10.');return value;}
   function evaluateIndicators(role,observations){
     if(!WEIGHTS[role])throw new Error('Choose a supported playing role.');
     if(!observations||typeof observations!=='object'||Array.isArray(observations))throw new Error('Indicator observations must be an object.');
@@ -88,7 +88,7 @@
     if(record.stats!==undefined&&record.stats!==null){
       if(typeof record.stats!=='object'||Array.isArray(record.stats))throw new Error('Match statistics must be an object.');
       const keys=['goals','assists','shotsOnTarget','chancesCreated','passesCompleted','passesAttempted','duelsWon','duelsAttempted','recoveries','interceptions','saves'];
-      keys.forEach(k=>{const v=record.stats[k];if(v!==undefined&&v!==null&&(!Number.isInteger(Number(v))||Number(v)<0))throw new Error('Match statistics must be non-negative whole numbers.');});
+      keys.forEach(k=>{const v=record.stats[k];if(v!==undefined&&v!==null&&(typeof v!=='number'||!Number.isInteger(v)||v<0))throw new Error('Match statistics must be non-negative whole numbers.');});
       if(record.stats.passesCompleted!=null&&record.stats.passesAttempted!=null&&Number(record.stats.passesCompleted)>Number(record.stats.passesAttempted))throw new Error('Completed passes cannot exceed attempted passes.');
       if(record.stats.duelsWon!=null&&record.stats.duelsAttempted!=null&&Number(record.stats.duelsWon)>Number(record.stats.duelsAttempted))throw new Error('Duels won cannot exceed duels attempted.');
     }
