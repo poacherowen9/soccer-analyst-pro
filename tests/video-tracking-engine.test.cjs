@@ -2,6 +2,10 @@
 const assert=require('node:assert/strict');
 const tracker=require('../video-tracking-engine.js');
 const box=(x,y=20)=>({xmin:x,ymin:y,xmax:x+8,ymax:y+18});
+const ballOnly=tracker.updateState(tracker.createState(),{timestampSeconds:0,detections:[{label:'sports ball',score:.9,box:box(40)}]});
+assert.equal(ballOnly.detections.length,1,'ball detections must be preserved for downstream ball analysis');
+assert.equal(ballOnly.detections[0].trackletId,undefined,'sports balls must not receive player tracklet IDs');
+assert.equal(ballOnly.activeTrackletCount,0);
 const state=tracker.createState();
 let frame=tracker.updateState(state,{timestampSeconds:0,detections:[
  {label:'person',score:.95,box:box(10),appearance:[1,0]},
