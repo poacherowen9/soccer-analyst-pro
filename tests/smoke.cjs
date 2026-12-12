@@ -18,14 +18,17 @@ const fs = require('fs');
   }));
   if(!fullMatchWiring.planner||!fullMatchWiring.tracker||!fullMatchWiring.runner||!fullMatchWiring.startDisabled||!fullMatchWiring.exportDisabled||!fullMatchWiring.trackletDetailsHidden)throw new Error('Full-match local analysis modules or safe initial control states did not load: '+JSON.stringify(fullMatchWiring));
   const trackletUi=await page.evaluate(()=>{
+    const originalPlayers=db.players.slice();db.players.push({id:'qa-tracklet-player',name:'QA Tracklet Player',position:'Midfielder'});
     splFullMatchLastRun={videoSha256:'a'.repeat(64),planKey:'qa-tracklet-review'};
     renderFullMatchTrackletTable([{id:'T1',firstTimestampSeconds:2,lastTimestampSeconds:8,observationCount:12,coverageSeconds:6,meanConfidence:.91,ambiguousRate:.08,pathLengthPercent:22.4,averageSpeedPercentPerSecond:3.7}]);
     const row=document.querySelector('#fullMatchTrackletTable tbody tr'),select=row?.querySelector('select'),button=row?.querySelector('button');
-    const result={visible:!document.querySelector('#fullMatchTrackletDetails').hidden,cells:row?.querySelectorAll('td').length,selectLabel:select?.getAttribute('aria-label'),button:button?.textContent};
-    splFullMatchLastRun=null;document.querySelector('#fullMatchTrackletDetails').hidden=true;document.querySelector('#fullMatchTrackletTable').replaceChildren();
-    return result;
+    const visible=!document.querySelector('#fullMatchTrackletDetails').hidden,cells=row?.querySelectorAll('td').length,selectLabel=select?.getAttribute('aria-label'),buttonText=button?.textContent;
+    if(select)select.value='qa-tracklet-player';button?.click();
+    const assignments=JSON.parse(localStorage.getItem('spl-full-match-tracklet-links-v1')||'{}'),saved=assignments[['a'.repeat(64),'qa-tracklet-review','T1'].join(':')];
+    db.players=originalPlayers;localStorage.removeItem('spl-full-match-tracklet-links-v1');splFullMatchTrackletAssignments={};splFullMatchLastRun=null;document.querySelector('#fullMatchTrackletDetails').hidden=true;document.querySelector('#fullMatchTrackletTable').replaceChildren();
+    return {visible,cells,selectLabel,buttonText,savedStatus:saved?.reviewStatus};
   });
-  if(!trackletUi.visible||trackletUi.cells!==9||trackletUi.selectLabel!=='Assign a roster player to anonymous tracklet T1'||trackletUi.button!=='Save link')throw new Error('Coach-reviewed anonymous tracklet table did not render correctly: '+JSON.stringify(trackletUi));
+  if(!trackletUi.visible||trackletUi.cells!==9||trackletUi.selectLabel!=='Assign a roster player to anonymous tracklet T1'||trackletUi.buttonText!=='Save link'||trackletUi.savedStatus!=='coach-confirmed-manual')throw new Error('Coach-reviewed anonymous tracklet table or manual roster link failed: '+JSON.stringify(trackletUi));
   const formationQa=await page.evaluate(()=>{
     const options=Array.from(document.querySelectorAll('#formation option')).map(o=>o.value||o.textContent);
     return {count:options.length,invalid:options.filter(name=>positions(name).length!==11),names:options};
