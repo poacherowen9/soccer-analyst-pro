@@ -2097,7 +2097,7 @@ function skillCornerRenderPlayerComparison(events,options){
  const a=$('skillCornerDynamicPlayerA')?.value||options[0]?.key||'',b=$('skillCornerDynamicPlayerB')?.value||options[1]?.key||options[0]?.key||'';
  if(!a||!b){root.innerHTML='<div class="empty">Not enough identified players for a comparison.</div>';return}
  const A=skillCornerPlayerComparisonStats(events,a),B=skillCornerPlayerComparisonStats(events,b),metrics=[['Off-ball runs','runs'],['Run distance (m)','runDistance'],['Average run speed (m/s)','avgRunSpeed'],['Player possessions','possessions'],['Successful passes','successfulPasses'],['Pass distance (m)','passDistance'],['Passing options','options'],['Dangerous options','dangerousOptions'],['Defensive engagements','engagements'],['Pressures','pressures'],['Line breaks','lineBreaks'],['xThreat total','xThreat'],['Possession EPV total','possessionEPV']];
- const format=(key,value)=>['runDistance','avgRunSpeed','passDistance'].includes(key)?value.toFixed(1):['xThreat','possessionEPV'].includes(key)?value.toFixed(4):String(value);
+ const format=(key,value)=>value===null||value===undefined?'—':['runDistance','avgRunSpeed','passDistance'].includes(key)?value.toFixed(1):['xThreat','possessionEPV'].includes(key)?value.toFixed(4):String(value);
  root.innerHTML='<div class="tablewrap"><table><tr><th>Metric</th><th>'+esc(A.player)+' · '+esc(A.team)+'</th><th>'+esc(B.player)+' · '+esc(B.team)+'</th></tr>'+metrics.map(([label,key])=>'<tr><td>'+label+'</td><td>'+format(key,A[key])+'</td><td>'+format(key,B[key])+'</td></tr>').join('')+'</table></div>';
 }
 function skillCornerRenderDynamicMatch(){
