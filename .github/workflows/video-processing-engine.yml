@@ -7,6 +7,8 @@ on:
       - 'index.html'
       - 'video-processing-engine.js'
       - 'video-analysis-runner.js'
+      - 'video-tracking-engine.js'
+      - 'tests/video-tracking-engine.test.cjs'
       - 'tests/video-processing-engine.test.cjs'
       - 'tests/video-analysis-runner.test.cjs'
       - '.github/workflows/video-processing-engine.yml'
@@ -43,9 +45,13 @@ jobs:
           node --check /tmp/spl-inline.js
           node --check video-processing-engine.js
           node --check video-analysis-runner.js
+          node --check video-tracking-engine.js
+          node --check tests/video-tracking-engine.test.cjs
           node --check tests/video-processing-engine.test.cjs
           node --check tests/video-analysis-runner.test.cjs
       - name: Run full-match processing planner tests
         run: node tests/video-processing-engine.test.cjs
       - name: Run sequential local video runner tests
         run: node tests/video-analysis-runner.test.cjs
+      - name: Run streaming player tracklet tests
+        run: node tests/video-tracking-engine.test.cjs
