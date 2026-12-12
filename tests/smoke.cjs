@@ -1870,6 +1870,15 @@ const fs = require('fs');
   if(!no360Context.includes('No 360 freeze-frame is available')||!(await page.locator('#statsBombResults').innerText()).includes('0 of 1 shots'))throw new Error('StatsBomb match without 360 data did not degrade gracefully');
 
 
+  // Verify workspace hydration across a real document reload, not just storage presence in the current page.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('[data-page="players"]').click();
+  await page.locator('#players').getByText('QA Test Player').waitFor();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
+  if (!saved.players.length || !saved.prospects.length || !saved.matches.length || !saved.events.length || !saved.training.length) {
+    throw new Error('One or more records did not survive a page reload');
+  }
+
   // Backup restore security: reject unsafe identifiers and active URL schemes, safely render hostile text, and preserve the existing workspace on failure.
   await page.locator('[data-page="players"]').click();
   const backupSecurityBaseline=await page.evaluate(()=>{const fixture=blank();fixture.players=[{id:'baseline-player-1',name:'Baseline Player',team:"Men's",position:'Midfielder',year:'Sophomore',number:'8'}];return fixture});
@@ -1917,14 +1926,6 @@ const fs = require('fs');
   const restoredBaseline=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if(restoredBaseline.players[0].name!==backupSecurityBaseline.players[0].name)throw new Error('Valid backup restore failed after security tests');
 
-  // Verify workspace hydration across a real document reload, not just storage presence in the current page.
-  await page.reload({ waitUntil: 'networkidle' });
-  await page.locator('[data-page="players"]').click();
-  await page.locator('#players').getByText('QA Test Player').waitFor();
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
-  if (!saved.players.length || !saved.prospects.length || !saved.matches.length || !saved.events.length || !saved.training.length) {
-    throw new Error('One or more records did not survive a page reload');
-  }
   if (errors.length) throw new Error('Browser errors: ' + errors.join(' | '));
   console.log('PASS: navigation, player CRUD, recruiting contact persistence/counter, match creation, event tagging/timeline, training creation, local persistence, and zero uncaught browser errors.');
   await browser.close();
