@@ -552,19 +552,24 @@ async function estimateCameraMotionShifts(frames){
  for(let frameIndex=1;frameIndex<frames.length;frameIndex++){
   const prev=edges[frameIndex-1],curr=edges[frameIndex];
   if(!prev||!curr||prev.texture<2||curr.texture<2){shifts.push({dxPercent:0,dyPercent:0,confidence:0,cost:Infinity});continue}
-  let best=Infinity,second=Infinity,bestDx=0,bestDy=0;
+  let best=Infinity,bestDx=0,bestDy=0;const candidateCosts=[];
   for(let dy=-7;dy<=7;dy++)for(let dx=-9;dx<=9;dx++){
    let total=0,count=0;
    for(let y=5;y<height-5;y+=2)for(let x=5;x<width-5;x+=2){
     const px=x-dx,py=y-dy;if(px<1||px>=width-1||py<1||py>=height-1)continue;
     total+=Math.abs(curr.edge[y*width+x]-prev.edge[py*width+px]);count++;
    }
-   const cost=count?total/count:Infinity;
-   if(cost<best){second=best;best=cost;bestDx=dx;bestDy=dy}else if(cost<second)second=cost;
+   const cost=count?total/count:Infinity;candidateCosts.push({dx,dy,cost});
+   if(cost<best){best=cost;bestDx=dx;bestDy=dy}
   }
-  const confidence=Number.isFinite(second)?(second-best)/Math.max(second,1):0;
-  if(best>24||confidence<.06)shifts.push({dxPercent:0,dyPercent:0,confidence,cost:best});
-  else shifts.push({dxPercent:bestDx/width*100,dyPercent:bestDy/height*100,confidence,cost:best});
+  // Ignore the neighbouring part of the same cost basin. Confidence must compare
+  // the winning displacement with a genuinely different motion hypothesis.
+  const distinctPeakRadius=2.5;
+  const second=candidateCosts.reduce((value,candidate)=>Math.hypot(candidate.dx-bestDx,candidate.dy-bestDy)>=distinctPeakRadius?Math.min(value,candidate.cost):value,Infinity);
+  const confidence=Number.isFinite(second)?Math.max(0,(second-best)/Math.max(second,1)):0;
+  const peakSeparation=Number.isFinite(second)?distinctPeakRadius:null;
+  if(best>24||confidence<.06)shifts.push({dxPercent:0,dyPercent:0,confidence,cost:best,peakSeparation,accepted:false});
+  else shifts.push({dxPercent:bestDx/width*100,dyPercent:bestDy/height*100,confidence,cost:best,peakSeparation,accepted:true});
  }
  return shifts;
 }
