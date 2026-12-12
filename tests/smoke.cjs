@@ -1264,6 +1264,18 @@ const fs = require('fs');
   });
   if(trackingQa.trackCount!==1||trackingQa.observations!==3||new Set(trackingQa.ids).size!==1||trackingQa.quality.associationEvidenceCount!==2) throw new Error('Two-stage player tracking failed to recover a low-confidence detection or preserve match evidence across three frames: '+JSON.stringify(trackingQa));
 
+  const ballAssociationAmbiguityQa=await page.evaluate(()=>{
+    const sameTrack=trackletAssociationAmbiguity([[.10,.16],[.5,.5]],0,0,.12,.92);
+    const competingTrack=trackletAssociationAmbiguity([[.10,.5],[.14,.5]],0,0,.12,.92);
+    const clear=trackletAssociationAmbiguity([[.10,.5],[.5,.5]],0,0,.12,.92);
+    const movement=summarizeBallTrackMovement({observations:[
+      {timestampSeconds:0,box:{xmin:0,ymin:0,xmax:2,ymax:2},ambiguous:true},
+      {timestampSeconds:1,box:{xmin:6,ymin:0,xmax:8,ymax:2},ambiguous:false}
+    ]});
+    return{sameTrack,competingTrack,clear,movement};
+  });
+  if(!ballAssociationAmbiguityQa.sameTrack.ambiguous||!ballAssociationAmbiguityQa.competingTrack.ambiguous||ballAssociationAmbiguityQa.clear.ambiguous||ballAssociationAmbiguityQa.movement.ambiguousObservationCount!==1||ballAssociationAmbiguityQa.movement.ambiguityRate!==.5)throw new Error('Ball tracking did not flag same-track and competing-track alternatives correctly: '+JSON.stringify(ballAssociationAmbiguityQa));
+
   const ballTraceQa=await page.evaluate(()=>{
     const box=x=>({xmin:x,ymin:48,xmax:x+2,ymax:51});
     const frames=[
