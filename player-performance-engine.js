@@ -31,7 +31,15 @@
   function validateRecord(record){
     if(!record||record.type!=='spl-player-match-performance'||record.version!==1||typeof record.playerName!=='string'||!record.playerName.trim())throw new Error('Invalid player performance record.');
     evaluate({role:record.role,ratings:record.ratings});
-    if(typeof record.opponent!=='string'||typeof record.date!=='string')throw new Error('Match details are missing.');
+    if(typeof record.opponent!=='string'||!record.opponent.trim()||typeof record.date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(record.date)||Number.isNaN(Date.parse(record.date+'T00:00:00Z')))throw new Error('Match details are missing or invalid.');
+    if(record.stats!==undefined&&record.stats!==null){
+      if(typeof record.stats!=='object'||Array.isArray(record.stats))throw new Error('Match statistics must be an object.');
+      const keys=['goals','assists','shotsOnTarget','chancesCreated','passesCompleted','passesAttempted','duelsWon','duelsAttempted','recoveries','interceptions','saves'];
+      keys.forEach(k=>{const v=record.stats[k];if(v!==undefined&&v!==null&&(!Number.isInteger(Number(v))||Number(v)<0))throw new Error('Match statistics must be non-negative whole numbers.');});
+      if(record.stats.passesCompleted!=null&&record.stats.passesAttempted!=null&&Number(record.stats.passesCompleted)>Number(record.stats.passesAttempted))throw new Error('Completed passes cannot exceed attempted passes.');
+      if(record.stats.duelsWon!=null&&record.stats.duelsAttempted!=null&&Number(record.stats.duelsWon)>Number(record.stats.duelsAttempted))throw new Error('Duels won cannot exceed duels attempted.');
+    }
+    if(record.evidenceNotes!==undefined&&typeof record.evidenceNotes!=='string')throw new Error('Evidence notes must be text.');
     return true;
   }
   return {DOMAINS,LABELS,WEIGHTS,ROLE_LABELS,evaluate,statSummary,validateRecord};
