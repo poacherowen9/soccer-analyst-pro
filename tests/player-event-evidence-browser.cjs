@@ -27,7 +27,7 @@ const assert=require('node:assert/strict');
   await page.locator('#playerName').fill('Evidence Player');
   await page.locator('#opponent').fill('Test United');
   await page.locator('#matchDate').fill('2026-12-10');
-  for(const key of ['technical','tactical','attacking','defending','physical','mental']) await page.locator('#score-'+key).selectOption('8');
+  for(const key of ['technical','tactical','attacking','defending','physical','mental']) await page.locator('#indicator-'+key+'1').selectOption('8');
   await page.locator('#evaluate').click();
   const ratingBefore=await page.locator('#overallRating').innerText();
   await page.locator('#eventMatch').selectOption({label:'Evidence FC vs Test United · 2026-12-10'});
