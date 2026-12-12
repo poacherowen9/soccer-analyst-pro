@@ -591,8 +591,8 @@ async function associateFrameDetections(){
  const highThreshold=Number($('detectionThreshold').value)||0.35,lowThreshold=0.1;
  $('detectionStatus').textContent='Estimating background movement between sampled frames before linking players…';
  const cameraShifts=await estimateCameraMotionShifts(frames);
- window.splDetectionCameraShifts=cameraShifts.map((shift,index)=>({frameIndex:index,timestampSeconds:Number(frames[index]?.sec)||0,dxPercent:Number(shift.dxPercent)||0,dyPercent:Number(shift.dyPercent)||0,confidence:Number(shift.confidence)||0,cost:Number.isFinite(shift.cost)?Number(shift.cost):null}));
- const cameraShiftBetween=(from,to)=>{let dx=0,dy=0;for(let i=Math.max(1,from+1);i<=to;i++){dx+=cameraShifts[i]?.dxPercent||0;dy+=cameraShifts[i]?.dyPercent||0}return{dx,dy}};
+ window.splDetectionCameraShifts=cameraShifts.map((shift,index)=>({frameIndex:index,timestampSeconds:Number(frames[index]?.sec)||0,dxPercent:Number(shift.dxPercent)||0,dyPercent:Number(shift.dyPercent)||0,confidence:Number(shift.confidence)||0,accepted:shift.accepted!==false,cost:Number.isFinite(shift.cost)?Number(shift.cost):null}));
+ const cameraShiftBetween=(from,to)=>{let dx=0,dy=0;for(let i=Math.max(1,from+1);i<=to;i++){if(cameraShifts[i]?.accepted!==false){dx+=cameraShifts[i]?.dxPercent||0;dy+=cameraShifts[i]?.dyPercent||0}}return{dx,dy}};
  let active=[],nextId=1;
  const center=b=>({x:(b.xmin+b.xmax)/2,y:(b.ymin+b.ymax)/2});
  const shift=(b,dx,dy)=>({xmin:b.xmin+dx,ymin:b.ymin+dy,xmax:b.xmax+dx,ymax:b.ymax+dy});
@@ -680,7 +680,7 @@ function trackletRelinkCandidates(track,allTracks=window.splDetectionTracks||[])
   if(currentTeam&&otherTeam&&currentTeam!==otherTeam)return null;
   const nextBox=first.boxPercent,nc=center(nextBox),ns=size(nextBox),shifts=window.splDetectionCameraShifts||[];
   let camera={x:0,y:0},cameraSamples=[],cameraExpected=0;
-  if(Number.isFinite(lastFrame)&&Number.isFinite(firstFrame)&&firstFrame>lastFrame){cameraExpected=firstFrame-lastFrame;for(let i=lastFrame+1;i<=firstFrame;i++){const shift=shifts[i];camera.x+=Number(shift?.dxPercent)||0;camera.y+=Number(shift?.dyPercent)||0;if(shift&&Number.isFinite(Number(shift.confidence)))cameraSamples.push(Number(shift.confidence));}}
+  if(Number.isFinite(lastFrame)&&Number.isFinite(firstFrame)&&firstFrame>lastFrame){cameraExpected=firstFrame-lastFrame;for(let i=lastFrame+1;i<=firstFrame;i++){const shift=shifts[i];if(shift&&shift.accepted!==false&&Number.isFinite(Number(shift.confidence))&&Number(shift.confidence)>=.06){camera.x+=Number(shift.dxPercent)||0;camera.y+=Number(shift.dyPercent)||0;cameraSamples.push(Number(shift.confidence));}}}
   const cameraMotionCoverage=cameraExpected?cameraSamples.length/cameraExpected:null,cameraMotionConfidence=cameraSamples.length?cameraSamples.reduce((sum,value)=>sum+value,0)/cameraSamples.length:null,cameraMotionReliable=cameraMotionCoverage!==null&&cameraMotionCoverage>=.8&&cameraMotionConfidence>=.06;
   const predicted={x:c.x+vx*gap+camera.x,y:c.y+vy*gap+camera.y},diag=Math.sqrt((sz.w*sz.w+sz.h*sz.h+ns.w*ns.w+ns.h*ns.h)/2),distance=Math.hypot(predicted.x-nc.x,predicted.y-nc.y)/Math.max(.001,diag),scale=Math.max(sz.w/ns.w,ns.w/sz.w,sz.h/ns.h,ns.h/sz.h);
   if(!Number.isFinite(distance)||!Number.isFinite(scale)||distance>2.5||scale>2.4)return null;
