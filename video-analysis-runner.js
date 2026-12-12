@@ -7,7 +7,6 @@
  */
 (function (root) {
   const DEFAULT_TIMEOUT_MS = 15000;
-  const MAX_FRAME_TIME_DIFFERENCE_SECONDS = 1;
   const STORAGE_DB = 'soccer-performance-lab-local-analysis';
   const STORAGE_VERSION = 1;
   const STORAGE_STORE = 'video-chunks';
@@ -82,6 +81,11 @@
     const signal = options.signal;
     throwIfAborted(signal);
     const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    // requestVideoFrameCallback.mediaTime may identify the preceding decoded frame.
+    // Permit at most one source-frame interval; use 24 fps when the browser exposes no rate.
+    const sourceFrameRate = Number(options.sourceFrameRate ?? video.frameRate);
+    const effectiveFrameRate = Number.isFinite(sourceFrameRate) && sourceFrameRate > 0 ? sourceFrameRate : 24;
+    const frameTimeToleranceSeconds = (1 / effectiveFrameRate) + 0.005;
     const target = Math.min(Math.max(0, timestampSeconds), Math.max(0, video.duration - 0.001));
     const alreadyDecoded = Math.abs(video.currentTime - target) < 0.0005 && video.readyState >= 2;
     if (!alreadyDecoded) {
@@ -98,8 +102,8 @@
     if (video.error) throw new Error('Video decoder reported an error.');
     if (!Number.isFinite(presented.mediaTime) || presented.mediaTime < 0 ||
         presented.mediaTime > video.duration ||
-        Math.abs(presented.mediaTime - Number(video.currentTime)) > MAX_FRAME_TIME_DIFFERENCE_SECONDS) {
-      throw new Error('Presented video frame timestamp does not match the seek position.');
+        Math.abs(presented.mediaTime - target) > frameTimeToleranceSeconds) {
+      throw new Error('Presented video frame timestamp is outside the source-frame tolerance for the requested sample.');
     }
     return { requestedTime: timestampSeconds, actualTime: presented.mediaTime, timestampSource: presented.source, seekPositionSeconds: Number(video.currentTime) };
   }
@@ -268,7 +272,7 @@
           await waitWhilePaused();
           throwIfAborted(signal);
         }
-        const timing = await seekVideo(video, sample.timestampSeconds, { signal, timeoutMs });
+        const timing = await seekVideo(video, sample.timestampSeconds, { signal, timeoutMs, sourceFrameRate: options.sourceFrameRate });
         if (lastDecodedTimestampSeconds !== null && timing.actualTime < lastDecodedTimestampSeconds - 0.0001) {
           throw new Error('Presented video frame timestamps moved backwards.');
         }
