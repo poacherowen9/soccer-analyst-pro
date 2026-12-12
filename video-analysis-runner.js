@@ -369,7 +369,8 @@
       chunkCount: plan.chunkCount,
       completedChunkCount: completedChunks.size,
       identityStatus: 'not_established_by_frame_runner',
-      trackingStatus: trackingEngine ? 'provisional_tracklets_not_roster_identity' : 'not_performed_by_frame_runner'
+      trackingStatus: trackingEngine ? 'provisional_tracklets_not_roster_identity' : 'not_performed_by_frame_runner',
+      performanceRatingStatus: 'insufficient_evidence'
     };
     onProgress(result);
     return result;
