@@ -1644,9 +1644,9 @@ const fs = require('fs');
   const skillBase='https://raw.githubusercontent.com/SkillCorner/opendata/master/data/aggregates/';
   await page.route(skillBase+'*',route=>{
     const url=route.request().url();
-    if(url.includes('physicalaggregates'))return route.fulfill({status:200,contentType:'text/csv',body:'player_name,player_id,team_name,position_group,minutes_full_all,count_match,total_distance_full_all,hsr_distance_full_all,sprint_distance_full_all,sprint_count_full_all,psv99\\nSample Player,1,Test FC,Central Defender,900,10,90000,5000,1000,20,25'});
-    if(url.includes('passingaggregates'))return route.fulfill({status:200,contentType:'text/csv',body:'player_id,position_group,pass_pct_completed,pass_count_attempted_total,pass_count_linebreak_attempted_p30tip\\n1,Central Defender,88.5,500,42'});
-    if(url.includes('obraggregates'))return route.fulfill({status:200,contentType:'text/csv',body:'player_id,position_group,offballrun_count_total\\n1,Central Defender,120'});
+    if(url.includes('physicalaggregates'))return route.fulfill({status:200,contentType:'text/csv',body:'player_name,player_id,team_name,position_group,minutes_full_all,count_match,total_distance_full_all,hsr_distance_full_all,sprint_distance_full_all,sprint_count_full_all,psv99\nSample Player,1,Test FC,Central Defender,900,10,90000,5000,1000,20,25'});
+    if(url.includes('passingaggregates'))return route.fulfill({status:200,contentType:'text/csv',body:'player_id,position_group,pass_pct_completed,pass_count_attempted_total,pass_count_linebreak_attempted_p30tip\n1,Central Defender,88.5,500,42'});
+    if(url.includes('obraggregates'))return route.fulfill({status:200,contentType:'text/csv',body:'player_id,position_group,offballrun_count_total\n1,Central Defender,120'});
     return route.fulfill({status:404,body:'not found'});
   });
   await page.locator('#loadSkillCornerOpenData').click();
