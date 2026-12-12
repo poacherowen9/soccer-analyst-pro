@@ -77,7 +77,12 @@ The Football Image Dataset repository states CC BY 4.0, but the repository's lic
 
 The SoccerTrack v2 project makes a stronger explicit statement that its videos and annotations are CC BY 4.0 and that informed consent was obtained. Preserve the licence evidence and attribution, and do not infer that this licence clears unrelated datasets or user-uploaded match footage.
 
-The app's StatsBomb, SkillCorner and Wyscout references also need source-specific terms review. The app should not imply that an open repository, sample file, or free download automatically permits commercial redistribution or model training.
+The app's StatsBomb, SkillCorner and Wyscout references need source-specific treatment:
+- **StatsBomb Open Data:** the upstream README describes the data as freely available for research projects and genuine interest in football analytics, and asks users to credit StatsBomb and use its logo when publishing, sharing, or distributing research, analysis, or insights. This is not a blanket commercial-product or model-training licence. Keep it out of a commercial product/data redistribution or model-training pipeline unless StatsBomb confirms the intended use in writing.
+- **SkillCorner Open Data:** the repository shows an MIT licence, but its README describes the repository as containing both code and match/season data. Do not assume the code's MIT licence automatically covers every underlying match tracking record, body-pose file, dynamic event, or aggregate. Obtain explicit dataset-use/redistribution terms from SkillCorner or keep the data in a non-redistributed, source-permitted evaluation-only use until clarified. Credit SkillCorner and PySport as requested by the source.
+- **Wyscout event data:** the app currently fetches a processed mirror on GitHub. The upstream research dataset is identified by its paper/figshare collection and CC BY 4.0 terms in the source documentation, but the project should preserve the original dataset citation and attribution, verify the mirror's provenance and exact files, and preferably source future imports from the original Figshare collection rather than treating the mirror itself as the rights holder. CC BY 4.0 requires attribution and does not grant unrelated privacy, publicity, or trademark rights.
+
+The app should not imply that an open repository, sample file, or free download automatically permits commercial redistribution or model training.
 
 ### D. User-uploaded video permissions are not automatically verified
 
