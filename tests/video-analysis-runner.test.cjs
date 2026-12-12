@@ -44,7 +44,7 @@ class FakeVideo extends EventTarget {
     captureFrame: async () => ({ width: 1920, height: 1080 }),
     inferFrame: async (_frame, provenance) => {
       seen.push(provenance);
-      return { detections: [] };
+      return { detections: provenance.sampleIndex === 0 ? [{ label: 'person' }, { label: 'sports ball' }] : [{ label: 'person' }] };
     },
     onProgress: item => progress.push(item)
   };
@@ -54,6 +54,8 @@ class FakeVideo extends EventTarget {
   assert.equal(result.processedSamples, 2);
   assert.equal(result.expectedSamples, 2);
   assert.equal(result.processedFrameCoverage, 1);
+  assert.equal(result.personDetections, 2);
+  assert.equal(result.ballDetections, 1);
   assert.equal(result.identityStatus, 'not_established_by_frame_runner');
   assert.equal(result.trackingStatus, 'not_performed_by_frame_runner');
   assert.deepEqual(seen.map(item => item.sampleIndex), [0, 1]);
@@ -63,6 +65,8 @@ class FakeVideo extends EventTarget {
 
   const repeated = await runner.runVideoAnalysis(options);
   assert.equal(repeated.status, 'complete');
+  assert.equal(repeated.personDetections, 2);
+  assert.equal(repeated.ballDetections, 1);
   assert.equal(seen.length, 2, 'completed chunk must not be processed again on resume');
   console.log('Sequential local video runner tests passed.');
 })().catch(error => {
