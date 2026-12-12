@@ -52,6 +52,31 @@ const assert = require('node:assert/strict');
     assert.equal(await page.evaluate(() => matchdayEvents.length), 0, 'delegated event removal should still work');
     await page.locator('#mdRatings button').click();
     assert.equal(await page.evaluate(() => matchdayRatings.length), 0, 'delegated rating removal should still work');
+    const otherSinks = await page.evaluate(id => {
+      db.boards = [{ id, title: 'Hostile board', markers: [], lines: [], formation: '4-3-3' }];
+      db.gps = [{ id, player: id, date: '2026-12-12', distance: 100, top: 20, hsr: 5, rpe: 7 }];
+      db.loadEntries = [{ id, player: id, date: '2026-12-12', activity: 'Training', duration: 60, rpe: 7, load: 420, minutesPlayed: 0, attendance: 'Present', availability: 'Available', notes: '' }];
+      db.clips = [{ id, start: 0, end: 5, label: 'Hostile clip' }];
+      renderBoards(); renderGps(); renderLoadData(); renderClips();
+      const containers = ['boards', 'gpsList', 'loadEntries', 'clipList'];
+      return {
+        recordIds: containers.map(container => Array.from($(container).querySelectorAll('[data-record-id]')).map(button => button.dataset.recordId)),
+        inlineHandlers: containers.reduce((n, container) => n + Array.from($(container).querySelectorAll('button')).filter(button => button.hasAttribute('onclick')).length, 0),
+        images: containers.reduce((n, container) => n + $(container).querySelectorAll('img').length, 0)
+      };
+    }, hostileId);
+    assert.deepEqual(otherSinks.recordIds, [[hostileId, hostileId, hostileId], [hostileId], [hostileId], [hostileId]]);
+    assert.equal(otherSinks.inlineHandlers, 0, 'board, GPS, workload and clip actions must not use inline JavaScript');
+    assert.equal(otherSinks.images, 0, 'hostile persisted IDs must not create elements in other saved-record views');
+    for (const [selector, expected] of [
+      ['#boards button[data-board-action="delete"]', 0],
+      ['#gpsList button[data-gps-action="delete"]', 0],
+      ['#loadEntries button[data-load-action="delete"]', 0],
+      ['#clipList button[data-clip-action="delete"]', 0]
+    ]) {
+      await page.locator(selector).click();
+      assert.equal(await page.evaluate(key => ({boards:db.boards.length,gps:db.gps.length,loadEntries:db.loadEntries.length,clips:db.clips.length})[key], selector.includes('#boards')?'boards':selector.includes('#gpsList')?'gps':selector.includes('#loadEntries')?'loadEntries':'clips'), expected, selector+' delegated deletion failed');
+    }
     console.log('Matchday hostile-ID browser tests passed.');
   } finally {
     await browser.close();
