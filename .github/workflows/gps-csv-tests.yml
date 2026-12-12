@@ -1,0 +1,38 @@
+name: GPS CSV Import Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'player-performance-engine.js'
+      - 'tests/gps-csv.test.cjs'
+      - '.github/workflows/gps-csv-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'player-performance-engine.js'
+      - 'tests/gps-csv.test.cjs'
+      - '.github/workflows/gps-csv-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gps-csv-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gps-csv:
+    name: Validate GPS CSV parsing and units
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check parser syntax
+        run: node --check player-performance-engine.js
+      - name: Run GPS CSV importer tests
+        run: node tests/gps-csv.test.cjs
