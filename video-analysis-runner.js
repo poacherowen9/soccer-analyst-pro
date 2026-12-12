@@ -66,7 +66,6 @@
         try {
           callbackId = video.requestVideoFrameCallback((_now, metadata) => {
             const mediaTime = Number(metadata?.mediaTime);
-            if (Number.isFinite(mediaTime) && mediaTime < target - 0.35) { request(); return; }
             cleanup();
             resolve({ mediaTime: Number.isFinite(mediaTime) ? mediaTime : Number(video.currentTime), source: 'request-video-frame-callback' });
           });
