@@ -109,7 +109,7 @@
     return { canvas, width, height };
   }
 
-  async function sha256File(file, cryptoProvider = globalThis.crypto, chunkBytes = 4 * 1024 * 1024) {
+  async function sha256File(file, cryptoProvider = globalThis.crypto, chunkBytes = 4 * 1024 * 1024, signal) {
     if (!file || typeof file.slice !== 'function' || !Number.isFinite(file.size) || file.size <= 0) throw new TypeError('A non-empty local video File is required.');
     if (!cryptoProvider?.subtle?.digest) throw new Error('This browser does not support local SHA-256 hashing.');
     if (!Number.isInteger(chunkBytes) || chunkBytes < 65536) throw new RangeError('Hash chunk size must be at least 64 KiB.');
@@ -118,6 +118,7 @@
     // but deliberately is NOT represented as the SHA-256 of the raw whole file.
     const chunkDigests = [];
     for (let offset = 0; offset < file.size; offset += chunkBytes) {
+      throwIfAborted(signal);
       const bytes = await file.slice(offset, Math.min(file.size, offset + chunkBytes)).arrayBuffer();
       const digest = await cryptoProvider.subtle.digest('SHA-256', bytes);
       chunkDigests.push(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join(''));
@@ -197,7 +198,7 @@
     if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error('Wait until video metadata has loaded before processing.');
     if (Math.abs(video.duration - plan.durationSeconds) > 0.25) throw new Error('The loaded video duration does not match the processing plan.');
 
-    const videoSha256 = await sha256File(file, cryptoProvider);
+    const videoSha256 = await sha256File(file, cryptoProvider, 4 * 1024 * 1024, signal);
     const checkpointKey = 'checkpoint:' + videoSha256 + ':' + plan.planKey;
     let checkpoint = await store.get(checkpointKey);
     if (checkpoint && engine.validateCheckpoint(plan, videoSha256, checkpoint).valid !== true) {
