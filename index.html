@@ -718,7 +718,7 @@ function trackletRelinkCandidates(track,allTracks=window.splDetectionTracks||[])
   if(!Number.isFinite(distance)||!Number.isFinite(scale)||distance>2.5||scale>2.4)return null;
   const geometryLooksStrong=distance<.8&&scale<1.4&&gap<=6.5;
   return{id:other.id,gapSeconds:Number(gap.toFixed(2)),predictedCenterDistance:Number(distance.toFixed(3)),boxScaleRatio:Number(scale.toFixed(3)),motionEvidenceSamples:motion.sampleCount,motionModel:motion.method,cameraMotionCoverage:cameraMotionCoverage===null?null:Number(cameraMotionCoverage.toFixed(3)),cameraMotionConfidence:cameraMotionConfidence===null?null:Number(cameraMotionConfidence.toFixed(3)),cameraMotionReliable,cameraMotionStatus:cameraMotionReliable?'reliable camera estimate':cameraMotionCoverage===null?'camera evidence unavailable':'camera estimate uncertain',reviewStrength:geometryLooksStrong&&cameraMotionReliable?'stronger geometric candidate':'weak geometric candidate'};
- }).filter(Boolean).sort((a,b)=>a.predictedCenterDistance-b.predictedCenterDistance).slice(0,3);
+ }).filter(Boolean).sort((a,b)=>a.predictedCenterDistance-b.predictedCenterDistance).slice(0,3).map((candidate,index,list)=>{const runnerUp=list[index===0?1:0]||null,margin=runnerUp?Number((runnerUp.predictedCenterDistance-candidate.predictedCenterDistance).toFixed(3)):null,ratio=runnerUp?candidate.predictedCenterDistance>0?runnerUp.predictedCenterDistance/candidate.predictedCenterDistance:Infinity:null,ambiguous=!!runnerUp&&margin<.2&&ratio<1.25;return{...candidate,candidateAmbiguous:ambiguous,runnerUpDistance:runnerUp?.predictedCenterDistance??null,candidateSeparationMargin:margin,reviewStrength:candidate.reviewStrength==='stronger geometric candidate'&&!ambiguous?candidate.reviewStrength:'weak geometric candidate'}});
 }
 function trackletQualitySummary(track){
  const observations=track.observations||[],times=observations.map(o=>Number(o.timestampSeconds)).filter(Number.isFinite).sort((a,b)=>a-b),meanConfidence=observations.length?observations.reduce((sum,o)=>sum+(Number(o.confidence)||0),0)/observations.length:0;
@@ -760,7 +760,7 @@ function trackletReviewFlags(quality){
  if(quality.maxBoxScaleRatio!==null&&quality.maxBoxScaleRatio!==undefined&&quality.maxBoxScaleRatio>2)flags.push('large box-scale change');
  if(quality.detectorRoleConsistent===false)flags.push('detector role conflict');
  if((quality.identityOverlapTracklets||[]).length)flags.push('same roster player assigned to overlapping tracklets: '+quality.identityOverlapTracklets.join(', '));
- if((quality.relinkCandidates||[]).length)flags.push('possible continuation after gap: '+quality.relinkCandidates.map(c=>c.id+' ('+c.gapSeconds+'s gap, distance '+c.predictedCenterDistance+', '+c.cameraMotionStatus+')').join(', ')+'; coach verification required');
+ if((quality.relinkCandidates||[]).length)flags.push('possible continuation after gap: '+quality.relinkCandidates.map(c=>c.id+' ('+c.gapSeconds+'s gap, distance '+c.predictedCenterDistance+', '+c.cameraMotionStatus+(c.candidateAmbiguous?', competing candidate within '+c.candidateSeparationMargin:'')+')').join(', ')+'; coach verification required'+(quality.relinkCandidates.some(c=>c.candidateAmbiguous)?'; multiple candidates are geometrically indistinguishable, do not auto-merge':''));
  return flags;
 }
 function renderTrackletReview(){
