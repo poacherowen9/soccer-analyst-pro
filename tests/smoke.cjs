@@ -1368,6 +1368,15 @@ const fs = require('fs');
   const importedGps = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).gps.length);
   if (importedGps !== 2) throw new Error('CSV importer did not skip invalid rows or save valid rows correctly');
 
+  // The shared CSV parser must support BOM headers, quoted commas, escaped quotes and embedded newlines.
+  const csvParserQa = await page.evaluate(() => {
+    const rows = parseCsvRows('\\uFEFFplayer,notes\\r\\n"QA, Test Player","Coach said ""press""\\nand recover"\\r\\n');
+    return rows;
+  });
+  if (csvParserQa.length !== 2 || csvParserQa[1][0] !== 'QA, Test Player' || csvParserQa[1][1] !== 'Coach said "press"\\nand recover') {
+    throw new Error('CSV parser failed quoted commas, escaped quotes, BOM or embedded newline handling');
+  }
+
   // An invalid backup must not replace the user's existing workspace.
   await page.locator('#restoreFile').setInputFiles({
     name: 'invalid-backup.json',
