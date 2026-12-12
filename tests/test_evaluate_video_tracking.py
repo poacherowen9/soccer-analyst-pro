@@ -67,6 +67,69 @@ class VideoEvaluationTests(unittest.TestCase):
         self.assertEqual(result["person_tracking"]["fragmentations"], 0)
         self.assertEqual(result["detection"]["person"]["fn"], 1)
 
+    def test_reacquisition_changes_only_with_continuously_annotated_person(self):
+        cases = [
+            ("same tracklet", ["T1", None, "T1"], None, 1, 0),
+            ("changed tracklet", ["T1", None, "T2"], None, 1, 1),
+            ("multiple missed frames", ["T1", None, None, "T2"], None, 1, 1),
+            ("person leaves view", ["T1", None, "T2"], "absent", 0, 0),
+            ("inference failure", ["T1", None, "T2"], "failed", 0, 0),
+        ]
+        for name, tracks, boundary, fragments, changes in cases:
+            with self.subTest(name=name):
+                reference = {"frames": [
+                    {"timestampSeconds": i, "objects": [] if boundary == "absent" and i == 1
+                     else [person("a")]} for i in range(len(tracks))
+                ]}
+                prediction = {"format": "soccer-performance-lab-frame-detections", "version": 1,
+                              "frames": [
+                                  {"timestampSeconds": i,
+                                   "detections": [] if track is None else [detection(track)]}
+                                  for i, track in enumerate(tracks)
+                              ]}
+                if boundary == "failed":
+                    prediction["frames"][1]["detectionError"] = "mock failure"
+                result = evaluator.evaluate(reference, prediction, .5)["person_tracking"]
+                self.assertEqual(result["fragmentations"], fragments)
+                self.assertEqual(result["reacquisition_id_changes"], changes)
+                self.assertEqual(result["identity_switches"], 0)
+
+    def test_reacquisition_after_detection_without_tracklet_id(self):
+        reference, prediction = sample()
+        prediction["frames"][1]["detections"][0]["trackletId"] = None
+        prediction["frames"][2]["detections"].insert(0, detection("T3"))
+        result = evaluator.evaluate(reference, prediction, .5)["person_tracking"]
+        self.assertEqual(result["fragmentations"], 1)
+        self.assertEqual(result["reacquisition_id_changes"], 1)
+        self.assertEqual(result["identity_switches"], 1)
+
+    def test_departure_reentry_and_substitution_do_not_prove_identity(self):
+        reference = {"frames": [
+            {"timestampSeconds": 0, "objects": [person("outgoing")]},
+            {"timestampSeconds": 1, "objects": []},
+            {"timestampSeconds": 2, "objects": [person("outgoing")]},
+            {"timestampSeconds": 3, "objects": [person("incoming")]},
+            {"timestampSeconds": 4, "objects": [person("incoming")]},
+        ]}
+        prediction = {"format": "soccer-performance-lab-frame-detections", "version": 1,
+                      "frames": [
+                          {"timestampSeconds": 0, "detections": [detection("T1")]},
+                          {"timestampSeconds": 1, "detections": []},
+                          {"timestampSeconds": 2, "detections": [detection("T2")]},
+                          {"timestampSeconds": 3, "detections": [detection("T2")]},
+                          {"timestampSeconds": 4, "detections": [detection("T3")]},
+                      ]}
+        result = evaluator.evaluate(reference, prediction, .5)["person_tracking"]
+        self.assertEqual(result["fragmentations"], 0)
+        self.assertEqual(result["reacquisition_id_changes"], 0)
+        self.assertEqual(result["identity_switches"], 1)
+
+    def test_overlapping_detections_cannot_share_a_tracklet_id(self):
+        reference, prediction = sample()
+        prediction["frames"][0]["detections"][1]["trackletId"] = "T1"
+        with self.assertRaisesRegex(ValueError, "unique"):
+            evaluator.evaluate(reference, prediction, .5)
+
     def test_no_track_or_camera_evidence_is_not_perfect(self):
         reference, prediction = sample()
         for frame in prediction["frames"]:
@@ -76,6 +139,7 @@ class VideoEvaluationTests(unittest.TestCase):
         result = evaluator.evaluate(reference, prediction, .5)
         self.assertEqual(result["person_tracking"]["tracklet_id_coverage"], 0)
         self.assertIsNone(result["person_tracking"]["identity_switches"])
+        self.assertIsNone(result["person_tracking"]["reacquisition_id_changes"])
         self.assertIsNone(result["camera_motion"]["mean_translation_error_percent"])
         self.assertEqual(result["camera_motion"]["reference_coverage"], 0)
 
@@ -123,6 +187,9 @@ class VideoEvaluationTests(unittest.TestCase):
             self.assertEqual(output["split"], "test")
             self.assertEqual(output["provenance"]["video_sha256"], "a" * 64)
             self.assertEqual(len(output["input_hashes"]["annotations_sha256"]), 64)
+            self.assertEqual(output["person_tracking"]["identity_switches"], 1)
+            self.assertEqual(output["person_tracking"]["fragmentations"], 1)
+            self.assertEqual(output["person_tracking"]["reacquisition_id_changes"], 1)
             manifest.write_text(json.dumps({"matches": [entry, {**entry, "split": "train"}]}), encoding="utf-8")
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)

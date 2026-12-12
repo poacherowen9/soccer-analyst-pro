@@ -1674,6 +1674,48 @@ const fs = require('fs');
   });
   if(!associationAmbiguityQa.close.ambiguous||associationAmbiguityQa.clear.ambiguous||!associationAmbiguityQa.flags.some(flag=>flag.includes('ambiguous one-to-one association')))throw new Error('Player association ambiguity diagnostics failed: '+JSON.stringify(associationAmbiguityQa));
 
+  const continuityQa=await page.evaluate(async()=>{
+    const image='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+    const person=x=>({label:'person',role:'person',score:.9,box:{xmin:x,ymin:10,xmax:x+10,ymax:30}});
+    const run=async(frames)=>{
+      window.splDetectionComplete=true;
+      window.splSampledFrames=frames.map((frame,sec)=>({sec,image,width:100,height:100,...frame}));
+      await associateFrameDetections();
+      return window.splSampledFrames.map(f=>f.detections.map(d=>d.trackletId));
+    };
+    const missed=await run([{detections:[person(10)]},{detections:[]},{detections:[person(10)]}]);
+    const failed=await run([{detections:[person(10)]},{detections:[],detectionError:'mock failure'},{detections:[person(10)]}]);
+    const longGap=await run([{detections:[person(10)]},...Array.from({length:4},()=>({detections:[]})),{detections:[person(10)]}]);
+    // A replacement or re-entry at the same position is not distinguishable from a missed detection.
+    const replacement=await run([{detections:[person(10)]},{detections:[]},{detections:[person(10)]}]);
+    const ambiguous=await run([{detections:[person(10),person(12)]},{detections:[person(11),person(11)]},{detections:[]},{detections:[person(11),person(11)]},{detections:[],detectionError:'mock failure'},{detections:[person(11)]}]);
+    document.querySelector('#exportDetections').disabled=false;
+    document.querySelector('#exportDetectionsCsv').disabled=false;
+    return {missed,failed,longGap,replacement,ambiguous,quality:window.splDetectionTracks.map(trackletQualitySummary)};
+  });
+  if(continuityQa.missed[0][0]!==continuityQa.missed[2][0]||continuityQa.failed[0][0]!==continuityQa.failed[2][0]||continuityQa.longGap[0][0]===continuityQa.longGap[5][0]||continuityQa.replacement[0][0]!==continuityQa.replacement[2][0])throw new Error('Provisional tracklet gap and inference-failure behavior changed: '+JSON.stringify(continuityQa));
+  if(new Set(continuityQa.ambiguous[1]).size!==2||!continuityQa.quality.some(q=>q.associationAmbiguityCount>0&&q.evidenceGrade==='review recommended'))throw new Error('Competing tracklets were not reported as ambiguous: '+JSON.stringify(continuityQa));
+  const continuityDownloadPromise=page.waitForEvent('download');
+  await page.locator('#exportDetections').click();
+  const continuityDownload=await continuityDownloadPromise,continuityExport=JSON.parse(fs.readFileSync(await continuityDownload.path(),'utf8'));
+  if(continuityExport.frames[4].detectionError!=='mock failure'||!continuityExport.scope.includes('Roster identities are coach-entered')||continuityExport.frames.flatMap(f=>f.detections).some(d=>d.assignedPlayerId!==null||d.assignedPlayerName!==null)||!continuityExport.tracklets.some(t=>t.associationAmbiguityCount>0&&t.evidenceGrade==='review recommended'&&t.reviewFlags.some(f=>f.includes('ambiguous'))))throw new Error('JSON export lost provisional identity or ambiguity evidence: '+JSON.stringify(continuityExport));
+  const continuityCsvPromise=page.waitForEvent('download');
+  await page.locator('#exportDetectionsCsv').click();
+  const continuityCsv=fs.readFileSync(await (await continuityCsvPromise).path(),'utf8');
+  if(!continuityCsv.includes('"motion-geometry"')||!continuityCsv.includes('ambiguous one-to-one association'))throw new Error('CSV export lost association evidence or ambiguity review flags');
+  const os=require('os'),path=require('path'),crypto=require('crypto'),childProcess=require('child_process');
+  const continuityDir=fs.mkdtempSync(path.join(os.tmpdir(),'soccer-continuity-'));
+  try{
+    const reference={frames:continuityExport.frames.map((frame,index)=>({timestampSeconds:frame.timestampSeconds,objects:(index===2||index===4?continuityExport.frames[1].detections:frame.detections).map((d,i)=>({label:'person',id:'reference-'+i,boxPercent:d.boxPercent}))}))};
+    const exportText=JSON.stringify(continuityExport);
+    fs.writeFileSync(path.join(continuityDir,'reference.json'),JSON.stringify(reference));
+    fs.writeFileSync(path.join(continuityDir,'export.json'),exportText);
+    fs.writeFileSync(path.join(continuityDir,'manifest.json'),JSON.stringify({matches:[{match_id:'synthetic',split:'test',annotations:'reference.json',predictions:'export.json',dataset:'synthetic',dataset_revision:'1',rights:'synthetic',annotation_revision:'1',app_revision:'test',video_sha256:'a'.repeat(64)}]}));
+    const evaluator=path.join(__dirname,'..','scripts','evaluate_video_tracking.py');
+    const report=JSON.parse(childProcess.execFileSync('python3',[evaluator,path.join(continuityDir,'manifest.json')],{encoding:'utf8'})).matches[0];
+    if(report.input_hashes.predictions_sha256!==crypto.createHash('sha256').update(exportText).digest('hex')||report.failed_inference_frames_excluded!==1||report.person_tracking.fragmentations!==2||report.person_tracking.reacquisition_id_changes!==0||report.export_metadata.model!==continuityExport.model)throw new Error('Evaluation report did not preserve export provenance or gap metrics: '+JSON.stringify(report));
+  }finally{fs.rmSync(continuityDir,{recursive:true,force:true})}
+
   const roleAwareAssociationQa=await page.evaluate(async()=>{const box={xmin:30,ymin:10,xmax:42,ymax:40},image='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';window.splDetectionComplete=true;window.splSampledFrames=[{sec:0,image,detections:[{label:'person',role:'goalkeeper',score:.95,box}]},{sec:1,image,detections:[{label:'person',role:'referee',score:.95,box}]}];await associateFrameDetections();return window.splDetectionTracks.map(t=>({role:t.role,observations:t.observations.length}))});
   if(roleAwareAssociationQa.length!==2||roleAwareAssociationQa.some(t=>t.observations!==1)||roleAwareAssociationQa.map(t=>t.role).sort().join(',')!=='goalkeeper,referee')throw new Error('Role-aware association merged incompatible goalkeeper and referee detections: '+JSON.stringify(roleAwareAssociationQa));
 
