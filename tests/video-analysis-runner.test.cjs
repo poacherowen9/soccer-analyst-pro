@@ -274,6 +274,12 @@ class FakeVideo extends EventTarget {
     cancelVideoFrameCallback() {}
   }
   await assert.rejects(runner.seekVideo(new MismatchedVideo(10), 5), /outside the source-frame tolerance/);
+  class MissingMediaTimeVideo extends FakeVideo {
+    requestVideoFrameCallback(callback) { queueMicrotask(() => callback(0, {})); return 1; }
+    cancelVideoFrameCallback() {}
+  }
+  const missingMediaTime = await runner.seekVideo(new MissingMediaTimeVideo(10), 5);
+  assert.equal(missingMediaTime.timestampSource, 'video-current-time-fallback', 'missing callback mediaTime must not be mislabeled as frame-callback evidence');
   class OutOfToleranceVideo extends FakeVideo {
     requestVideoFrameCallback(callback) { queueMicrotask(() => callback(0, { mediaTime: 4.5 })); return 1; }
     cancelVideoFrameCallback() {}
