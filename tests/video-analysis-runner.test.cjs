@@ -55,6 +55,7 @@ class FakeVideo extends EventTarget {
   assert.equal(result.processedSamples, 2);
   assert.equal(result.expectedSamples, 2);
   assert.equal(result.processedFrameCoverage, 1);
+  assert.deepEqual(result.timestampSourceCounts, { 'already-decoded-current-time': 1, 'video-current-time-fallback': 1 });
   assert.equal(result.personDetections, 2);
   assert.equal(result.ballDetections, 1);
   assert.equal(result.trackletCount, 1);
@@ -97,6 +98,7 @@ class FakeVideo extends EventTarget {
   assert.equal(lowRateResult.processedSamples, 10);
   assert.equal(lowRateResult.uniqueTimestampSamples, 4);
   assert.equal(lowRateResult.duplicateDecodedSamples, 6);
+  assert.equal(lowRateResult.timestampSourceCounts['request-video-frame-callback'], 9);
   assert.equal(lowRateInferenceCalls, 4, 'duplicate presented frames must not be inferred twice');
 
   console.log('Sequential local video runner tests passed.');
