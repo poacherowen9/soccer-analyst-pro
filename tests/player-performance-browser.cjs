@@ -32,6 +32,10 @@ const fs=require('node:fs/promises');
   await page.locator('#saveEvaluation').click();
   assert.match(await page.locator('#status').innerText(),/Evaluate a match before saving/i,'editing match details must invalidate the previously calculated evaluation');
   assert.equal((await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-player-performance-v1')))).length,1,'stale evaluation must not be saved under changed match details');
+  await page.locator('#downloadRecord').click();
+  assert.match(await page.locator('#status').innerText(),/Evaluate a match first/i,'stale evaluation must not be downloadable after match details change');
+  await page.locator('#printReport').click();
+  assert.match(await page.locator('#status').innerText(),/Evaluate a match before printing/i,'stale evaluation must not be printable after match details change');
   await page.locator('#opponent').fill('QA United');
   await page.locator('#evaluate').click();
 
