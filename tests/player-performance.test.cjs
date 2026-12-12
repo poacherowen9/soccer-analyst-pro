@@ -78,4 +78,8 @@ assert.throws(()=>engine.validateRecord({...indicatorRecord,indicatorEvidence:{t
 assert.throws(()=>engine.validateRecord({...valid,indicatorEvidence:{technical1:'example'}}),/indicator evidence/i);
 assert.throws(()=>engine.validateRecord({...indicatorRecord,ratings:{...partial.ratings,tactical:0}}),/do not match/i);
 assert.throws(()=>engine.validateRecord({...indicatorRecord,evaluation:{rating:10}}),/must not contain a numeric/i);
+assert.throws(()=>engine.validateRecord({...indicatorRecord,evaluation:{...partial,strengths:[]}}),/evaluation details do not match/i);
+assert.throws(()=>engine.validateRecord({...indicatorRecord,evaluation:{...partial,coverage:{...partial.coverage,observed:12}}}),/evaluation details do not match/i);
+assert.throws(()=>engine.validateRecord({...indicatorRecord,evaluation:{...partial,effectiveWeights:{...partial.effectiveWeights,technical:1}}}),/evaluation details do not match/i);
+assert.throws(()=>engine.validateRecord({...valid,evaluation:{...valid.evaluation,strengths:[]}}),/evaluation details do not match/i);
 console.log('Player performance engine tests passed.');
