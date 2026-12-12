@@ -105,6 +105,77 @@ The selected RF-DETR Nano checkpoint is a generic COCO person/sports-ball detect
 
 The project currently has no user-supplied, authorized, manually annotated real match benchmark available. Therefore no real-match validation result can be claimed yet.
 
+## 7a. SoccerTrack v2 v1.2 offline benchmark input
+
+`docs/templates/soccertrack-benchmark-manifest.json` is an intentionally incomplete,
+data-free version 1 template for the existing `scripts/evaluate_video_tracking.py`
+CLI. Fill every null, except `split_override` for the official split, and run
+`python3 scripts/evaluate_video_tracking.py path/to/manifest.json`. Annotation and
+prediction paths must be relative to and contained in the manifest directory.
+Keep the completed manifest, predictions and annotations private when necessary;
+do not include URLs with credentials, tokens, signed links, video or raw frames.
+File identifiers are opaque identifiers, not access URLs.
+
+The official match-level policy is train M1/117092, M3/118575, M4/118576,
+M5/118577, M6/118578 and M8/128058; validation M2/117093 and M10/132877;
+test M7/128057 and M9/132831. A changed assignment requires a nonempty
+`split_override` reason and produces `official_split_comparable: false`.
+Test matches cannot be included in a `tuning` run, even with an override.
+These checks do not prove that earlier tuning did not use test data; freeze the
+model and configuration before accessing the held-out results, and independently
+audit that history. `official_split_comparable` concerns split assignment only,
+not annotation quality or benchmark validity.
+Video fingerprints must use one consistent algorithm throughout the manifest;
+duplicates are rejected even if the declared IDs differ. `sha256` means the
+conventional whole-file digest; `sha256-chunk-manifest-v1` is the browser
+runner's different 4 MiB-slice manifest fingerprint. This check depends on
+honest, correct fingerprints and cannot detect edited clips from the same match.
+
+The model configuration hash is SHA-256 of UTF-8 JSON with sorted keys, compact
+separators and ASCII escaping (`soccertrack_benchmark.canonical_hash`). The
+settings hash must bind the actual complete settings and model artifact selection;
+the tool checks the declared hash and prediction provenance, not the contents of
+an external model or the truth of user-entered declarations. Record a full commit
+SHA and the SHA-256 of each local annotation and prediction file. The prediction
+export must include a `benchmark` object with exactly `dataset_revision`,
+`video_id`, `model_config_sha256`, and `code_commit`, matching the manifest.
+
+The annotation file is **not native GSR or BAS**. It is a separately prepared,
+reviewed `soccertrack-normalized` version 1 JSON object with `dataset_revision`,
+`annotation_revision`, `annotation_id`, `annotation_schema`, `frames`, and
+`events`. Each sampled frame contains `frameIndex`, `timestampSeconds`,
+`coverage: "complete"`, and
+`objects`; each object has `id`, evaluator-compatible `label` and `boxPercent`,
+and `evidence`. Every detection-metric object must be `observed`. Derived and
+interpolated objects, including auxiliary reconstructed ball tracks, are rejected
+as independent detection ground truth. GSR pitch coordinates do not themselves
+establish observed image bounding boxes; use independently reviewed boxes or
+do not run box metrics. No native-file adapter is supplied or validated here.
+Completeness and evidence are declarations that require independent review,
+not facts established by this validator. The legacy generic evaluator format
+does not enforce SoccerTrack policy; use this versioned format for that policy.
+Sampling specifies the first index, count, step and explicit 0- or 1-based
+origin; every declared sample must be present in order. With rational `fps`,
+the timestamp must equal `(frameIndex - frame_index_origin) / fps` within one
+nanosecond. This assumes a constant-rate, first-decoded-frame timebase; variable
+frame rate and unverifiable timestamps are unsupported.
+
+Each optional BAS event contains `position_ms`, `frameIndex`, and `evidence`
+(`observed`, `derived`, or `interpolated`). The normalized position is an
+integer millisecond offset from the first decoded frame of that half; conversion
+uses `floor(position_ms * fps / 1000) + frame_index_origin`, without rounding.
+Events outside the declared video are rejected. This validates metadata only;
+the current evaluator does **not** compute BAS event metrics. Published versions
+and formats have described different BAS offsets; verify the exact authorized
+release and half alignment before normalization instead of assuming equivalence.
+
+For CC BY 4.0, supply a suitable SoccerTrack v2 citation, the dataset source,
+the [license](https://creativecommons.org/licenses/by/4.0/) link, and a
+description of changes (or explicitly state none). The report includes these
+fields, dataset/annotation revisions, source IDs, split, input hashes, settings,
+commit, timebase and dimensions. Synthetic tests validate software only; they
+do not validate a detector, identify footballers, or establish real-match accuracy.
+
 ## 8. Privacy and rights
 
 Only analyze footage the uploader is authorized to process. Keep processing local, do not bypass provider controls, and do not upload video or annotations to external inference/storage services. Treat identifiable player video and roster mappings as sensitive personal data; apply appropriate notices, access restrictions, retention and deletion controls, especially where minors may appear. This engineering protocol is not legal advice or a legal compliance certification.
