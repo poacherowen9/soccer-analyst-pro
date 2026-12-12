@@ -1647,6 +1647,7 @@ const fs = require('fs');
   if(!wyscoutPlayerCsv.includes('passAccuracy')||!wyscoutPlayerCsv.includes('H. Tekin'))throw new Error('Wyscout player summary CSV export failed');
   const initialCompare=await page.evaluate(()=>({a:document.querySelector('#wyscoutCompareA').value,b:document.querySelector('#wyscoutCompareB').value,text:document.querySelector('#wyscoutCompareResult').innerText}));
   if(!initialCompare.a||!initialCompare.b||initialCompare.a===initialCompare.b||!initialCompare.text.toLowerCase().includes('h. tekin')||!initialCompare.text.toLowerCase().includes('a. griezmann'))throw new Error('Wyscout player comparison did not initialize two distinct named profiles: '+JSON.stringify(initialCompare));
+  if(!initialCompare.text.includes('Actions per match')||!initialCompare.text.includes('Passes per match')||!initialCompare.text.includes('Shots per match'))throw new Error('Wyscout player comparison did not normalize event totals per match');
   const directoryInitial=await page.evaluate(()=>({count:document.querySelectorAll('#wyscoutPlayerDirectory tr[data-search]').length,rows:[...document.querySelectorAll('#wyscoutPlayerDirectory tr[data-search]')].map(r=>r.innerText)}));
   if(directoryInitial.count!==3||!directoryInitial.rows.some(r=>r.includes('H. Tekin')))throw new Error('Wyscout player directory did not list the enriched player profiles: '+JSON.stringify(directoryInitial));
   await page.locator('#wyscoutPlayerSearch').fill('Griezmann');
