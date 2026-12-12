@@ -209,14 +209,16 @@
     let trackingState = trackingEngine ? (checkpoint.trackingState ? trackingEngine.restoreState(checkpoint.trackingState) : trackingEngine.createState()) : null;
 
     const totalSamples = plan.sampleCount;
-    let completedSamples = 0, uniqueDecodedFrames = 0, duplicateDecodedSamples = 0, personDetections = 0, ballDetections = 0;
+    let completedSamples = 0, uniqueTimestampSamples = 0, duplicateDecodedSamples = 0, personDetections = 0, ballDetections = 0;
+    const timestampSourceCounts = {};
     let lastDecodedTimestampSeconds = Number.isFinite(checkpoint.lastDecodedTimestampSeconds) ? checkpoint.lastDecodedTimestampSeconds : null;
     const completedChunks = new Set(checkpoint.completedChunkIndices);
     for (const index of completedChunks) {
       const saved = await store.get(makeStorageKey(videoSha256, plan.planKey, index));
       if (!saved || saved.sampleCount !== engine.getChunk(plan, index).sampleCount) throw new Error('A completed checkpoint chunk is missing or incomplete in local storage: ' + index);
       completedSamples += saved.sampleCount;
-      uniqueDecodedFrames += Number(saved.uniqueDecodedFrameCount) || saved.sampleCount;
+      uniqueTimestampSamples += Number(saved.uniqueTimestampSampleCount) || saved.sampleCount;
+      Object.entries(saved.timestampSourceCounts || {}).forEach(([source, count]) => { timestampSourceCounts[source] = (timestampSourceCounts[source] || 0) + (Number(count) || 0); });
       duplicateDecodedSamples += Number(saved.duplicateDecodedSampleCount) || 0;
       personDetections += Number(saved.personDetectionCount) || 0;
       ballDetections += Number(saved.ballDetectionCount) || 0;
@@ -241,6 +243,7 @@
           throwIfAborted(signal);
         }
         const timing = await seekVideo(video, sample.timestampSeconds, { signal, timeoutMs });
+        timestampSourceCounts[timing.timestampSource] = (timestampSourceCounts[timing.timestampSource] || 0) + 1;
         const duplicateDecodedFrame = lastDecodedTimestampSeconds !== null && timing.actualTime <= lastDecodedTimestampSeconds + 0.0001;
         let frame = null, inference = null;
         if (duplicateDecodedFrame) {
@@ -264,7 +267,7 @@
             inference = { ...inference, detections: tracked.detections, tracking: { activeTrackletCount: tracked.activeTrackletCount, expiredTrackletCount: tracked.expiredTrackletCount } };
           }
           lastDecodedTimestampSeconds = timing.actualTime;
-          uniqueDecodedFrames++;
+          uniqueTimestampSamples++;
         }
         observations.push({
           sampleIndex: sample.sampleIndex,
@@ -280,8 +283,9 @@
         onProgress({ status: 'running', completedSamples, totalSamples, completedChunks: completedChunks.size, totalChunks: plan.chunkCount, currentChunk: chunkIndex, currentTimestampSeconds: timing.actualTime, coverage: totalSamples ? completedSamples / totalSamples : 0 });
       }
 
-      const uniqueDecodedFrameCount = observations.filter(item => !item.duplicateDecodedFrame).length;
-      const duplicateDecodedSampleCount = observations.length - uniqueDecodedFrameCount;
+      const uniqueTimestampSampleCount = observations.filter(item => !item.duplicateDecodedFrame).length;
+      const chunkTimestampSourceCounts = observations.reduce((counts, item) => { counts[item.timestampSource] = (counts[item.timestampSource] || 0) + 1; return counts; }, {});
+      const duplicateDecodedSampleCount = observations.length - uniqueTimestampSampleCount;
       const personDetectionCount = observations.reduce((sum, item) => sum + (item.inference?.detections || []).filter(d => d?.label === 'person').length, 0);
       const ballDetectionCount = observations.reduce((sum, item) => sum + (item.inference?.detections || []).filter(d => d?.label === 'sports ball').length, 0);
       const chunkRecord = {
@@ -291,7 +295,8 @@
         chunkIndex,
         firstSampleIndex: chunk.firstSampleIndex,
         sampleCount: chunk.sampleCount,
-        uniqueDecodedFrameCount,
+        uniqueTimestampSampleCount,
+        timestampSourceCounts: chunkTimestampSourceCounts,
         duplicateDecodedSampleCount,
         personDetectionCount,
         ballDetectionCount,
@@ -330,7 +335,8 @@
       processedSamples: completedSamples,
       expectedSamples: totalSamples,
       processedFrameCoverage: totalSamples ? completedSamples / totalSamples : 0,
-      uniqueDecodedFrames,
+      uniqueTimestampSamples,
+      timestampSourceCounts,
       duplicateDecodedSamples,
       personDetections,
       ballDetections,
