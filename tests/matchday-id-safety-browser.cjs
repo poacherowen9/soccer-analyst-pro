@@ -103,7 +103,7 @@ const assert = require('node:assert/strict');
     await page.evaluate(id => {
       db.players = [{ id, team: "Men's", name: 'Report Player', position: 'Midfielder' }];
       db.matches = [{ id, team: "Men's", opponent: 'Report Opponent', date: '2026-12-12', for: 1, against: 0, competition: 'QA' }];
-      db.events = [{ id: 'qa-event', matchId: id, team: 'Our team', player: id, type: 'Pass', outcome: 'Successful', sec: 10, notes: 'QA evidence' }];
+      db.events = [{ id: 'qa-event', matchId: id, team: 'Our team', player: id, type: 'Shot', outcome: 'Saved', sec: 10, shotX: '10%;background:url(javascript:alert(1))', shotY: '50%;color:red', notes: 'QA evidence' }];
       $('reportMatch').innerHTML = '<option value="' + id.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;') + '">QA match</option>';
       $('reportMatch').value = id;
       $('summary').value = '';
@@ -115,6 +115,9 @@ const assert = require('node:assert/strict');
       return button ? { matchId: button.dataset.matchId, playerId: button.dataset.playerId, inline: button.hasAttribute('onclick'), images: $('report').querySelectorAll('img').length } : null;
     });
     assert.deepEqual(reportAction, { matchId: hostileId, playerId: hostileId, inline: false, images: 0 });
+    assert.equal(await page.locator('#report .shot-dot').count(), 0, 'malformed imported shot coordinates must not enter CSS styles');
+    assert.equal(await page.evaluate(() => safeExternalUrl('javascript:alert(1)')), '#', 'non-HTTP source links must be rejected');
+    assert.equal(await page.evaluate(() => safeExternalUrl('https://example.com/source')), 'https://example.com/source', 'ordinary HTTPS source links should remain usable');
     await page.locator('#report button[data-report-action="create-player-plan"]').click();
     assert.equal(await page.locator('#modalTitle').textContent(), 'Create plan from match evidence', 'delegated report action should resolve the intended match and player');
     const training = await page.evaluate(id => {
