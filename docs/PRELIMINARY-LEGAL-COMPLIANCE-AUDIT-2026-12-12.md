@@ -95,9 +95,11 @@ Required product safeguards:
 - Do not train or fine-tune on uploaded footage by default. Any future training use needs a separate, explicit permission path.
 - Before enabling sharing or public reports about identifiable players, assess privacy, image/likeness, consent, safeguarding, retention, and applicable state/country rules, especially for youth players.
 
-### E. Privacy and retention need a user-facing notice
+### E. Privacy and retention need a complete policy
 
 The current README says workspace data is stored in browser local storage and is not automatically synchronized to a hosted application database. The app is a static GitHub Pages site, and local video-file inference is performed in the browser. This reduces server-side collection by the project, but it does **not** mean the entire app is offline or that no data is sent to third parties.
+
+The Video analysis page now contains a footage-rights and privacy notice; the player self-assessment also warns against sensitive information and explains manual sharing. These are partial notices, not an operator-specific privacy policy or a parental-consent process. Confirm the operator and contact method before publishing a policy or contact route; do not invent them.
 
 Observed network/privacy considerations:
 - The app loads its inference library from jsDelivr and model assets from Hugging Face. These hosts can receive ordinary connection metadata such as IP address and request details when assets are fetched.
@@ -106,7 +108,22 @@ Observed network/privacy considerations:
 - The app's local workspace and separate player self-assessment flow use browser-side storage and manual JSON export/import; the app does not provide a shared hosted database. Exported files can contain identifiable player information and must be handled securely by the user.
 - A direct media URL is fetched by the browser from its source host; local-file processing and remote-URL playback/sampling should not be described as identical privacy flows.
 
-Before a public release, add a clear, accessible privacy notice that explains:
+#### Personal-data and retention map (preliminary)
+
+| Data and purpose | Location and boundaries |
+| --- | --- |
+| Roster names and positions; prospect names, school/club, graduation year, contact history and notes; match events, coaching plans and annotations | Main workspace `spl-workspace-v1` in the current origin's browser localStorage, for coaching and recruiting workflows. Free text and imports can contain additional personal or sensitive information; avoid medical and other sensitive data. |
+| GPS/testing values, session exertion and workload, match performance ratings and coach-entered assessments | Main workspace and, for saved player-performance evaluations, separate `spl-player-performance-v1` localStorage. These are user-entered or imported data and assessments, not independently verified measurements. |
+| Player self-assessment name, position, ratings and free text | Form state in the browser and a manually downloaded JSON response; a coach may import it into the workspace. It is not automatically sent to a coach. |
+| Local footage, sampled frames, video URLs, timestamps, labels and detection results | Local files are opened in the browser; selected remote media and embeds contact their providers. Annotations, derived results and exports can identify players even when source video is not saved in the workspace. URLs may themselves contain sensitive access tokens; avoid sharing them. |
+| Public dataset records, including names and birth dates when present | User-triggered GitHub-hosted data requests and workspace imports; public availability does not establish permission for every use or remove privacy obligations. |
+| Backups, reports and other JSON/CSV or media exports | Files downloaded to the device or manually shared are separate copies; workspace deletion does not delete these, the original footage, recipient copies or third-party records. |
+
+Stored data generally persists until removed by the user or browser; there is no defined time-based retention policy. The performance history retains at most 200 entries when saved or imported, but that limit does not remove other copies. Individual workspace deletion is not necessarily a cascading erasure of related records, exports, or the separate performance history. Clear site data for the relevant origin/browser profile to remove browser-stored copies, after preserving any authorized backup; separately delete downloaded files and arrange deletion with recipients where appropriate. Browser caches, device backups and provider-held data require separate consideration. Shared device accounts can expose locally stored data; localStorage is not a confidential multi-user access-control system.
+
+The static site is served by GitHub Pages; GitHub and other contacted hosts may process connection/request information under their own practices. No first-party analytics or telemetry was identified in the reviewed application code, but this is not a guarantee about hosting, provider cookies, browser behavior or future changes. Complete a browser network/storage verification, including provider embeds and caches, before claiming the inventory is exhaustive.
+
+Before broader use, complete a clear, accessible operator-specific privacy policy that explains:
 - What player/user data is entered or generated.
 - What is stored locally, how to clear it, and that browser storage is not a secure team database.
 - Which third parties receive requests when users activate model downloads, data imports, or video embeds.
@@ -118,6 +135,20 @@ Before a public release, add a clear, accessible privacy notice that explains:
 If the service is directed to children or knowingly collects personal information online from children under 13, obtain a COPPA-specific review before launch. The FTC identifies children's images and videos as personal information in covered contexts. A general coach-facing tool used by adults is not automatically child-directed, but identifiable youth-player footage still raises privacy, consent, and safeguarding considerations under other laws and policies.
 
 **Current COPPA timing matters:** the FTC's 2025 amendments became effective June 23, 2025, and the general compliance date was April 22, 2026. This audit is dated December 2026, so a covered operator cannot rely on the former transition period. The FTC's current compliance guide describes notice, verifiable parental consent, parental access/deletion rights, reasonable security, and retention/deletion duties. A simple statement asking for parent permission is not a substitute for the required COPPA process. Do not enable child-directed or knowingly under-13 collection workflows until the actual operator, data flows, consent mechanism, third-party disclosures, and retention practices have been reviewed against the current rule.
+
+#### Youth safeguarding: proposed release workflow
+
+Before any intended youth use, the operator and team should document the purpose and minimum data needed, applicable team/competition rules, authorized access and restricted sharing, and a retention and deletion process covering exports and recipients. Verify participant and parent/guardian permissions where required, record the basis and scope without putting sensitive documents in this public repository, and provide a way to request deletion. Do not publish identifiable footage or reports without appropriate authorization. Escalate safeguarding concerns through an appropriate qualified local channel, not a public issue. These steps do not establish COPPA compliance; covered under-13 collection requires a separately reviewed process.
+
+#### Incident response: minimum operating procedure
+
+Before broader use, the operator must assign a private reporting channel and responsible responder; the repository's [security policy](../SECURITY.md) describes vulnerability reporting but does not establish a privacy contact or notification process. For a suspected exposure:
+
+1. Contain further access or sharing where possible; preserve relevant evidence securely without publishing personal data, footage or credentials.
+2. Record when the incident was discovered, affected systems and data, possible recipients, and actions taken; avoid collecting unnecessary additional data.
+3. Assess risks, including youth data, and promptly obtain legal advice on applicable notification recipients, deadlines and preservation obligations. Do not assume every incident is a reportable breach or that a single jurisdiction's deadline applies.
+4. Notify affected people, institutions, providers or authorities as required through appropriate private channels; document decisions and communications.
+5. Remediate, verify the fix, review deletion of exposed copies where feasible, and record lessons and follow-up. Never promise deletion of copies outside the operator's control.
 
 ### G. School and education-record use may trigger FERPA obligations
 
@@ -164,6 +195,12 @@ Do not label a release "commercially cleared" until the owner has reviewed and c
 - [ ] No non-commercial or unclear-rights dataset is used for commercial model training.
 - [ ] User footage permission and provider terms are addressed in product copy and workflow.
 - [ ] User-facing privacy notice accurately describes local storage and third-party requests.
+- [ ] Confirm operator identity and private contact; complete a network, storage and personal-data inventory, including independent exports and provider requests.
+- [ ] Assign incident-response responsibilities and review applicable breach-notification obligations.
+- [ ] Document and review youth permissions, restricted sharing and deletion workflows; assess COPPA before covered collection.
+- [ ] Review FERPA and contractual requirements before offering school deployment or processing education records.
+- [ ] Test keyboard access, labels, focus, contrast, screen-reader announcements and responsive behavior against the chosen accessibility baseline.
+- [ ] Run current security/privacy regression tests and review unresolved DOM sinks, dependency vulnerabilities and licence notices.
 - [ ] Privacy, consent, retention, and youth-player safeguards are reviewed for the intended markets.
 - [ ] Commercial distribution and any jurisdiction-specific issues are reviewed by qualified counsel.
 
