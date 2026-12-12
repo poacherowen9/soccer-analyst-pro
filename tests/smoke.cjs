@@ -214,6 +214,19 @@ const fs = require('fs');
     return {report};
   });
   if(!movementGapQa.report.toLowerCase().includes('valid movement segments')||!movementGapQa.report.toLowerCase().includes('excluded long gaps')||!movementGapQa.report.includes('2.7 m')||!movementGapQa.report.includes('1 long interval')) throw new Error('Player movement analysis did not exclude long unobserved gaps or disclose the safeguard: '+movementGapQa.report);
+  const unidentifiedMovementQa=await page.evaluate(()=>{
+    const original=db.trackingFrames;
+    db.trackingFrames=[
+      {timestamp:0,players:[{label:'Unidentified A',side:'ours',x:10,y:20},{label:'Unidentified B',side:'ours',x:80,y:20},{id:'stable-1',label:'Stable Player',side:'ours',x:30,y:50}]},
+      {timestamp:1,players:[{label:'Unidentified A',side:'ours',x:12,y:20},{label:'Unidentified B',side:'ours',x:78,y:20},{id:'stable-1',label:'Stable Player',side:'ours',x:32,y:50}]}
+    ];
+    analyzeTrackingData();
+    const report=document.querySelector('#trackingAnalysis').innerText;
+    const heatmap=document.querySelector('#trackingAnalysis svg[aria-label="Our team positional occupancy heat map"]')?.innerText||'';
+    db.trackingFrames=original;analyzeTrackingData();
+    return{report,heatmap};
+  });
+  if(!unidentifiedMovementQa.report.includes('4 positions without stable player IDs')||!unidentifiedMovementQa.report.includes('excluded from individual movement totals')||!unidentifiedMovementQa.report.includes('Stable Player')||unidentifiedMovementQa.report.includes('Unidentified A (undefined)')||!unidentifiedMovementQa.heatmap.includes('4')) throw new Error('Unidentified positions were merged into a false player track or omitted from team occupancy: '+JSON.stringify(unidentifiedMovementQa));
   if (await page.locator('#trackingAnalysis svg[aria-label="Our team positional occupancy heat map"]').count() !== 1 || await page.locator('#trackingAnalysis svg[aria-label="Opponent positional occupancy heat map"]').count() !== 1) throw new Error('Tracking positional occupancy heat maps were not rendered for both teams');
   const tacticalReportQa=await page.locator('#trackingAnalysis').innerText();
   if(!tacticalReportQa.toLowerCase().includes('coach briefing summary')||!tacticalReportQa.toLowerCase().includes('evidence-led coach briefing')||!tacticalReportQa.toLowerCase().includes('possession phase and transitions')||!tacticalReportQa.toLowerCase().includes('team shape across match segments')||!tacticalReportQa.toLowerCase().includes('explicit possession changes')||!tacticalReportQa.toLowerCase().includes('match segment')) throw new Error('Match-level tactical report omitted phase, transition or time-segment analysis: '+tacticalReportQa);
