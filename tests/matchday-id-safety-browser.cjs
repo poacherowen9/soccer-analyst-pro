@@ -275,6 +275,30 @@ const assert = require('node:assert/strict');
     assert.equal(hostileWyscout.images, 0, 'hostile imported Wyscout metadata must not create HTML elements');
     assert.equal(hostileWyscout.inlineHandlers, 0, 'hostile imported Wyscout metadata must not create event handlers');
     assert.ok(hostileWyscout.text.every(Boolean), 'imported Wyscout metadata should remain visible as text');
+    const practiceSvg = await page.evaluate(id => {
+      const hostile = '10" onload="window.__practiceSvgXss=1';
+      const html = professionalPracticeDiagram(['Passing'], 0, {
+        diagramEdits: { 0: { home: [[hostile, 50]], away: [] } },
+        arrowEdits: { 0: { 0: [hostile, 10, 50, 60] } },
+        diagramBallEdits: { 0: [hostile, 30] }
+      }, id);
+      const host = document.createElement('div');
+      host.innerHTML = html;
+      return {
+        handlers: host.querySelectorAll('[onload],[onerror]').length,
+        pathX: host.querySelector('[data-arrow-path-index]')?.getAttribute('data-x1'),
+        playerX: host.querySelector('[data-player-team="home"]')?.getAttribute('cx'),
+        ballX: host.querySelector('[data-ball-marker]')?.getAttribute('cx'),
+        xss: window.__practiceSvgXss,
+        imageCount: host.querySelectorAll('img').length
+      };
+    }, hostileId);
+    assert.equal(practiceSvg.handlers, 0, 'editable practice SVG must not contain injected event handlers');
+    assert.equal(practiceSvg.pathX, '0', 'editable arrow coordinates must be clamped before SVG attributes');
+    assert.equal(practiceSvg.playerX, '0', 'editable player coordinates must be clamped before SVG attributes');
+    assert.equal(practiceSvg.ballX, '0', 'editable ball coordinates must be clamped before SVG attributes');
+    assert.equal(practiceSvg.xss, undefined, 'hostile practice diagram data must not execute');
+    assert.equal(practiceSvg.imageCount, 0, 'hostile diagram IDs must not create HTML elements');
     console.log('Matchday hostile-ID browser tests passed.');
   } finally {
     await browser.close();
