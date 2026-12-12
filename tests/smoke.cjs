@@ -1681,11 +1681,12 @@ const fs = require('fs');
     ])});
     if(url.endsWith('/events/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
       {index:1,minute:2,second:5,type:{name:'Pass'},team:{name:'Home FC'},player:{name:'Home Mid'},pass:{}},
-      {index:2,minute:8,second:12,type:{name:'Shot'},team:{name:'Home FC'},player:{name:'Home Striker'},shot:{statsbomb_xg:0.35,outcome:{name:'Goal'}}},
+      {id:'shot-1',index:2,minute:8,second:12,location:[100,40],type:{name:'Shot'},team:{name:'Home FC'},player:{name:'Home Striker'},shot:{statsbomb_xg:0.35,outcome:{name:'Goal'}}},
       {index:3,minute:20,second:1,type:{name:'Pressure'},team:{name:'Away FC'},player:{name:'Away Forward'}},
       {index:4,minute:24,second:10,type:{name:'Pass'},team:{name:'Away FC'},player:{name:'Away Mid'},pass:{outcome:{name:'Incomplete'}}}
     ])});
     if(url.endsWith('/lineups/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{team_name:'Home FC',lineup:[{player_name:'Home Mid'}]},{team_name:'Away FC',lineup:[{player_name:'Away Mid'}]}])});
+    if(url.endsWith('/three-sixty/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{event_uuid:'shot-1',freeze_frame:[{teammate:true,actor:true,keeper:false,location:[100,40],player:{name:'Home Striker'}},{teammate:false,keeper:true,location:[116,40],player:{name:'Away Keeper'}},{teammate:false,keeper:false,location:[108,30],player:{name:'Away Defender'}}]}])});
     return route.fulfill({status:404,body:'not found'});
   });
   await page.locator('#loadStatsBombCompetitions').click();
@@ -1697,7 +1698,8 @@ const fs = require('fs');
   await page.locator('#loadStatsBombMatch').click();
   await page.waitForFunction(()=>document.querySelector('#statsBombResults')?.innerText.includes('Home FC vs Away FC'));
   const statsBombText=await page.locator('#statsBombResults').innerText();
-  if(!statsBombText.includes('0.35')||!statsBombText.includes('Home Striker')||!statsBombText.includes('Away Forward')||!statsBombText.includes('4 events'))throw new Error('StatsBomb Open Data event analysis failed: '+statsBombText.slice(0,1200));
+  if(!statsBombText.includes('0.35')||!statsBombText.includes('Home Striker')||!statsBombText.includes('Away Forward')||!statsBombText.includes('4 events')||!statsBombText.includes('StatsBomb 360 shot context')||!statsBombText.includes('1 of 1 shots'))throw new Error('StatsBomb Open Data event analysis failed: '+statsBombText.slice(0,1200));
+  if(!(await page.locator('#statsBombShotContext').innerText()).includes('Yellow: shot location'))throw new Error('StatsBomb 360 shot freeze-frame did not render');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if (!saved.players.length || !saved.prospects.length || !saved.matches.length || !saved.events.length || !saved.training.length) {
     throw new Error('One or more records did not survive a page reload');
