@@ -67,7 +67,7 @@
           callbackId = video.requestVideoFrameCallback((_now, metadata) => {
             const mediaTime = Number(metadata?.mediaTime);
             cleanup();
-            resolve({ mediaTime: Number.isFinite(mediaTime) ? mediaTime : Number(video.currentTime), source: 'request-video-frame-callback' });
+            resolve({ mediaTime: Number.isFinite(mediaTime) ? mediaTime : Number(video.currentTime), source: Number.isFinite(mediaTime) ? 'request-video-frame-callback' : 'video-current-time-fallback' });
           });
         } catch (error) { cleanup(); reject(error); }
       };
