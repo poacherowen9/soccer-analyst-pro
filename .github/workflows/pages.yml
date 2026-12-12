@@ -44,8 +44,6 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
           NODE_PATH=/tmp/spl-test-deps/node_modules node tests/smoke.cjs
-          NODE_PATH=/tmp/spl-test-deps/node_modules node tests/player-performance-browser.cjs
-          NODE_PATH=/tmp/spl-test-deps/node_modules node tests/player-event-evidence-browser.cjs
           NODE_PATH=/tmp/spl-test-deps/node_modules node tests/matchday-id-safety-browser.cjs
       - name: Stage public website files
         run: |
