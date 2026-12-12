@@ -76,7 +76,7 @@ const assert = require('node:assert/strict');
       ['#loadEntries button[data-load-action="delete"]', 0],
       ['#clipList button[data-clip-action="delete"]', 0]
     ]) {
-      if (selector.includes('#gpsList') || selector.includes('#loadEntries')) page.once('dialog', dialog => dialog.accept());
+      if (!selector.includes('#clipList')) page.once('dialog', dialog => dialog.accept());
       await page.locator(selector).dispatchEvent('click');
       assert.equal(await page.evaluate(key => ({boards:db.boards.length,gps:db.gps.length,loadEntries:db.loadEntries.length,clips:db.clips.length})[key], selector.includes('#boards')?'boards':selector.includes('#gpsList')?'gps':selector.includes('#loadEntries')?'loadEntries':'clips'), expected, selector+' delegated deletion failed');
     }
