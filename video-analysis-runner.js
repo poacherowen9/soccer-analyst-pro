@@ -208,6 +208,51 @@
     return [videoSha256, planKey, chunkIndex].join(':');
   }
 
+  function validateStoredChunk(record, chunk, videoSha256, plan, videoDuration, sourceFrameRate, previousTime) {
+    const invalid = () => { throw new Error('Stored checkpoint chunk ' + chunk.chunkIndex + ' is corrupt or incompatible. Restart or recover this run.'); };
+    if (!record || record.key !== makeStorageKey(videoSha256, plan.planKey, chunk.chunkIndex) ||
+        record.videoSha256 !== videoSha256 || record.planKey !== plan.planKey ||
+        record.chunkIndex !== chunk.chunkIndex || record.firstSampleIndex !== chunk.firstSampleIndex ||
+        record.sampleCount !== chunk.sampleCount || !Array.isArray(record.observations) ||
+        record.observations.length !== chunk.sampleCount) invalid();
+
+    const counts = { uniqueTimestampSampleCount: 0, duplicateDecodedSampleCount: 0, personDetectionCount: 0, ballDetectionCount: 0 };
+    const sources = {};
+    for (let i = 0; i < chunk.sampleCount; i++) {
+      const observation = record.observations[i], sample = chunk.samples[i];
+      if (!observation || observation.sampleIndex !== sample.sampleIndex ||
+          observation.requestedTimestampSeconds !== sample.timestampSeconds ||
+          typeof observation.decodedTimestampSeconds !== 'number' || !Number.isFinite(observation.decodedTimestampSeconds) ||
+          observation.decodedTimestampSeconds < 0 || observation.decodedTimestampSeconds > videoDuration ||
+          !['already-decoded-current-time', 'video-current-time-fallback', 'request-video-frame-callback'].includes(observation.timestampSource) ||
+          typeof observation.duplicateDecodedFrame !== 'boolean') invalid();
+      const target = Math.min(Math.max(0, sample.timestampSeconds), Math.max(0, videoDuration - 0.001));
+      if (Math.abs(observation.decodedTimestampSeconds - target) > 1 / sourceFrameRate + 0.005 ||
+          (previousTime !== null && observation.decodedTimestampSeconds < previousTime - 0.0001)) invalid();
+      const duplicate = previousTime !== null && observation.decodedTimestampSeconds <= previousTime + 0.0001;
+      if (observation.duplicateDecodedFrame !== duplicate) invalid();
+      const inference = observation.inference;
+      if (inference !== null && (typeof inference !== 'object' || Array.isArray(inference))) invalid();
+      const detections = inference?.detections;
+      if (detections !== undefined && !Array.isArray(detections)) invalid();
+      if (duplicate && (inference?.skippedReason !== 'duplicate-presented-frame-timestamp' || !Array.isArray(detections) || detections.length)) invalid();
+      if (duplicate) counts.duplicateDecodedSampleCount++;
+      else { counts.uniqueTimestampSampleCount++; previousTime = observation.decodedTimestampSeconds; }
+      sources[observation.timestampSource] = (sources[observation.timestampSource] || 0) + 1;
+      for (const detection of detections || []) {
+        if (detection?.label === 'person') counts.personDetectionCount++;
+        if (detection?.label === 'sports ball') counts.ballDetectionCount++;
+      }
+    }
+    for (const [field, count] of Object.entries(counts)) {
+      if (record[field] !== undefined && record[field] !== count) invalid();
+    }
+    if (record.timestampSourceCounts !== undefined &&
+        (!record.timestampSourceCounts || typeof record.timestampSourceCounts !== 'object' ||
+         Array.isArray(record.timestampSourceCounts) || stableStringify(record.timestampSourceCounts) !== stableStringify(sources))) invalid();
+    return { counts, sources, previousTime };
+  }
+
   async function runVideoAnalysis(options) {
     const {
       video, file, plan, engine, inferFrame, onProgress = () => {},
@@ -245,16 +290,20 @@
     const timestampSourceCounts = {};
     let lastDecodedTimestampSeconds = Number.isFinite(checkpoint.lastDecodedTimestampSeconds) ? checkpoint.lastDecodedTimestampSeconds : null;
     const completedChunks = new Set(checkpoint.completedChunkIndices);
-    for (const index of completedChunks) {
+    if (completedChunks.size !== checkpoint.completedChunkIndices.length) throw new Error('Stored checkpoint contains duplicate chunks. Restart or recover this run.');
+    let restoredLastTime = null;
+    for (const index of orderedCompleted) {
       const saved = await store.get(makeStorageKey(videoSha256, effectivePlan.planKey, index));
-      if (!saved || saved.sampleCount !== engine.getChunk(effectivePlan, index).sampleCount) throw new Error('A completed checkpoint chunk is missing or incomplete in local storage: ' + index);
+      const validated = validateStoredChunk(saved, engine.getChunk(effectivePlan, index), videoSha256, effectivePlan, video.duration, sourceFrameRate, restoredLastTime);
+      restoredLastTime = validated.previousTime;
       completedSamples += saved.sampleCount;
-      uniqueTimestampSamples += Number.isFinite(saved.uniqueTimestampSampleCount) ? saved.uniqueTimestampSampleCount : saved.sampleCount;
-      Object.entries(saved.timestampSourceCounts || {}).forEach(([source, count]) => { timestampSourceCounts[source] = (timestampSourceCounts[source] || 0) + (Number(count) || 0); });
-      duplicateDecodedSamples += Number(saved.duplicateDecodedSampleCount) || 0;
-      personDetections += Number(saved.personDetectionCount) || 0;
-      ballDetections += Number(saved.ballDetectionCount) || 0;
+      uniqueTimestampSamples += validated.counts.uniqueTimestampSampleCount;
+      Object.entries(validated.sources).forEach(([source, count]) => { timestampSourceCounts[source] = (timestampSourceCounts[source] || 0) + count; });
+      duplicateDecodedSamples += validated.counts.duplicateDecodedSampleCount;
+      personDetections += validated.counts.personDetectionCount;
+      ballDetections += validated.counts.ballDetectionCount;
     }
+    if (completedChunks.size && restoredLastTime !== lastDecodedTimestampSeconds) throw new Error('Stored checkpoint timestamp does not match its chunks. Restart or recover this run.');
     onProgress({ status: 'running', completedSamples, totalSamples, completedChunks: completedChunks.size, totalChunks: plan.chunkCount, coverage: totalSamples ? completedSamples / totalSamples : 0 });
 
     for (const chunkIndex of engine.remainingChunks(effectivePlan, checkpoint)) {

@@ -221,6 +221,65 @@ class FakeVideo extends EventTarget {
   await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /missing its last decoded timestamp/);
   persistentRecords.set(checkpointEntry[0], originalCheckpoint);
 
+  const firstChunkEntry = [...persistentRecords.entries()].find(([, record]) => record.chunkIndex === 0);
+  const originalChunk = structuredClone(firstChunkEntry[1]);
+  const resumeOptions = { ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined };
+  const corruptions = [
+    ['key', chunk => { chunk.key += 'x'; }],
+    ['video fingerprint', chunk => { chunk.videoSha256 = 'f'.repeat(64); }],
+    ['plan key', chunk => { chunk.planKey += 'x'; }],
+    ['chunk index', chunk => { chunk.chunkIndex = 1; }],
+    ['first sample', chunk => { chunk.firstSampleIndex = 1; }],
+    ['sample count', chunk => { chunk.sampleCount++; }],
+    ['observation length', chunk => { chunk.observations.pop(); }],
+    ['sample index', chunk => { chunk.observations[0].sampleIndex = 2; }],
+    ['requested timestamp', chunk => { chunk.observations[0].requestedTimestampSeconds = .25; }],
+    ['decoded timestamp', chunk => { chunk.observations[0].decodedTimestampSeconds = NaN; }],
+    ['timestamp drift', chunk => { chunk.observations[1].decodedTimestampSeconds = 1.5; }],
+    ['timestamp source', chunk => { chunk.observations[0].timestampSource = 'unknown'; }],
+    ['duplicate marker', chunk => { chunk.observations[1].duplicateDecodedFrame = true; }],
+    ['detection shape', chunk => { chunk.observations[0].inference.detections = 'person'; }],
+    ['unique count', chunk => { chunk.uniqueTimestampSampleCount--; }],
+    ['duplicate count', chunk => { chunk.duplicateDecodedSampleCount++; }],
+    ['person count', chunk => { chunk.personDetectionCount++; }],
+    ['ball count', chunk => { chunk.ballDetectionCount++; }],
+    ['source counts', chunk => { chunk.timestampSourceCounts['video-current-time-fallback']++; }]
+  ];
+  for (const [description, corrupt] of corruptions) {
+    const changed = structuredClone(originalChunk);
+    corrupt(changed);
+    persistentRecords.set(firstChunkEntry[0], changed);
+    await assert.rejects(runner.runVideoAnalysis(resumeOptions), /chunk 0 is corrupt or incompatible/, description);
+  }
+  persistentRecords.set(firstChunkEntry[0], originalChunk);
+  persistentRecords.set(checkpointEntry[0], { ...originalCheckpoint, lastDecodedTimestampSeconds: 10 });
+  await assert.rejects(runner.runVideoAnalysis(resumeOptions), /timestamp does not match/);
+  persistentRecords.set(checkpointEntry[0], originalCheckpoint);
+  const legacyChunk = structuredClone(originalChunk);
+  delete legacyChunk.uniqueTimestampSampleCount;
+  delete legacyChunk.duplicateDecodedSampleCount;
+  delete legacyChunk.personDetectionCount;
+  delete legacyChunk.ballDetectionCount;
+  delete legacyChunk.timestampSourceCounts;
+  persistentRecords.set(firstChunkEntry[0], legacyChunk);
+  const legacyResult = await runner.runVideoAnalysis(resumeOptions);
+  assert.equal(legacyResult.personDetections, 12, 'missing legacy aggregates are reconstructed from observations');
+  persistentRecords.set(firstChunkEntry[0], originalChunk);
+
+  const durationRecords = new Map();
+  const durationStore = {
+    async get(key) { return durationRecords.get(key) || null; },
+    async put(record) { durationRecords.set(record.key, structuredClone(record)); }
+  };
+  const durationOptions = {
+    video: new FakeVideo(1.8), file, plan: planner.createPlan({ durationSeconds: 2, targetFps: 10, chunkSeconds: 5 }),
+    engine: planner, store: durationStore, cryptoProvider: webcrypto,
+    captureFrame: async () => ({ width: 640, height: 360 }), inferFrame: async () => ({ detections: [] })
+  };
+  await runner.runVideoAnalysis(durationOptions);
+  const durationResumed = await runner.runVideoAnalysis({ ...durationOptions, video: new FakeVideo(1.8) });
+  assert.equal(durationResumed.processedSamples, 20, 'resume validates against the video duration used for seeking');
+
   class BoundaryVideo extends FakeVideo {
     constructor(duration) { super(duration); this.frameRate = 2; }
     requestVideoFrameCallback(callback) {
