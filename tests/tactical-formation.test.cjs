@@ -135,4 +135,41 @@ const roundedThreshold=estimateMatchShape({teamId:'home',frames:Array.from({leng
 assert.equal(roundedThreshold.formations.inPossession.dominantShapeFrameShare,.6);
 assert.equal(roundedThreshold.formations.inPossession.status,'ambiguous');
 
+const poorLabels=estimateMatchShape({teamId:'home',opponentTeamId:'away',frames:[
+  frame(0),frame(1),frame(2),frame(3,null),{...frame(4),possessionTeamId:undefined},
+  (({possessionTeamId,...rest})=>rest)(frame(5)),frame(6,'other'),frame(7,''),null,'bad',[],frame(8,null)
+]});
+assert.equal(poorLabels.formations.inPossession.phaseFrameCoverage,1);
+assert.equal(poorLabels.formations.inPossession.shape,'4-3-3');
+assert.equal(poorLabels.evidence.inputFrames,12);
+assert.equal(poorLabels.evidence.knownPhaseFrames,3);
+assert.equal(poorLabels.evidence.unknownPhaseFrames,9);
+assert.equal(poorLabels.evidence.missingPossessionFrames,4);
+assert.equal(poorLabels.evidence.invalidPossessionFrames,5);
+assert.equal(poorLabels.evidence.malformedFrames,3);
+assert.equal(poorLabels.evidence.phaseClassificationCoverage,.25);
+assert.equal(poorLabels.evidence.phaseClassificationWarning,'low_phase_classification_coverage');
+assert.equal(poorLabels.frames[8].reason,'malformed_frame');
+const malformedGap=estimateMatchShape({teamId:'home',opponentTeamId:'away',frames:[frame(0),null,frame(1,'away')]});
+assert.deepEqual(malformedGap.transitions,[]);
+assert.equal(malformedGap.evidence.knownPhaseFrames,2);
+assert.equal(malformedGap.evidence.unknownPhaseFrames,1);
+const classificationBoundary=estimateMatchShape({teamId:'home',frames:[frame(0),frame(1),frame(2,null),frame(3,'invalid')]});
+assert.equal(classificationBoundary.evidence.phaseClassificationCoverage,.5);
+assert.equal(classificationBoundary.evidence.phaseClassificationWarning,null);
+const belowClassificationBoundary=estimateMatchShape({teamId:'home',frames:[frame(0),frame(1,null),frame(2,'invalid')]});
+assert.equal(belowClassificationBoundary.evidence.phaseClassificationWarning,'low_phase_classification_coverage');
+const bothTeams=estimateMatchShape({teamId:'home',opponentTeamId:'away',frames:[frame(0),frame(1,'away')]});
+assert.equal(bothTeams.evidence.knownPhaseFrames,2);
+assert.equal(bothTeams.evidence.phaseClassificationCoverage,1);
+const missingOpponent=estimateMatchShape({teamId:'home',frames:[frame(0,'away')]});
+assert.equal(missingOpponent.evidence.invalidPossessionFrames,1);
+assert.throws(()=>estimateMatchShape({teamId:'home',frames:[{possessionTeamId:'home'}]}),/Invalid frames encountered: 1/);
+const emptyClassification=estimateMatchShape({teamId:'home',frames:[]});
+assert.equal(emptyClassification.evidence.phaseClassificationCoverage,0);
+assert.equal(emptyClassification.evidence.phaseClassificationWarning,'low_phase_classification_coverage');
+const holes=estimateMatchShape({teamId:'home',frames:Array(2)});
+assert.equal(holes.evidence.malformedFrames,2);
+assert.equal(holes.evidence.unknownPhaseFrames,2);
+
 console.log('Tactical formation engine tests passed.');
