@@ -575,6 +575,16 @@ const fs = require('fs');
     return shifts[1];
   });
   if(!(cameraMotionQa.dxPercent>2)||Math.abs(cameraMotionQa.dyPercent)>4||cameraMotionQa.confidence<.06) throw new Error('Camera-motion estimator did not recover a clear synthetic rightward camera pan: '+JSON.stringify(cameraMotionQa));
+  const ambiguousCameraQa=await page.evaluate(async()=>{
+    const base=document.createElement('canvas');base.width=100;base.height=60;const ctx=base.getContext('2d');ctx.fillStyle='#222';ctx.fillRect(0,0,100,60);
+    for(let x=0;x<100;x+=16){ctx.fillStyle='#eeeeee';ctx.fillRect(x,0,8,60)}
+    const shifted=document.createElement('canvas');shifted.width=100;shifted.height=60;const shiftedCtx=shifted.getContext('2d');shiftedCtx.fillStyle='#222';shiftedCtx.fillRect(0,0,100,60);shiftedCtx.drawImage(base,8,0);
+    const blank=document.createElement('canvas');blank.width=100;blank.height=60;blank.getContext('2d').fillStyle='#444';blank.getContext('2d').fillRect(0,0,100,60);
+    const ambiguous=(await estimateCameraMotionShifts([{image:base.toDataURL('image/png')},{image:shifted.toDataURL('image/png')}]))[1];
+    const lowTexture=(await estimateCameraMotionShifts([{image:blank.toDataURL('image/png')},{image:blank.toDataURL('image/png')}]))[1];
+    return{ambiguous,lowTexture};
+  });
+  if(ambiguousCameraQa.ambiguous.dxPercent!==0||ambiguousCameraQa.ambiguous.dyPercent!==0||ambiguousCameraQa.ambiguous.accepted!==false||ambiguousCameraQa.lowTexture.dxPercent!==0||ambiguousCameraQa.lowTexture.dyPercent!==0)throw new Error('Camera-motion estimator applied a correction without a distinct, reliable motion peak: '+JSON.stringify(ambiguousCameraQa));
   await page.locator('#associateTracklets').click();
   await page.waitForFunction(()=>document.querySelector('#detectionStatus').textContent.startsWith('Two-stage, motion-aware association complete.'));
   const trackletData=await page.evaluate(()=>({tracks:window.splDetectionTracks.map(t=>({id:t.id,count:t.observations.length})),people:window.splSampledFrames.map(f=>f.detections.filter(d=>d.label==='person').map(d=>d.trackletId)),balls:window.splSampledFrames.map(f=>f.detections.filter(d=>d.label==='sports ball').map(d=>d.trackletId))}));
