@@ -156,6 +156,97 @@ class FakeVideo extends EventTarget {
   cancelController.abort();
   await assert.rejects(cancelRun, error => error.name === 'AbortError');
 
+  const multiPlan = planner.createPlan({ durationSeconds: 12, targetFps: 1, chunkSeconds: 5 });
+  const persistentRecords = new Map();
+  const reopenStore = () => ({
+    async get(key) { const value = persistentRecords.get(key); return value ? structuredClone(value) : null; },
+    async put(record) { persistentRecords.set(record.key, structuredClone(record)); }
+  });
+  const multiSeen = [];
+  const interruption = new AbortController();
+  const multiOptions = {
+    video: new FakeVideo(12), file, plan: multiPlan, engine: planner, trackingEngine: tracking,
+    store: reopenStore(), cryptoProvider: webcrypto, signal: interruption.signal,
+    captureFrame: async () => ({ width: 640, height: 360 }),
+    inferFrame: async (_frame, provenance) => {
+      multiSeen.push(provenance.sampleIndex);
+      if (provenance.sampleIndex === 6) interruption.abort();
+      return { detections: [{ label: 'person', score: .9, box: { xmin: 10, ymin: 10, xmax: 20, ymax: 40 } }] };
+    }
+  };
+  await assert.rejects(runner.runVideoAnalysis(multiOptions), error => error.name === 'AbortError');
+  const savedCheckpoint = [...persistentRecords.values()].find(record => record.key.startsWith('checkpoint:'));
+  assert.deepEqual(savedCheckpoint.completedChunkIndices, [0]);
+  assert.equal(savedCheckpoint.trackingState.tracks[0].observationCount, 5);
+  const resumedMulti = await runner.runVideoAnalysis({
+    ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined,
+    inferFrame: async (_frame, provenance) => {
+      multiSeen.push(provenance.sampleIndex);
+      return { detections: [{ label: 'person', score: .9, box: { xmin: 10, ymin: 10, xmax: 20, ymax: 40 } }] };
+    }
+  });
+  assert.deepEqual(multiSeen, [0, 1, 2, 3, 4, 5, 6, 5, 6, 7, 8, 9, 10, 11]);
+  assert.equal(resumedMulti.processedSamples, 12);
+  assert.equal(resumedMulti.tracklets[0].observationCount, 12);
+  const savedObservations = [...persistentRecords.values()].filter(record => Number.isInteger(record.chunkIndex))
+    .sort((a, b) => a.chunkIndex - b.chunkIndex).flatMap(record => record.observations);
+  assert.deepEqual(savedObservations.map(item => item.sampleIndex), Array.from({ length: 12 }, (_, i) => i));
+  assert.ok(savedObservations.every(item => item.inference.detections[0].trackletId === 'T1'));
+  assert.equal(resumedMulti.tracklets[0].rosterIdentity, null);
+
+  for (const failCheckpoint of [false, true]) {
+    const records = new Map();
+    let failed = false;
+    const failingStore = {
+      async get(key) { return records.get(key) || null; },
+      async put(record) {
+        if (!failed && record.key.startsWith('checkpoint:') === failCheckpoint) {
+          failed = true;
+          throw Object.assign(new Error('quota exceeded'), { name: 'QuotaExceededError' });
+        }
+        records.set(record.key, structuredClone(record));
+      }
+    };
+    const opts = { ...multiOptions, video: new FakeVideo(12), store: failingStore, signal: undefined,
+      inferFrame: async () => ({ detections: [] }) };
+    await assert.rejects(runner.runVideoAnalysis(opts), /quota exceeded/);
+    assert.equal([...records.keys()].filter(key => key.startsWith('checkpoint:')).length, 0);
+    const recovered = await runner.runVideoAnalysis({ ...opts, video: new FakeVideo(12) });
+    assert.equal(recovered.processedSamples, 12);
+    assert.deepEqual([...records.values()].filter(record => Number.isInteger(record.chunkIndex))
+      .sort((a, b) => a.chunkIndex - b.chunkIndex).flatMap(record => record.observations.map(item => item.sampleIndex)),
+    Array.from({ length: 12 }, (_, i) => i));
+  }
+
+  class PendingSeekVideo extends FakeVideo {
+    set currentTime(value) { this._currentTime = value; }
+    get currentTime() { return this._currentTime; }
+  }
+  const seekAbort = new AbortController();
+  const pendingSeek = runner.seekVideo(new PendingSeekVideo(2), 1, { signal: seekAbort.signal });
+  seekAbort.abort();
+  await assert.rejects(pendingSeek, error => error.name === 'AbortError');
+  class DecoderErrorVideo extends PendingSeekVideo {
+    set currentTime(value) { this._currentTime = value; queueMicrotask(() => this.dispatchEvent(new Event('error'))); }
+    get currentTime() { return this._currentTime; }
+  }
+  await assert.rejects(runner.seekVideo(new DecoderErrorVideo(2), 1), /decoder failed/);
+  class MismatchedVideo extends FakeVideo {
+    requestVideoFrameCallback(callback) { queueMicrotask(() => callback(0, { mediaTime: 0 })); return 1; }
+    cancelVideoFrameCallback() {}
+  }
+  await assert.rejects(runner.seekVideo(new MismatchedVideo(10), 5), /does not match/);
+  class BackwardsVideo extends FakeVideo {
+    requestVideoFrameCallback(callback) {
+      const time = this.currentTime === 1 ? 1.4 : this.currentTime === 2 ? 1.2 : this.currentTime;
+      queueMicrotask(() => callback(0, { mediaTime: time })); return 1;
+    }
+    cancelVideoFrameCallback() {}
+  }
+  await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new BackwardsVideo(12),
+    store: { async get() { return null; }, async put() {} }, signal: undefined,
+    inferFrame: async () => ({ detections: [] }) }), /moved backwards/);
+
   console.log('Sequential local video runner tests passed.');
 })().catch(error => {
   console.error(error);

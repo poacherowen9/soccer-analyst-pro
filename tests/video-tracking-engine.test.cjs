@@ -48,4 +48,21 @@ assert.throws(()=>tracker.updateState(resumed,{timestampSeconds:3,detections:[]}
 assert.equal(tracker.intersectionOverUnion(box(0),box(0)),1);
 assert.ok(tracker.cosineDistance([1,0],[1,0])<1e-9);
 assert.equal(tracker.cosineDistance([1,0],[0,1]),.5);
+const occluded=tracker.createState();
+tracker.updateState(occluded,{timestampSeconds:0,detections:[{label:'person',score:.9,box:box(10)}]});
+tracker.updateState(occluded,{timestampSeconds:1,detections:[]});
+frame=tracker.updateState(occluded,{timestampSeconds:2,detections:[{label:'person',score:.9,box:box(11)}]});
+assert.equal(frame.detections[0].trackletId,'T1','short occlusions may retain a provisional tracklet');
+frame=tracker.updateState(occluded,{timestampSeconds:2.1,detections:[{label:'person',score:.9,box:box(80)}]});
+assert.equal(frame.detections[0].trackletId,'T2','large scene motion can fragment tracklets');
+assert.ok(tracker.finalize(occluded).tracks.every(t=>t.rosterIdentity===null&&t.identityStatus==='unassigned_tracklet'));
+const crossing=tracker.createState();
+tracker.updateState(crossing,{timestampSeconds:0,detections:[
+ {label:'person',score:.9,box:box(30)},{label:'person',score:.9,box:box(30)}
+]});
+frame=tracker.updateState(crossing,{timestampSeconds:.2,detections:[
+ {label:'person',score:.9,box:box(30)},{label:'person',score:.9,box:box(30)}
+]});
+assert.ok(frame.detections.every(d=>d.associationAmbiguous),'indistinguishable associations must be marked ambiguous');
+assert.ok(tracker.finalize(crossing).tracks.every(t=>t.rosterIdentity===null));
 console.log('Streaming two-stage tracklet engine tests passed.');

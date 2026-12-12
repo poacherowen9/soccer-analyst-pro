@@ -7,6 +7,7 @@
  */
 (function (root) {
   const DEFAULT_TIMEOUT_MS = 15000;
+  const MAX_FRAME_TIME_DIFFERENCE_SECONDS = 1;
   const STORAGE_DB = 'soccer-performance-lab-local-analysis';
   const STORAGE_VERSION = 1;
   const STORAGE_STORE = 'video-chunks';
@@ -93,6 +94,13 @@
     const presented = alreadyDecoded
       ? { mediaTime: Number(video.currentTime), source: 'already-decoded-current-time' }
       : await waitForPresentedVideoFrame(video, target, { signal, timeoutMs });
+    throwIfAborted(signal);
+    if (video.error) throw new Error('Video decoder reported an error.');
+    if (!Number.isFinite(presented.mediaTime) || presented.mediaTime < 0 ||
+        presented.mediaTime > video.duration ||
+        Math.abs(presented.mediaTime - Number(video.currentTime)) > MAX_FRAME_TIME_DIFFERENCE_SECONDS) {
+      throw new Error('Presented video frame timestamp does not match the seek position.');
+    }
     return { requestedTime: timestampSeconds, actualTime: presented.mediaTime, timestampSource: presented.source, seekPositionSeconds: Number(video.currentTime) };
   }
 
@@ -219,6 +227,9 @@
       throw new Error('Stored checkpoint does not match this video and processing plan.');
     }
     if (!checkpoint) checkpoint = engine.createCheckpoint(effectivePlan, videoSha256, []);
+    const orderedCompleted = [...checkpoint.completedChunkIndices].sort((a, b) => a - b);
+    if (orderedCompleted.some((index, position) => index !== position)) throw new Error('Stored checkpoint chunks are not a contiguous prefix.');
+    if (orderedCompleted.length && !Number.isFinite(checkpoint.lastDecodedTimestampSeconds)) throw new Error('Stored checkpoint is missing its last decoded timestamp.');
     if (trackingEngine && checkpoint.completedChunkIndices.length && (checkpoint.trackingEngineVersion !== trackingEngine.version || !checkpoint.trackingState)) throw new Error('The saved run has no compatible tracking checkpoint. Restart this run to build tracklets from the beginning.');
     if (trackingEngine && checkpoint.trackingEngineVersion && checkpoint.trackingEngineVersion !== trackingEngine.version) throw new Error('The saved tracking checkpoint was created by a different tracker version.');
     let trackingState = trackingEngine ? (checkpoint.trackingState ? trackingEngine.restoreState(checkpoint.trackingState) : trackingEngine.createState()) : null;
@@ -232,7 +243,7 @@
       const saved = await store.get(makeStorageKey(videoSha256, effectivePlan.planKey, index));
       if (!saved || saved.sampleCount !== engine.getChunk(effectivePlan, index).sampleCount) throw new Error('A completed checkpoint chunk is missing or incomplete in local storage: ' + index);
       completedSamples += saved.sampleCount;
-      uniqueTimestampSamples += Number(saved.uniqueTimestampSampleCount) || saved.sampleCount;
+      uniqueTimestampSamples += Number.isFinite(saved.uniqueTimestampSampleCount) ? saved.uniqueTimestampSampleCount : saved.sampleCount;
       Object.entries(saved.timestampSourceCounts || {}).forEach(([source, count]) => { timestampSourceCounts[source] = (timestampSourceCounts[source] || 0) + (Number(count) || 0); });
       duplicateDecodedSamples += Number(saved.duplicateDecodedSampleCount) || 0;
       personDetections += Number(saved.personDetectionCount) || 0;
@@ -258,6 +269,9 @@
           throwIfAborted(signal);
         }
         const timing = await seekVideo(video, sample.timestampSeconds, { signal, timeoutMs });
+        if (lastDecodedTimestampSeconds !== null && timing.actualTime < lastDecodedTimestampSeconds - 0.0001) {
+          throw new Error('Presented video frame timestamps moved backwards.');
+        }
         timestampSourceCounts[timing.timestampSource] = (timestampSourceCounts[timing.timestampSource] || 0) + 1;
         const duplicateDecodedFrame = lastDecodedTimestampSeconds !== null && timing.actualTime <= lastDecodedTimestampSeconds + 0.0001;
         let frame = null, inference = null;
@@ -266,6 +280,7 @@
           inference = { detections: [], skippedReason: 'duplicate-presented-frame-timestamp' };
         } else {
           frame = await captureFrame(video);
+          throwIfAborted(signal);
           inference = await inferFrame(frame, {
             sampleIndex: sample.sampleIndex,
             chunkIndex,
@@ -276,6 +291,7 @@
             videoSha256,
             coordinateSpace: 'source-video-pixels'
           });
+          throwIfAborted(signal);
           if (trackingEngine && Array.isArray(inference?.detections)) {
             const tracked = trackingEngine.updateState(trackingState, { timestampSeconds: timing.actualTime, detections: inference.detections }, trackingOptions);
             trackingState = tracked.state;
@@ -317,7 +333,9 @@
         ballDetectionCount,
         observations
       };
+      throwIfAborted(signal);
       await store.put(chunkRecord);
+      throwIfAborted(signal);
       personDetections += personDetectionCount;
       ballDetections += ballDetectionCount;
       checkpoint = engine.completeChunk(effectivePlan, videoSha256, checkpoint, chunkIndex);
