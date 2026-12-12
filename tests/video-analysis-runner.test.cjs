@@ -71,6 +71,34 @@ class FakeVideo extends EventTarget {
   assert.equal(repeated.ballDetections, 1);
   assert.equal(repeated.trackletCount, 1);
   assert.equal(seen.length, 2, 'completed chunk must not be processed again on resume');
+
+  class LowFrameRateVideo extends FakeVideo {
+    requestVideoFrameCallback(callback) {
+      const mediaTime = Math.floor(this.currentTime * 2) / 2;
+      queueMicrotask(() => callback(0, { mediaTime }));
+      return 1;
+    }
+    cancelVideoFrameCallback() {}
+  }
+  const lowRatePlan = planner.createPlan({ durationSeconds: 2, targetFps: 5, chunkSeconds: 5 });
+  const lowRateVideo = new LowFrameRateVideo(2);
+  const lowRateRecords = new Map();
+  const lowRateStore = {
+    async get(key) { return lowRateRecords.get(key) || null; },
+    async put(record) { lowRateRecords.set(record.key, structuredClone(record)); }
+  };
+  let lowRateInferenceCalls = 0;
+  const lowRateResult = await runner.runVideoAnalysis({
+    video: lowRateVideo, file, plan: lowRatePlan, engine: planner, trackingEngine: tracking,
+    store: lowRateStore, cryptoProvider: webcrypto,
+    captureFrame: async () => ({ width: 640, height: 360 }),
+    inferFrame: async () => { lowRateInferenceCalls++; return { detections: [] }; }
+  });
+  assert.equal(lowRateResult.processedSamples, 10);
+  assert.equal(lowRateResult.uniqueDecodedFrames, 4);
+  assert.equal(lowRateResult.duplicateDecodedSamples, 6);
+  assert.equal(lowRateInferenceCalls, 4, 'duplicate presented frames must not be inferred twice');
+
   console.log('Sequential local video runner tests passed.');
 })().catch(error => {
   console.error(error);
