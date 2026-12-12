@@ -1390,7 +1390,8 @@ const fs = require('fs');
     throw new Error('CSV parser failed quoted commas, escaped quotes, BOM or embedded newline handling');
   }
 
-  // An invalid backup must not replace the user's existing workspace.
+  // An invalid backup must not replace or mutate any existing workspace data.
+  const workspaceBeforeInvalidRestore = await page.evaluate(() => localStorage.getItem('spl-workspace-v1'));
   await page.locator('#restoreFile').setInputFiles({
     name: 'invalid-backup.json',
     mimeType: 'application/json',
@@ -1398,8 +1399,8 @@ const fs = require('fs');
   });
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#restore').click();
-  const afterInvalidRestore = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
-  if (!afterInvalidRestore.players.some(p => p.name === 'QA Test Player') || afterInvalidRestore.gps.length !== 2) {
+  const workspaceAfterInvalidRestore = await page.evaluate(() => localStorage.getItem('spl-workspace-v1'));
+  if (workspaceAfterInvalidRestore !== workspaceBeforeInvalidRestore) {
     throw new Error('Invalid backup damaged or replaced existing workspace data');
   }
 
