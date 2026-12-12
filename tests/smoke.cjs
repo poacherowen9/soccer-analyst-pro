@@ -255,6 +255,17 @@ const fs = require('fs');
     return result;
   });
   if(!estimatedShapeQa.includes('Estimated in possession')||!estimatedShapeQa.includes('Estimated out of possession')||!estimatedShapeQa.includes('4-3-3')||!estimatedShapeQa.includes('4-4-2')||!estimatedShapeQa.includes('Tracking data coverage')||!estimatedShapeQa.includes('SHARE OF VALID PHASE SAMPLES')||!estimatedShapeQa.includes('2/2')||!estimatedShapeQa.includes('Ball positions: 4/4 frames')) throw new Error('Tracking formation analysis or data-coverage diagnostics were incomplete: '+estimatedShapeQa);
+  const unverifiedShapePhaseQa=await page.evaluate(()=>{
+    const original=db.trackingFrames;
+    const ours=positions('4-2-3-1').map(([x,y],i)=>({id:'unknown-home-'+i,label:i===0?'GK':String(i),side:'ours',x,y}));
+    const opp=positions('4-4-2').map(([x,y],i)=>({id:'unknown-away-'+i,label:i===0?'GK':'O'+i,side:'opp',x,y:100-y}));
+    db.trackingFrames=[{timestamp:0,possessionTeam:'ours',possessionSource:'legacy-import',players:[...ours,...opp]}];
+    analyzeTrackingData();
+    const report=document.querySelector('#trackingAnalysis').innerText;
+    db.trackingFrames=original;analyzeTrackingData();
+    return report;
+  });
+  if(!unverifiedShapePhaseQa.includes('Phase not supplied')||unverifiedShapePhaseQa.includes('Our team In possession')||unverifiedShapePhaseQa.includes('Opponent Out of possession'))throw new Error('Formation timeline treated a legacy possession label as verified phase evidence: '+unverifiedShapePhaseQa);
   await page.locator('#analyzeTracking').click();
   const trackingReport = await page.locator('#trackingAnalysis').innerText();
   if (!trackingReport.includes('Tracking movement analysis') || !trackingReport.includes('Our team') || !trackingReport.includes('p1') || !trackingReport.toLowerCase().includes('mean nearest teammate distance (m)')) {
@@ -572,6 +583,12 @@ const fs = require('fs');
   const kitColourQa=await page.evaluate(()=>({teams:{...window.splTrackletTeams},sources:{...window.splTrackletTeamSources},status:document.querySelector('#kitColorStatus').textContent,review:document.querySelector('#trackletReviewRows').innerText}));
   if(kitColourQa.teams.T1!=='ours'||kitColourQa.teams.T2!=='opp'||kitColourQa.teams.T3!=='opp'||kitColourQa.teams.T4!==undefined||kitColourQa.sources.T1!=='kit-colour-suggestion'||kitColourQa.sources.T3!=='coach'||!kitColourQa.status.includes('high-confidence')||!kitColourQa.review.includes('kit-colour suggestion')||!kitColourQa.review.includes('coach label')) throw new Error('Kit-colour classifier did not require multi-frame evidence, separate synthetic blue/red shirts, or preserve a coach-entered team label: '+JSON.stringify(kitColourQa));
   const kitClassifierSafetyQa=await page.evaluate(()=>({single:window.splClassifyKitColourSamples(Array(25).fill([40,20,-50]),1,[40,20,-50],[50,60,40]),noisy:window.splClassifyKitColourSamples(Array.from({length:25},(_,i)=>i%2?[40,20,-50]:[80,-40,70]),2,[40,20,-50],[50,60,40])}));
+  const kitFrameConsistencyQa=await page.evaluate(()=>{
+    const blue=Array(25).fill([40,20,-50]),red=Array(25).fill([50,60,40]);
+    const result=window.splClassifyKitColourSamples([...blue,...red],2,[40,20,-50],[50,60,40],[blue,red]);
+    return{team:result.team,reason:result.reason};
+  });
+  if(kitFrameConsistencyQa.team!==null||!kitFrameConsistencyQa.reason.includes('changes between sampled frames'))throw new Error('Kit-colour classification pooled contradictory frames into one team identity: '+JSON.stringify(kitFrameConsistencyQa));
   if(kitClassifierSafetyQa.single.team!==null||kitClassifierSafetyQa.noisy.team!==null)throw new Error('Kit-colour classifier accepted single-frame or inconsistent colour evidence: '+JSON.stringify(kitClassifierSafetyQa));
   const automaticPipelineQa=await page.evaluate(async()=>{
     const previous={frames:window.splSampledFrames,complete:window.splDetectionComplete,pipeline:window.splDetectionPipeline,tracks:window.splDetectionTracks,teams:window.splTrackletTeams,sources:window.splTrackletTeamSources,shifts:window.splDetectionCameraShifts};

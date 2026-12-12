@@ -910,12 +910,24 @@ function kitHexToLab(hex){
  return[116*fy-16,500*(fx-fy),200*(fy-fz)];
 }
 function minimumLabDistance(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])}
-function classifyKitColourSamples(samples,frameCount,ourLab,oppLab){
+function classifyKitColourSamples(samples,frameCount,ourLab,oppLab,frameSamples=[]){
  const result={team:null,confidence:'Unconfirmed',frameCount:Number(frameCount)||0,sampleCount:Array.isArray(samples)?samples.length:0,ourDistance:null,opponentDistance:null,dispersion:null,margin:null,reason:''};
  if(result.frameCount<2||result.sampleCount<12){result.reason='Needs at least 2 distinct sampled frames and 12 shirt-colour samples';return result}
  const median=axis=>{const sorted=samples.map(v=>Number(v?.[axis])).filter(Number.isFinite).sort((x,y)=>x-y);return sorted.length?sorted[Math.floor(sorted.length/2)]:NaN};
  const colour=[median(0),median(1),median(2)];
  if(!colour.every(Number.isFinite)){result.reason='Colour samples were incomplete';return result}
+ const perFrameTeams=(Array.isArray(frameSamples)?frameSamples:[]).map(frame=>{
+  if(!Array.isArray(frame)||frame.length<12)return null;
+  const frameColour=[0,1,2].map(axis=>{const values=frame.map(sample=>Number(sample?.[axis])).filter(Number.isFinite).sort((a,b)=>a-b);return values.length?values[Math.floor(values.length/2)]:NaN});
+  if(!frameColour.every(Number.isFinite))return null;
+  const ourDistance=minimumLabDistance(frameColour,ourLab),opponentDistance=minimumLabDistance(frameColour,oppLab);
+  if(Math.min(ourDistance,opponentDistance)>48||Math.abs(ourDistance-opponentDistance)<7)return null;
+  return ourDistance<opponentDistance?'ours':'opp';
+ });
+ if(frameSamples?.length>=2){
+  if(perFrameTeams.some(team=>!team)){result.reason='At least one sampled frame did not clearly match either kit reference';return result}
+  if(new Set(perFrameTeams).size>1){result.reason='Shirt-colour evidence changes between sampled frames';return result}
+ }
  const distances=samples.map(sample=>minimumLabDistance(sample,colour)).filter(Number.isFinite).sort((x,y)=>x-y);
  const dispersion=distances.length?distances[Math.floor(distances.length/2)]:Infinity;
  const ourDistance=minimumLabDistance(colour,ourLab),opponentDistance=minimumLabDistance(colour,oppLab),margin=Math.abs(ourDistance-opponentDistance);
@@ -948,7 +960,7 @@ async function suggestTrackletTeamsByKitColor(){
    const source=window.splTrackletTeamSources[track.id]||'';
    if(window.splTrackletTeams[track.id]&&source!=='kit-colour-suggestion'){manual++;continue}
    if(source==='kit-colour-suggestion'){delete window.splTrackletTeams[track.id];delete window.splTrackletTeamSources[track.id]}
-   const samples=[],sampledFrames=new Set();
+   const samples=[],sampledFrames=new Set(),samplesByFrame=new Map();
    for(const observation of track.observations||[]){
     try{
      const frame=frames[observation.frameIndex],image=await framePixels(observation.frameIndex),box=observation.boxPercent||frame?.detections?.find(d=>d.trackletId===track.id)?.box;
@@ -960,11 +972,11 @@ async function suggestTrackletTeamsByKitColor(){
      sampledFrames.add(Number(observation.frameIndex));
      for(let gy=0;gy<5;gy++)for(let gx=0;gx<5;gx++){
       const x=Math.min(image.width-1,Math.max(0,Math.round(x1+(x2-x1)*(gx+.5)/5))),y=Math.min(image.height-1,Math.max(0,Math.round(y1+(y2-y1)*(gy+.5)/5))),at=(y*image.width+x)*4;
-      samples.push(kitHexToLab('#'+[0,1,2].map(k=>image.pixels[at+k].toString(16).padStart(2,'0')).join('')));
+      const lab=kitHexToLab('#'+[0,1,2].map(k=>image.pixels[at+k].toString(16).padStart(2,'0')).join(''));samples.push(lab);const frameSamples=samplesByFrame.get(Number(observation.frameIndex))||[];frameSamples.push(lab);samplesByFrame.set(Number(observation.frameIndex),frameSamples);
      }
     }catch(e){unreadable++}
    }
-   const classification=classifyKitColourSamples(samples,sampledFrames.size,ourLab,oppLab);
+   const classification=classifyKitColourSamples(samples,sampledFrames.size,ourLab,oppLab,[...samplesByFrame.values()]);
    if(!classification.team){ambiguous++;continue}
    const team=classification.team;window.splTrackletTeams[track.id]=team;window.splTrackletTeamSources[track.id]='kit-colour-suggestion';
    if(team==='ours')suggestedOur++;else suggestedOpp++;
