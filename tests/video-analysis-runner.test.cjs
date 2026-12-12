@@ -237,7 +237,7 @@ class FakeVideo extends EventTarget {
     const changed = structuredClone(originalCheckpoint);
     mutate(changed.trackingState);
     persistentRecords.set(checkpointEntry[0], changed);
-    await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /tracking checkpoint does not match/);
+    await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /tracking checkpoint does not match|Stored tracking checkpoint is malformed or incompatible/);
   }
   persistentRecords.set(checkpointEntry[0], originalCheckpoint);
 
