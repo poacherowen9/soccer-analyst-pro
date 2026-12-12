@@ -1364,7 +1364,7 @@ function saveLoadEntry(){let player=$('loadPlayer').value,date=$('loadDate').val
 $('backup').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({schemaVersion:1,...db},null,2)],{type:'application/json'}));a.download='soccer-performance-lab-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)};
 $('restore').onclick=async()=>{let f=$('restoreFile').files[0];if(!f)return alert('Choose a backup file.');try{const parsed=JSON.parse(await f.text()),keys=Object.keys(blank()),required=keys.filter(k=>k!=='clips');if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||(parsed.schemaVersion!==undefined&&parsed.schemaVersion!==1)||required.some(k=>!Array.isArray(parsed[k]))||(parsed.clips!==undefined&&!Array.isArray(parsed.clips)))throw new Error('Backup structure is invalid.');const restored=Object.fromEntries(keys.map(k=>[k,Array.isArray(parsed[k])?parsed[k]:[]]));if(!confirm('This replaces current local data. Continue?'))return;db=restored;save();alert('Backup restored.')}catch(e){alert('Backup not restored: '+(e.message||'invalid backup file')+'. Your current data has been kept.')}};
 function parseCsvRows(source){
- const input=String(source??'').replace(/^\\uFEFF/,'');
+ const input=String(source??'').replace(/^\uFEFF/,'');
  const rows=[];let row=[],field='',quoted=false;
  for(let i=0;i<input.length;i++){
   const ch=input[i];
@@ -1374,8 +1374,8 @@ function parseCsvRows(source){
    else field+=ch;
   }else if(ch==='"'&&field==='')quoted=true;
   else if(ch===','){row.push(field);field=''}
-  else if(ch==='\\n'||ch==='\\r'){
-   if(ch==='\\r'&&input[i+1]==='\\n')i++;
+  else if(ch==='\n'||ch==='\r'){
+   if(ch==='\r'&&input[i+1]==='\n')i++;
    row.push(field);field='';
    if(row.some(value=>String(value).trim()!==''))rows.push(row);
    row=[];
@@ -1385,7 +1385,7 @@ function parseCsvRows(source){
  if(field!==''||row.length){row.push(field);if(row.some(value=>String(value).trim()!==''))rows.push(row)}
  return rows;
 }
-function normalizeGpsCsvHeader(value){return String(value??'').replace(/^\\uFEFF/,'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+function normalizeGpsCsvHeader(value){return String(value??'').replace(/^\uFEFF/,'').toLowerCase().replace(/[^a-z0-9]/g,'')}
 $('importCsv').onclick=async()=>{
  const file=$('csvFile').files[0];if(!file){$('csvStatus').textContent='Choose a CSV file first.';return}
  const button=$('importCsv');button.disabled=true;
@@ -1921,7 +1921,7 @@ if(!note)return alert('Add an observation before saving the review.');
 const date=new Date().toISOString().slice(0,10),entry='['+date+'] '+session.title+': '+note;
 plan.progress=Number($('drProgress').value);
 plan.status=$('drStatus').value;
-plan.notes=plan.notes?(plan.notes+'\\n\\n'+entry):entry;
+plan.notes=plan.notes?(plan.notes+'\n\n'+entry):entry;
 plan.lastReviewedAt=new Date().toISOString();
 plan.reviews=plan.reviews||[];
 plan.reviews.push({date,sessionTitle:session.title,notes:note,progress:plan.progress,status:plan.status,createdAt:plan.lastReviewedAt});
