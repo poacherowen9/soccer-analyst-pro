@@ -174,6 +174,19 @@ function wyscoutMetrics(events){
  const rows=map=>[...map.values()].map(x=>({...x,passAccuracy:x.accurate+x.inaccurate?Math.round(x.accurate/(x.accurate+x.inaccurate)*100):null})).sort((a,b)=>b.actions-a.actions);
  return{teams:rows(byTeam).map(x=>({...x,country:events.find(e=>String(e.teamId)===x.id)?.teamCountry||''})),players:rows(byPlayer).map(x=>({...x,role:events.find(e=>String(e.playerId)===x.id)?.playerRole||'',nationality:events.find(e=>String(e.playerId)===x.id)?.playerNationality||''})),types:[...byType].map(([type,count])=>({type,count})).sort((a,b)=>b.count-a.count)};
 }
+function wyscoutPlayerProfiles(imports){
+ const profiles=new Map();
+ imports.forEach(match=>{
+  const stats=wyscoutMetrics(match.events||[]).players;
+  stats.forEach(p=>{
+   if(!profiles.has(p.id))profiles.set(p.id,{...p,matches:0,matchIds:new Set(),actions:0,passes:0,accurate:0,inaccurate:0,shots:0,duels:0});
+   const x=profiles.get(p.id);x.matchIds.add(String(match.matchId));x.matches=x.matchIds.size;x.actions+=p.actions;x.passes+=p.passes;x.accurate+=p.accurate;x.inaccurate+=p.inaccurate;x.shots+=p.shots;x.duels+=p.duels;
+   if(!x.role&&p.role)x.role=p.role;if(!x.nationality&&p.nationality)x.nationality=p.nationality;if(!x.foot&&p.foot)x.foot=p.foot;
+   x.passAccuracy=x.accurate+x.inaccurate?Math.round(x.accurate/(x.accurate+x.inaccurate)*100):null;
+  });
+ });
+ return[...profiles.values()].sort((a,b)=>b.actions-a.actions);
+}
 async function loadWyscoutPublicMatch(){
  const id=($('wyscoutMatchId')?.value||'').trim(),status=$('wyscoutDatasetStatus'),button=$('loadWyscoutMatch');
  if(!id||!/^[0-9]+$/.test(id)){status.textContent='Enter a numeric public match ID.';return}
@@ -200,7 +213,7 @@ async function loadWyscoutPublicMatch(){
   const indexParts=(indexLine||'').split('|');
   const record={matchId:id,label:indexParts[2]?.trim()||('Public match '+id),date:indexParts[3]?.trim()||'',loadedAt:new Date().toISOString(),source:'Wyscout public research dataset, processed-v2',eventCount:clean.length,events:clean};
   db.wyscoutImports=Array.isArray(db.wyscoutImports)?db.wyscoutImports.filter(x=>String(x.matchId)!==id):[];
-  db.wyscoutImports.unshift(record);db.wyscoutImports=db.wyscoutImports.slice(0,2);
+  db.wyscoutImports.unshift(record);db.wyscoutImports=db.wyscoutImports.slice(0,2);window.splWyscoutSelectedMatchId=id;
   save();status.textContent='Loaded '+clean.length.toLocaleString()+' events for '+record.label+'. Player and team names matched from the public reference files. Stored locally in this browser.';
  }catch(error){status.textContent='Import not completed: '+(error.message||'Unable to load the public dataset. Check your connection and try again.')}
  finally{button.disabled=false;renderWyscoutDataset()}
@@ -208,16 +221,35 @@ async function loadWyscoutPublicMatch(){
 function renderWyscoutDataset(){
  const root=$('wyscoutDatasetResults'),rows=$('wyscoutEventRows');if(!root||!rows)return;
  const imports=Array.isArray(db.wyscoutImports)?db.wyscoutImports:[];
- if(!imports.length){root.innerHTML='<div class="empty">No public Wyscout matches loaded yet.</div>';rows.innerHTML='';return}
- const selected=imports[0],events=selected.events||[],metrics=wyscoutMetrics(events),q=($('wyscoutEventSearch')?.value||'').trim().toLowerCase();
+ if(!imports.length){root.innerHTML='<div class="empty">No public Wyscout matches loaded yet.</div>';rows.innerHTML='';window.splWyscoutSelectedMatchId=null;return}
+ const selected=imports.find(x=>String(x.matchId)===String(window.splWyscoutSelectedMatchId))||imports[0];window.splWyscoutSelectedMatchId=String(selected.matchId);
+ const events=selected.events||[],metrics=wyscoutMetrics(events),profiles=wyscoutPlayerProfiles(imports),q=($('wyscoutEventSearch')?.value||'').trim().toLowerCase();
  const cards='<div class="grid three"><div class="stat"><span>Events</span><b>'+events.length.toLocaleString()+'</b></div><div class="stat"><span>Teams</span><b>'+metrics.teams.length+'</b></div><div class="stat"><span>Players</span><b>'+metrics.players.length+'</b></div></div>';
- const teamRows=metrics.teams.map(t=>'<tr><td>'+esc(t.id)+'</td><td>'+t.actions+'</td><td>'+t.passes+'</td><td>'+(t.passAccuracy===null?'—':t.passAccuracy+'%')+'</td><td>'+t.shots+'</td><td>'+t.duels+'</td></tr>');
- const playerRows=metrics.players.slice(0,25).map(p=>'<tr><td>'+esc(p.id)+'</td><td>'+p.actions+'</td><td>'+p.passes+'</td><td>'+(p.passAccuracy===null?'—':p.passAccuracy+'%')+'</td><td>'+p.shots+'</td><td>'+p.duels+'</td></tr>');
- const typeRows=metrics.types.slice(0,8).map(t=>'<tr><td>'+esc(t.type)+'</td><td>'+t.count+'</td></tr>');
- root.innerHTML='<div class="row" style="justify-content:space-between;flex-wrap:wrap"><div><b>'+esc(selected.label||('Public match '+selected.matchId))+'</b><div class="muted">Match '+esc(selected.matchId)+' · '+esc(selected.date||'Historical dataset')+'</div></div><button class="btn danger" id="removeWyscoutMatch" type="button">Remove imported match</button></div>'+cards+'<h4 class="title" style="margin-top:14px">Team event summary</h4>'+table(['Team','Country','Actions','Passes','Pass accuracy*','Shots','Duels'],metrics.teams.map(t=>'<tr><td>'+esc(t.name)+'</td><td>'+esc(t.country||'—')+'</td><td>'+t.actions+'</td><td>'+t.passes+'</td><td>'+(t.passAccuracy===null?'—':t.passAccuracy+'%')+'</td><td>'+t.shots+'</td><td>'+t.duels+'</td></tr>'))+'<h4 class="title" style="margin-top:14px">Player event summary · top 25 by actions</h4>'+table(['Player','Position','Nationality','Actions','Passes','Pass accuracy*','Shots','Duels'],metrics.players.slice(0,25).map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.role||'—')+'</td><td>'+esc(p.nationality||'—')+'</td><td>'+p.actions+'</td><td>'+p.passes+'</td><td>'+(p.passAccuracy===null?'—':p.passAccuracy+'%')+'</td><td>'+p.shots+'</td><td>'+p.duels+'</td></tr>'))+'<h4 class="title" style="margin-top:14px">Most frequent event types</h4>'+table(['Event','Count'],typeRows)+'<p class="hint">*Pass accuracy uses the dataset successful/unsuccessful tags where present. Names and biographical details are historical dataset metadata, not current club affiliations or current-season performance.</p>';
+ const matchOptions=imports.map(m=>'<option value="'+esc(m.matchId)+'"'+(String(m.matchId)===String(selected.matchId)?' selected':'')+'>'+esc(m.label||('Match '+m.matchId))+'</option>').join('');
+ const profileOptions=profiles.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.role||'Unknown position')+'</option>').join('');
+ if(!profiles.some(p=>String(p.id)===String(window.splWyscoutCompareA)))window.splWyscoutCompareA=profiles[0]?.id||'';
+ if(!profiles.some(p=>String(p.id)===String(window.splWyscoutCompareB)))window.splWyscoutCompareB=profiles[1]?.id||profiles[0]?.id||'';
+ const playerA=profiles.find(p=>String(p.id)===String(window.splWyscoutCompareA)),playerB=profiles.find(p=>String(p.id)===String(window.splWyscoutCompareB));
+ const metricRows=[
+  ['Matches represented',p=>p.matches],
+  ['Position',p=>p.role||'—'],
+  ['Nationality',p=>p.nationality||'—'],
+  ['Preferred foot',p=>p.foot||'—'],
+  ['Total actions',p=>p.actions],
+  ['Passes',p=>p.passes],
+  ['Pass accuracy',p=>p.passAccuracy===null?'—':p.passAccuracy+'%'],
+  ['Shots',p=>p.shots],
+  ['Duels',p=>p.duels]
+ ];
+ const compareTable=playerA&&playerB?table(['Measure',esc(playerA.name),esc(playerB.name)],metricRows.map(([label,value])=>'<tr><td><b>'+esc(label)+'</b></td><td>'+esc(value(playerA))+'</td><td>'+esc(value(playerB))+'</td></tr>')):'<div class="empty">Import a match containing at least one player to begin comparison.</div>';
+ const compareHtml='<div class="card" style="margin-top:15px;padding:13px" id="wyscoutPlayerComparison"><h4 class="title">Player comparison workspace</h4><p class="muted">Compare event contributions across all imported public matches. These are historical sample statistics, not normalized ratings or current-season form.</p><div class="form-grid"><div class="field"><label for="wyscoutCompareA">Player A</label><select id="wyscoutCompareA">'+profileOptions+'</select></div><div class="field"><label for="wyscoutCompareB">Player B</label><select id="wyscoutCompareB">'+profileOptions+'</select></div></div><div id="wyscoutCompareResult">'+(String(window.splWyscoutCompareA)===String(window.splWyscoutCompareB)?'<div class="hint">Choose two different players to compare their profiles.</div>':'')+compareTable+'</div></div>';
+ root.innerHTML='<div class="row" style="justify-content:space-between;flex-wrap:wrap"><div><b>'+esc(selected.label||('Public match '+selected.matchId))+'</b><div class="muted">Match '+esc(selected.matchId)+' · '+esc(selected.date||'Historical dataset')+'</div></div><div class="field" style="min-width:210px"><label for="wyscoutImportedMatchSelect">Imported match</label><select id="wyscoutImportedMatchSelect">'+matchOptions+'</select></div><button class="btn danger" id="removeWyscoutMatch" type="button">Remove imported match</button></div>'+cards+'<h4 class="title" style="margin-top:14px">Team event summary</h4>'+table(['Team','Country','Actions','Passes','Pass accuracy*','Shots','Duels'],metrics.teams.map(t=>'<tr><td>'+esc(t.name)+'</td><td>'+esc(t.country||'—')+'</td><td>'+t.actions+'</td><td>'+t.passes+'</td><td>'+(t.passAccuracy===null?'—':t.passAccuracy+'%')+'</td><td>'+t.shots+'</td><td>'+t.duels+'</td></tr>'))+'<h4 class="title" style="margin-top:14px">Player event summary · top 25 by actions</h4>'+table(['Player','Position','Nationality','Actions','Passes','Pass accuracy*','Shots','Duels'],metrics.players.slice(0,25).map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.role||'—')+'</td><td>'+esc(p.nationality||'—')+'</td><td>'+p.actions+'</td><td>'+p.passes+'</td><td>'+(p.passAccuracy===null?'—':p.passAccuracy+'%')+'</td><td>'+p.shots+'</td><td>'+p.duels+'</td></tr>'))+compareHtml+'<h4 class="title" style="margin-top:14px">Most frequent event types</h4>'+table(['Event','Count'],metrics.types.slice(0,8).map(t=>'<tr><td>'+esc(t.type)+'</td><td>'+t.count+'</td></tr>'))+'<p class="hint">*Pass accuracy uses the dataset successful/unsuccessful tags where present. Names and biographical details are historical dataset metadata, not current club affiliations or current-season performance.</p>';
  const filtered=events.filter(e=>!q||[e.eventName,e.subEventName,e.playerId,e.playerName,e.teamId,e.teamName,e.matchPeriod].join(' ').toLowerCase().includes(q)).slice().sort((a,b)=>a.eventSec-b.eventSec).slice(0,150);
  rows.innerHTML='<h4 class="title" style="margin-top:14px">Event log · '+filtered.length+' shown'+(events.length>150?' (maximum 150 per view)':'')+'</h4>'+table(['Time','Period','Event','Sub-event','Player','Team','Start (x,y)','End (x,y)'],filtered.map(e=>'<tr><td>'+fmt(e.eventSec)+'</td><td>'+esc(e.matchPeriod)+'</td><td>'+esc(e.eventName)+'</td><td>'+esc(e.subEventName)+'</td><td>'+esc(e.playerName||('ID '+e.playerId))+'</td><td>'+esc(e.teamName||('ID '+e.teamId))+'</td><td>'+esc(e.positions?.[0]?(e.positions[0].x+', '+e.positions[0].y):'—')+'</td><td>'+esc(e.positions?.[1]?(e.positions[1].x+', '+e.positions[1].y):'—')+'</td></tr>'));
- $('removeWyscoutMatch')?.addEventListener('click',()=>{db.wyscoutImports=db.wyscoutImports.filter(x=>String(x.matchId)!==String(selected.matchId));save();renderWyscoutDataset();});
+ $('wyscoutImportedMatchSelect')?.addEventListener('change',e=>{window.splWyscoutSelectedMatchId=e.target.value;renderWyscoutDataset()});
+ $('wyscoutCompareA')?.addEventListener('change',e=>{window.splWyscoutCompareA=e.target.value;renderWyscoutDataset()});
+ $('wyscoutCompareB')?.addEventListener('change',e=>{window.splWyscoutCompareB=e.target.value;renderWyscoutDataset()});
+ $('removeWyscoutMatch')?.addEventListener('click',()=>{db.wyscoutImports=db.wyscoutImports.filter(x=>String(x.matchId)!==String(selected.matchId));window.splWyscoutSelectedMatchId=db.wyscoutImports[0]?.matchId||null;save();renderWyscoutDataset()});
 }
 function renderEvents(){
  renderEventLibraryFilters();const filtered=eventLibraryFiltered(),count=$('eventLibraryCount');if(count)count.textContent='Showing '+filtered.length+' of '+db.events.length+' tagged events';
