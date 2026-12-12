@@ -41,6 +41,7 @@ const fs = require('fs');
   await page.locator('#modalSave').click();
   await page.locator('#prospects [data-prospect-action="activity"]').click();
   if(!(await page.locator('#modalTitle').innerText()).includes('Recruiting activity: QA Test Prospect'))throw new Error('Delegated prospect contact action failed');
+  await page.locator('#raSummary').fill('QA contact action regression test');
   await page.locator('#modalSave').click();
   await page.locator('[data-page="players"]').click();
   await page.locator('#addDevPlan').click();
