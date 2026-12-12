@@ -143,7 +143,7 @@ const assert = require('node:assert/strict');
     assert.equal(training.inlineHandlers, 0, 'saved training actions must not use inline JavaScript');
     assert.equal(training.images, 0, 'hostile training IDs must not create HTML elements');
     const hostileValue = '<img src=x onerror=window.__storedValueXss=1>';
-    const persistedValues = await page.evaluate((value, id) => {
+    const persistedValues = await page.evaluate(({ value, id }) => {
       if (db.players[0]) db.players[0].name = value;
       db.tacticalSnapshots = [{ id: 'qa-snapshot', phase: value, formation: value, confidence: value }];
       db.clips = [{ id: 'qa-clip', start: 0, end: 5, label: value }];
@@ -168,7 +168,7 @@ const assert = require('node:assert/strict');
         xss: window.__storedValueXss,
         escapedText: containers.map(id => $(id).textContent.includes(value))
       };
-    }, hostileValue, hostileId);
+    }, { value: hostileValue, id: hostileId });
     assert.equal(persistedValues.images, 0, 'persisted numeric-looking values must not create HTML elements');
     assert.equal(persistedValues.xss, undefined, 'persisted rating and workload values must not execute HTML');
     assert.ok(persistedValues.escapedText.every(Boolean), 'hostile values should remain visible as literal text');
