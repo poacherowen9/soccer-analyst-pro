@@ -82,4 +82,14 @@ assert.throws(()=>engine.validateRecord({...indicatorRecord,evaluation:{...parti
 assert.throws(()=>engine.validateRecord({...indicatorRecord,evaluation:{...partial,coverage:{...partial.coverage,observed:12}}}),/evaluation details do not match/i);
 assert.throws(()=>engine.validateRecord({...indicatorRecord,evaluation:{...partial,effectiveWeights:{...partial.effectiveWeights,technical:1}}}),/evaluation details do not match/i);
 assert.throws(()=>engine.validateRecord({...valid,evaluation:{...valid.evaluation,strengths:[]}}),/evaluation details do not match/i);
+const oldSparseEvaluation={...oneIndicator};
+delete oldSparseEvaluation.status;
+delete oldSparseEvaluation.minimumEvidence;
+oldSparseEvaluation.rating=5;
+const oldSparseRecord={...indicatorRecord,role:'striker',indicators:{attacking1:5},ratings:oldSparseEvaluation.ratings,evaluation:oldSparseEvaluation};
+assert.equal(engine.validateRecord(oldSparseRecord),true);
+const normalizedSparse=engine.normalizeRecord(oldSparseRecord);
+assert.equal(normalizedSparse.evaluation.rating,null);
+assert.equal(normalizedSparse.evaluation.status,'insufficient_evidence');
+assert.equal(engine.normalizeRecord(valid),valid);
 console.log('Player performance engine tests passed.');

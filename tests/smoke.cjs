@@ -1968,6 +1968,7 @@ const fs = require('fs');
   const restoredBaseline=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if(restoredBaseline.players[0].name!==backupSecurityBaseline.players[0].name)throw new Error('Valid backup restore failed after security tests');
 
+  await page.evaluate(()=>localStorage.removeItem('spl-player-performance-v1'));
   await page.goto('http://127.0.0.1:4173/player-performance.html');
   await page.locator('#playerName').fill('Performance Test');
   await page.locator('#opponent').fill('Test FC');
@@ -1984,7 +1985,7 @@ const fs = require('fs');
     for(const [key,value] of [['technical2','7'],['tactical1','7'],['defending1','8'],['physical1','7'],['mental1','8']])await page.locator('#indicator-'+key).selectOption(value);
     await page.locator('#evaluate').click();
     if(!/\d\.\d \/ 10/.test(await page.locator('#overallRating').textContent())||!/6\/12 indicators across 5\/6 domains observed/.test(await page.locator('#methodNote').textContent()))throw new Error('Minimum-evidence provisional rating failed for '+role);
-    if(await page.locator('#radar circle').count()!==5||await page.locator('#radar line').count()<3)throw new Error('Partial radar did not plot the five observed domains without inventing missing values for '+role);
+    if(await page.locator('#radar circle').count()!==5||await page.locator('#radar [data-profile-segment]').count()!==4)throw new Error('Partial radar did not plot observed axes without inventing missing values for '+role);
   }
   await page.locator('#goals').fill('3');
   await page.locator('#evidence-technical1').fill('12:34 — controlled first touch');
@@ -1994,7 +1995,7 @@ const fs = require('fs');
   if(!(await page.locator('#indicatorEvidenceOutput').textContent()).includes('12:34 — controlled first touch'))throw new Error('Indicator evidence was not shown in the report');
   await page.locator('#saveEvaluation').click();
   const savedPerformance=await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-player-performance-v1')));
-  if(savedPerformance[0].ratings.tactical!==null||savedPerformance[0].indicators.technical2!==null||savedPerformance[0].indicatorEvidence.technical1!=='12:34 — controlled first touch')throw new Error('Missing observations or linked evidence were not retained');
+  if(savedPerformance.length!==1||savedPerformance[0].ratings.tactical!==7||savedPerformance[0].indicators.technical2!==7||savedPerformance[0].indicators.attacking1!==null||savedPerformance[0].indicatorEvidence.technical1!=='12:34 — controlled first touch')throw new Error('Missing observations or linked evidence were not retained: '+JSON.stringify(savedPerformance));
   const legacy=await page.evaluate(()=>{const ratings=Object.fromEntries(window.SPLPlayerPerformance.DOMAINS.map(k=>[k,7]));return {type:'spl-player-match-performance',version:1,id:'legacy-test',playerName:'Legacy Test',role:'midfielder',opponent:'Test FC',date:'2026-12-12',ratings,evaluation:window.SPLPlayerPerformance.evaluate({role:'midfielder',ratings})};});
   await page.locator('#importHistoryFile').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('1 evaluation(s) imported'));

@@ -75,7 +75,7 @@
     });
     if(!coverage.observed)throw new Error('Rate at least one observed indicator before calculating a match rating.');
     const weights=WEIGHTS[role],available=DOMAINS.filter(k=>ratings[k]!==null),weightTotal=available.reduce((sum,k)=>sum+weights[k],0);
-    const effectiveWeights=Object.fromEntries(DOMAINS.map(k=>[k,ratings[k]===null?null:Number((weights[k]/weightTotal).toFixed(6))]));
+    const effectiveWeights=Object.fromEntries(DOMAINS.map(k=>[k,ratings[k]===null?null:weights[k]/weightTotal]));
     const sufficient=coverage.observed>=6&&available.length>=3;
     const rawRating=available.reduce((sum,k)=>sum+ratings[k]*weights[k],0)/weightTotal;
     const rating=sufficient?Number(rawRating.toFixed(1)):null;
@@ -116,13 +116,15 @@
       if(Object.entries(record.indicatorEvidence).some(([k,v])=>!keys.includes(k)||typeof v!=='string'||v.length>500))throw new Error('Indicator evidence must contain known indicators and text no longer than 500 characters.');
     }
     if(!record.evaluation)throw new Error('Stored match rating does not match the supplied domain ratings.');
-    if(expected.rating===null){if(record.evaluation.rating!==null||record.evaluation.status!=='insufficient_evidence')throw new Error('Insufficient-evidence records must not contain a numeric match rating.');}
+    const available=record.indicators===undefined?[]:DOMAINS.filter(k=>expected.ratings[k]!==null),weightTotal=available.reduce((sum,k)=>sum+expected.weights[k],0),legacyRating=available.length?Number((available.reduce((sum,k)=>sum+expected.ratings[k]*expected.weights[k],0)/weightTotal).toFixed(1)):null;
+    const legacyIndicatorRecord=record.indicators!==undefined&&record.evaluation.status===undefined&&Number.isFinite(Number(record.evaluation.rating))&&Number(record.evaluation.rating)===legacyRating;
+    if(expected.rating===null){if(record.evaluation.rating!==null&&!legacyIndicatorRecord||record.evaluation.rating===null&&record.evaluation.status!=='insufficient_evidence'&&!legacyIndicatorRecord)throw new Error('Insufficient-evidence records must not contain a numeric match rating.');}
     else if(!Number.isFinite(Number(record.evaluation.rating))||Number(record.evaluation.rating)!==expected.rating)throw new Error('Stored match rating does not match the supplied domain ratings.');
-    if(expected.status&&record.evaluation.status!==expected.status)throw new Error('Stored evidence status does not match the supplied observations.');
+    if(expected.status&&record.evaluation.status!==expected.status&&!legacyIndicatorRecord)throw new Error('Stored evidence status does not match the supplied observations.');
     const derivedFields=record.indicators===undefined
       ?['ratings','weights','ranked','strengths','development','role','roleLabel','confidence']
       :['ratings','weights','effectiveWeights','ranked','strengths','development','role','roleLabel','coverage','minimumEvidence','confidence'];
-    if(derivedFields.some(key=>!sameData(record.evaluation[key],expected[key])))throw new Error('Stored evaluation details do not match the supplied observations.');
+    if(!legacyIndicatorRecord&&derivedFields.some(key=>!sameData(record.evaluation[key],expected[key])))throw new Error('Stored evaluation details do not match the supplied observations.');
     if(typeof record.opponent!=='string'||!record.opponent.trim()||typeof record.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(record.date))throw new Error('Match details are missing or invalid.');
     const parts=record.date.split('-').map(Number),calendarDate=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));
     if(calendarDate.getUTCFullYear()!==parts[0]||calendarDate.getUTCMonth()!==parts[1]-1||calendarDate.getUTCDate()!==parts[2])throw new Error('Match date is not a valid calendar date.');
@@ -137,5 +139,13 @@
     if(record.evidenceNotes!==undefined&&(typeof record.evidenceNotes!=='string'||record.evidenceNotes.length>3000))throw new Error('Evidence notes must be text no longer than 3000 characters.');
     return true;
   }
-  return {DOMAINS,LABELS,WEIGHTS,ROLE_LABELS,INDICATORS,evaluate,evaluateIndicators,statSummary,validateRecord};
+  function normalizeRecord(record){
+    validateRecord(record);
+    if(record.indicators!==undefined&&record.evaluation.status===undefined){
+      const evaluation=evaluateIndicators(record.role,record.indicators);
+      return {...record,ratings:evaluation.ratings,evaluation};
+    }
+    return record;
+  }
+  return {DOMAINS,LABELS,WEIGHTS,ROLE_LABELS,INDICATORS,evaluate,evaluateIndicators,statSummary,validateRecord,normalizeRecord};
 });
