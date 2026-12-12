@@ -28,6 +28,13 @@ const fs=require('node:fs/promises');
   assert.equal(records[0].evaluation.rating,null);
   assert.equal(records[0].evaluation.status,'insufficient_evidence');
 
+  await page.locator('#opponent').fill('Changed opponent');
+  await page.locator('#saveEvaluation').click();
+  assert.match(await page.locator('#status').innerText(),/Evaluate a match before saving/i,'editing match details must invalidate the previously calculated evaluation');
+  assert.equal((await page.evaluate(()=>JSON.parse(localStorage.getItem('spl-player-performance-v1')))).length,1,'stale evaluation must not be saved under changed match details');
+  await page.locator('#opponent').fill('QA United');
+  await page.locator('#evaluate').click();
+
   await page.locator('#matchDate').fill('2026-12-12');
   await page.locator('#indicator-technical2').selectOption('6');
   await page.locator('#indicator-defending1').selectOption('9');
