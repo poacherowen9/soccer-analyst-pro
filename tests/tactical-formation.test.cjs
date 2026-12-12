@@ -72,6 +72,19 @@ assert.equal(sparseEvidence.formations.inPossession.shape,null);
 const sparseCoverageOverride=estimateMatchShape({teamId:'home',minPhaseFrameCoverage:.2,frames:Array.from({length:12},(_,t)=>t<3?shapedFrame(t,[4,3,3]):({...shapedFrame(t,[4,3,3]),players:shapedFrame(t,[4,3,3]).players.slice(0,6)}))});
 assert.equal(sparseCoverageOverride.formations.inPossession.status,'estimated');
 assert.throws(()=>estimateMatchShape({teamId:'home',minPhaseFrameCoverage:1.1,frames:[]}),/Invalid estimator thresholds/);
+const atCoverageThreshold=estimateMatchShape({teamId:'home',frames:Array.from({length:6},(_,t)=>t<3?frame(t):{...frame(t),players:[]})}).formations.inPossession;
+assert.equal(atCoverageThreshold.phaseFrameCoverage,.5);
+assert.equal(atCoverageThreshold.status,'estimated');
+assert.equal(atCoverageThreshold.minimumPhaseFrameCoverage,.5);
+const belowCoverageThreshold=estimateMatchShape({teamId:'home',frames:Array.from({length:1000},(_,t)=>t<499?frame(t):{...frame(t),players:[]})}).formations.inPossession;
+assert.equal(belowCoverageThreshold.phaseFrameCoverage,.5);
+assert.equal(belowCoverageThreshold.status,'insufficient_evidence');
+assert.equal(belowCoverageThreshold.reason,'low_phase_frame_coverage');
+const emptyPhase=estimateMatchShape({teamId:'home',minPhaseFrameCoverage:0,frames:[]}).formations.inPossession;
+assert.equal(emptyPhase.reason,'no_phase_frames');
+assert.equal(emptyPhase.phaseFrameCoverage,0);
+assert.equal(estimateMatchShape({teamId:'home',minPhaseFrameCoverage:1,frames:[frame(0),frame(1),frame(2)]}).formations.inPossession.status,'estimated');
+for(const threshold of [-.01,NaN,Infinity,'0.5'])assert.throws(()=>estimateMatchShape({teamId:'home',minPhaseFrameCoverage:threshold,frames:[]}),/Invalid estimator thresholds/);
 
 const coordinateFixtures=[
   ['4-2-3-1',[[10,14],[12,37],[13,63],[14,86],[33,38],[34,62],[52,17],[53,50],[54,83],[74,50]]],
@@ -102,6 +115,10 @@ assert.equal(borderline.frames[0].reason,'ambiguous_line_separation');
 assert.equal(borderline.formations.inPossession.status,'ambiguous');
 assert.equal(borderline.formations.inPossession.shape,null);
 assert.equal(borderline.formations.inPossession.ambiguousFrames,3);
+const sparseAmbiguous=estimateMatchShape({teamId:'home',frames:[...borderlineFrames,...Array.from({length:4},(_,i)=>({...frame(i+3),players:[]}))]});
+assert.equal(sparseAmbiguous.formations.inPossession.status,'insufficient_evidence');
+assert.equal(sparseAmbiguous.formations.inPossession.reason,'low_phase_frame_coverage');
+assert.equal(sparseAmbiguous.formations.inPossession.usableFrames,3);
 const excessive=estimateMatchShape({teamId:'home',frames:[0,1,2].map(t=>frame(t,'home',[0,1,20,21,40,41,60,61,80,81]))});
 assert.equal(excessive.frames[0].reason,'excess_line_clusters');
 assert.equal(excessive.formations.inPossession.status,'ambiguous');
