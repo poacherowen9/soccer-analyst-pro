@@ -264,7 +264,7 @@ function analyzeTrackingData(){
  const out=$('trackingAnalysis');if(!out)return;
  if(frames.length<2){out.innerHTML='<div class="notice">At least two timestamped frames are required for movement analysis.</div>';return}
  const teamNames=['ours','opp'],labels={ours:'Our team',opp:'Opponent'},stats={},tracks=new Map(),shapeCounts={ours:{},opp:{}},coverage={ours:{withPositions:0,exact11:0,under11:0,over11:0,players:0},opp:{withPositions:0,exact11:0,under11:0,over11:0,players:0}};
- teamNames.forEach(t=>stats[t]={frames:0,players:0,width:[],length:[],spread:[],cx:[],cy:[]});
+ teamNames.forEach(t=>stats[t]={frames:0,players:0,width:[],length:[],spread:[],nearest:[],cx:[],cy:[]});
  let observations=0;
  frames.forEach(f=>{
   const seen=new Set();
@@ -282,14 +282,14 @@ function analyzeTrackingData(){
    if(!ps.length)return;
    const x=ps.map(p=>Number(p.x)),y=ps.map(p=>Number(p.y)),cx=x.reduce((a,b)=>a+b,0)/x.length,cy=y.reduce((a,b)=>a+b,0)/y.length;
    stats[team].frames++;stats[team].players+=ps.length;stats[team].width.push(Math.max(...x)-Math.min(...x));stats[team].length.push(Math.max(...y)-Math.min(...y));
-   stats[team].spread.push(ps.reduce((n,p)=>n+Math.hypot(Number(p.x)-cx,Number(p.y)-cy),0)/ps.length);stats[team].cx.push(cx);stats[team].cy.push(cy);
+   stats[team].spread.push(ps.reduce((n,p)=>n+Math.hypot(Number(p.x)-cx,Number(p.y)-cy),0)/ps.length);if(ps.length>1){const nearest=ps.map((p,i)=>Math.min(...ps.filter((_,j)=>j!==i).map(q=>meters(Number(p.x)-Number(q.x),Number(p.y)-Number(q.y)))));stats[team].nearest.push(avg(nearest))}stats[team].cx.push(cx);stats[team].cy.push(cy);
    const shape=inferTrackingFormation(ps,team);
    if(shape){const estimated=f.possessionSource==='ball-proximity-estimate',phase=f.possessionTeam==='ours'||f.possessionTeam==='opp'?(team===f.possessionTeam?(estimated?'Estimated in possession':'In possession'):(estimated?'Estimated out of possession':'Out of possession')):'Phase not supplied',key=phase+'|'+shape.formation;shapeCounts[team][key]=(shapeCounts[team][key]||0)+1}
   });
  });
  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,meters=(dx,dy)=>Math.hypot(dx*.68,dy*1.05);
  const teamRows=teamNames.filter(t=>stats[t].frames).map(t=>{
-  const s=stats[t];return '<tr><td><b>'+labels[t]+'</b></td><td>'+s.players+'</td><td>'+avg(s.width).toFixed(1)+'</td><td>'+avg(s.length).toFixed(1)+'</td><td>'+avg(s.spread).toFixed(1)+'</td><td>'+avg(s.cx).toFixed(1)+', '+avg(s.cy).toFixed(1)+'</td></tr>';
+  const s=stats[t];return '<tr><td><b>'+labels[t]+'</b></td><td>'+s.players+'</td><td>'+avg(s.width).toFixed(1)+'</td><td>'+avg(s.length).toFixed(1)+'</td><td>'+avg(s.spread).toFixed(1)+'</td><td>'+(s.nearest.length?avg(s.nearest).toFixed(1):'n/a')+'</td><td>'+avg(s.cx).toFixed(1)+', '+avg(s.cy).toFixed(1)+'</td></tr>';
  }).join('');
  const shapeRows=teamNames.flatMap(team=>Object.entries(shapeCounts[team]).map(([key,count])=>{const [phase,formation]=key.split('|');return {team,phase,formation,count}})).sort((a,b)=>a.team.localeCompare(b.team)||a.phase.localeCompare(b.phase)||b.count-a.count);
  const coverageRows=teamNames.map(team=>{const c=coverage[team],avgPlayers=(c.players/frames.length).toFixed(1);return '<tr><td><b>'+labels[team]+'</b></td><td>'+c.withPositions+'/'+frames.length+'</td><td>'+c.exact11+'</td><td>'+c.under11+'</td><td>'+c.over11+'</td><td>'+avgPlayers+'</td></tr>'}).join('');
@@ -313,7 +313,7 @@ function analyzeTrackingData(){
  out.innerHTML='<h4 class="title">Tracking movement analysis</h4><p class="muted">Processed '+frames.length+' frames, '+observations+' player-position observations, over '+fmt(end-start)+'. Team shape values are averages of the supplied coordinates.</p>'+
  '<div class="notice">Coordinate-based indicators only. Formation estimates use exactly 11 players and vertical line spacing; the deepest player is treated as goalkeeper unless labelled GK. The selected coordinate direction is: our team attacks toward the '+($('trackingAttackDirection')?.value==='down'?'bottom':'top')+' of the map. In/out-of-possession labels appear when a frame has an explicit possession_team value or a clearly marked nearest-player ball-proximity estimate. A proximity estimate requires both teams, a detected ball, a player within 3 m and at least 0.75 m separation from the nearest opponent; contested near-ball frames remain unlabelled. This is a geometric heuristic, not official possession data. The app does not recognize possession directly from video. Distances assume a normalized 105 m × 68 m pitch; use provider metric coordinates only after converting them to this normalized pitch scale.</div>'+
  '<h4>Tracking data coverage</h4><div class="tablewrap"><table><tr><th>Team</th><th>Frames with positions</th><th>Exactly 11</th><th>Under 11</th><th>Over 11</th><th>Average players / frame</th></tr>'+coverageRows+'</table></div><p class="hint">Ball positions: '+ballFrames+'/'+frames.length+' frames. Possession labels: '+explicitPossessionFrames+' explicit, '+estimatedPossessionFrames+' separated ball-proximity estimates, '+contestedPossessionFrames+' contested near-ball frames left unlabelled, '+unlabelledPossessionFrames+' total unlabelled. Incomplete or overfull frames are excluded from 11-player formation estimates.</p>'+ '<h4>Estimated formations by possession phase</h4>'+shapeMarkup+
- '<h4>Team positional profile</h4>'+ (teamRows?'<div class="tablewrap"><table><tr><th>Team</th><th>Samples</th><th>Width (% pitch)</th><th>Length (% pitch)</th><th>Spread (% pitch)</th><th>Average centre (x, y)</th></tr>'+teamRows+'</table></div>':'<p>No team positions available.</p>')+
+ '<h4>Team positional profile</h4>'+ (teamRows?'<div class="tablewrap"><table><tr><th>Team</th><th>Samples</th><th>Width (% pitch)</th><th>Length (% pitch)</th><th>Spread (% pitch)</th><th>Mean nearest teammate distance (m)</th><th>Average centre (x, y)</th></tr>'+teamRows+'</table></div>':'<p>No team positions available.</p>')+
  '<h4>Tracked player movement</h4>'+ (movementRows?'<div class="tablewrap"><table><tr><th>Player ID / label</th><th>Samples</th><th>Distance</th><th>Mean speed</th></tr>'+movementRows+'</table></div>':'<p>Each player needs at least two timestamped observations to calculate movement.</p>')+'<h4>Team positional occupancy heat maps</h4>'+ (occupancyMarkup?'<div class="grid two">'+occupancyMarkup+'</div>':'<p>No player positions available for heat-map rendering.</p>')+
  '<p class="hint">Team width, length and spread are expressed as percentages of pitch dimensions. Distance uses a 105 m × 68 m pitch assumption. Average speed is a simple sample-to-sample mean, not GPS-grade load data.</p>';
 }
