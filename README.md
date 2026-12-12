@@ -170,7 +170,7 @@ Every generated practice now includes a five-part on-pitch coaching sequence: se
 ### Player tracking ambiguity review
 
 - Player association now checks the selected one-to-one match against plausible alternative detections for the same track and alternative tracks for the same detection. Close competing costs are recorded as ambiguous rather than treated as clean identity evidence.
-- Tracklet quality summaries count ambiguous associations and expose an ambiguity rate; coach review flags identify affected tracklets. This is a review safeguard, not a claim that the correct identity has been recovered. The matching remains provisional and should be checked against source footage, especially during crossings, crowded phases, occlusion, and camera movement.
+- Tracklet quality summaries report the match-level ambiguity rate as ambiguous associations divided by valid person detections. Per-track ambiguity counts and rates remain unavailable (`null`) because ambiguous observations are deliberately not attributed to a candidate track; they must never be converted to a misleading zero. Coach review flags identify affected observations. This is a review safeguard, not a claim that the correct identity has been recovered. The matching remains provisional and should be checked against source footage, especially during crossings, crowded phases, occlusion, and camera movement. Saved tracker checkpoints are schema-validated on resume; malformed or incompatible state is rejected with a restart instruction rather than silently resetting identity history.
 
 ### Ball tracking ambiguity safeguards
 
