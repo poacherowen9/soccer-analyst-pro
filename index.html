@@ -2567,7 +2567,9 @@ async function startFullMatchAnalysis(){
   $('fullMatchRunStatus').textContent=(result.status==='complete'?'Full-match detection pass complete. ':'Processing incomplete. ')+result.processedSamples.toLocaleString()+'/'+result.expectedSamples.toLocaleString()+' scheduled timestamps • '+result.uniqueTimestampSamples.toLocaleString()+' unique timestamp samples • '+result.duplicateDecodedSamples.toLocaleString()+' duplicate samples skipped • '+Math.round(result.processedFrameCoverage*100)+'% schedule coverage • '+result.personDetections.toLocaleString()+' person detections • '+result.ballDetections.toLocaleString()+' ball detections • '+(result.trackletCount??0).toLocaleString()+' provisional tracklets • '+result.completedChunkCount+'/'+result.chunkCount+' chunks. Tracklets are not roster identities; event statistics and player ratings are not validated by this pass.';
  }catch(error){$('fullMatchRunStatus').textContent=(error?.name==='AbortError'?'Cancelled. ':'Processing stopped: ')+(error?.message||error)+'. Completed chunks are retained locally and can be resumed with the same file and settings.'}
  finally{
+  try{storeApi?.close()}catch{}
   try{if(Number.isFinite(originalTime))vid.currentTime=originalTime}catch{}
+  vid.controls=controlsWereEnabled;fileInput.disabled=false;urlInput.disabled=false;loadUrlButton.disabled=false;
   if(!wasPaused)vid.play().catch(()=>{});
   splFullMatchAbortController=null;splFullMatchPaused=false;splFullMatchResumeResolver=null;
   start.disabled=false;pause.disabled=true;resume.disabled=true;cancel.disabled=true;
