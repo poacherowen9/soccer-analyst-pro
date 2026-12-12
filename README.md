@@ -26,6 +26,44 @@ The current browser detector uses RF-DETR Nano ONNX pinned to model revision `ea
 
 See [the detector licensing decision](docs/VIDEO-DETECTOR-LICENSING-DECISION.md) and [the football dataset register](docs/FOOTBALL-DATASET-REGISTER.md) for model boundaries, dataset screening, commercial-use safeguards, and evaluation requirements. The current detector is still generic COCO detection, not a football-specialized model.
 
+### Offline video evaluation
+
+The local Python standard-library evaluator compares a version 1 **frame detections JSON** export with independently reviewed reference boxes. No video or annotations are uploaded. Use only footage and annotations you are authorized to process; record licence, attribution, consent restrictions and provenance separately, and do not commit footage, personal identifiers or evaluation data. See the dataset register before using public data. SoccerTrack pitch-coordinate CSV is **not** image-box ground truth; its default five-second samples also exceed the four-second tracklet window.
+
+1. Assign whole matches, never adjacent clips from the same match, to train, validation or test before inspection. Reserve test matches for final evaluation. Include different authorized camera types and review occlusion, distant objects, pans, zoom and cuts separately. The manifest accepts one clip/export per match; do not disguise the same match under multiple IDs. Record actual clip boundaries and sampling settings in your local evaluation records.
+2. Sample the authorized video in the app, run detection and short-gap association, and export JSON **before manual tracklet merging or assignment**. Save model/runtime, backend, sampling interval and settings with the run. Label every exported timestamp independently, including genuinely empty frames. Reference `person` means every in-scope visible person, including officials and spectators, not just players; `sports ball` is separate. Use the same image, timestamp and 0–100 frame-percentage coordinate system as the export. Consistent reference IDs are anonymous identifiers within one clip, not roster names.
+3. Prepare the annotation JSON. `objects` must be exhaustive for each sampled frame; person IDs must be unique within the frame. Optional `cameraMotion` contains independently measured background translations from the preceding sampled frame to the indexed frame, in percent of frame width/height; omit transitions where translation is not meaningfully measurable. The indices are zero-based and must match the export order. Missing camera references are not treated as zero motion.
+
+```json
+{
+  "frames": [
+    {"timestampSeconds": 0, "objects": [{"label": "person", "id": "p1", "boxPercent": {"xmin": 10, "ymin": 20, "xmax": 20, "ymax": 60}}]},
+    {"timestampSeconds": 1, "objects": [{"label": "person", "id": "p1", "boxPercent": {"xmin": 12, "ymin": 20, "xmax": 22, "ymax": 60}}]}
+  ],
+  "cameraMotion": [{"frameIndex": 1, "dxPercent": 2, "dyPercent": 0}]
+}
+```
+
+4. Create a manifest outside the repository. Each match has one entry and must use its actual consistent match ID. Paths resolve relative to the manifest. `video_sha256` is the hash of the authorized source file; the evaluator records it but does not open or verify the video. Rights and revision strings are coach-entered provenance, not verified legal conclusions.
+
+```json
+{
+  "matches": [{
+    "match_id": "match-001", "split": "test",
+    "dataset": "authorized local footage", "dataset_revision": "source revision",
+    "rights": "permission or licence reference", "annotation_revision": "reviewed-v1",
+    "app_revision": "application commit", "video_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "annotations": "reference.json", "predictions": "frame-detections.json"
+  }]
+}
+```
+
+5. Run `python3 scripts/evaluate_video_tracking.py /path/to/manifest.json > /path/to/report.json`. Run regression checks with `python3 -m unittest discover -s tests -p 'test_evaluate_video_tracking.py'`. Compare held-out reports per match and camera condition; keep synthetic test results separate from real evaluation.
+
+The report includes per-match precision and recall at box IoU 0.5 by generic class, detection counts, excluded inference failures, person tracklet-ID coverage, identity switches and fragmentation, and camera-reference coverage and accepted-translation error. It records input hashes and export metadata. Box matching maximizes one-to-one match count, then total IoU; `--iou` changes the declared threshold. Ratios without a denominator are `null`. Failed inference frames are excluded from detection scores and break tracking continuity, so always review their count. A switch is a changed tracklet ID for the same reference person in adjacent successfully evaluated frames. Fragmentation is a matched–unmatched–matched interruption while that person is continuously annotated; leaving the view or an inference failure breaks the comparison. Track IDs are provisional and these counts are not standard IDF1/HOTA. Camera errors compare only accepted estimates with supplied references and describe image translation, not pitch movement. Report coverage alongside error; zoom and rotation are not measured. This evaluator does not calculate AP, identify players or roles, determine statistical confidence, or measure latency.
+
+Use the observed error counts and camera conditions to choose the next experiment; do not infer a winning approach from synthetic fixtures or one match. Independently validate the annotation quality and compare on held-out matches before claiming improvement. No permitted match footage has yet been evaluated with this tool.
+
 ## Video and tracking limitations
 
 The app can recognize several video-provider links, but recognizing a link does **not** grant access to its underlying stream. Embedded YouTube, Hudl, Veo, Spiideo, and Vimeo players do not automatically expose their video frames to this app.
