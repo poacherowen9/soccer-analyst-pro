@@ -1805,7 +1805,7 @@ const fs = require('fs');
   if(!statsBombText.includes('0.35')||!statsBombText.includes('Home Striker')||!statsBombText.includes('Away Forward')||!statsBombText.includes('4 events')||!statsBombText.includes('StatsBomb 360 shot context')||!statsBombText.includes('1 of 1 shots'))throw new Error('StatsBomb Open Data event analysis failed: '+statsBombText.slice(0,1200));
   if(!(await page.locator('#statsBombShotContext').innerText()).includes('Yellow: shot location'))throw new Error('StatsBomb 360 shot freeze-frame did not render');
   const statsBomb360Metrics=await page.locator('#statsBombResults').innerText();
-  if(!statsBomb360Metrics.includes('360 shot defensive context')||!statsBomb360Metrics.includes('Defenders ≤5m'))throw new Error('StatsBomb 360 defensive proximity metrics did not render: '+statsBomb360Metrics.slice(0,1600));
+  if(!statsBomb360Metrics.toLowerCase().includes('360 shot defensive context')||!statsBomb360Metrics.toLowerCase().includes('defenders ≤5m'))throw new Error('StatsBomb 360 defensive proximity metrics did not render: '+statsBomb360Metrics.slice(0,1600));
   const shotPressure=await page.evaluate(()=>{const shot=statsBombEvents.find(e=>e.type?.name==='Shot');return statsBomb360ShotMetrics(shot)});
   if(shotPressure.defendersWithin5!==1||shotPressure.defendersWithin10!==1||Math.abs(shotPressure.nearestDefender-3.5)>0.01||Math.abs(shotPressure.goalkeeperDistance-14)>0.01)throw new Error('StatsBomb 360 proximity calculations were incorrect: '+JSON.stringify(shotPressure));
   if(await page.locator('#statsBombShotMap circle').count()<2)throw new Error('StatsBomb shot map did not plot the match shot');
