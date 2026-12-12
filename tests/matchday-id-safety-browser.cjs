@@ -313,6 +313,45 @@ const assert = require('node:assert/strict');
     assert.ok(csvSafety.atFormula.startsWith('"\'\t@'), 'tab-prefixed at-sign formulas must be neutralized');
     assert.equal(csvSafety.negativeNumber, '"-1.5"', 'negative numeric values should remain numeric');
     assert.equal(csvSafety.normal, '"Player"', 'ordinary text should remain unchanged');
+    const assessmentPage = await browser.newPage();
+    await assessmentPage.goto('http://127.0.0.1:4173', { waitUntil: 'domcontentloaded' });
+    const assessmentName = `O'Connor & ⚽ <img src=x onerror=window.__assessmentXss=1>`;
+    const assessmentText = `Notes & punctuation ' " ⚽ <svg onload=window.__assessmentXss=1></svg>`;
+    const assessmentSkill = `Scanning <img src=x onerror=window.__assessmentXss=1>`;
+    await assessmentPage.evaluate(name => {
+      db.players = [{ id: 'assessment-player', name, team: "Men's", position: 'Midfielder' }];
+      db.developmentPlans = [{ id: 'assessment-plan', playerId: 'assessment-player', focus: 'Scanning', cornerRatings: {}, skillRatings: {}, reviews: [], ratingHistory: [] }];
+      render();
+    }, assessmentName);
+    const assessment = {
+      type: 'spl-player-self-assessment', version: 1, playerName: assessmentName,
+      cornerRatings: { technical: 4, tactical: 3, physical: 3, psychosocial: 4 },
+      positionSkills: { [assessmentSkill]: 4 }, positionSkillNotes: { [assessmentSkill]: assessmentText },
+      reflection: { strengths: assessmentText }
+    };
+    await assessmentPage.locator('#playerAssessmentFile').setInputFiles({
+      name: 'synthetic-assessment.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(assessment))
+    });
+    await assessmentPage.waitForFunction(() => document.getElementById('assessmentImportStatus').textContent.includes('Response ready'));
+    await assessmentPage.locator('#importPlayerAssessment').dispatchEvent('click');
+    const assessmentRender = await assessmentPage.evaluate(() => {
+      const host = document.getElementById('developmentPlans');
+      return { text: host.textContent, active: host.querySelectorAll('img,svg,[onerror],[onload]').length, executed: window.__assessmentXss };
+    });
+    assert.equal(assessmentRender.active, 0, 'assessment strings must not create active elements');
+    assert.equal(assessmentRender.executed, undefined, 'assessment strings must not execute');
+    for (const text of [assessmentName, assessmentText, assessmentSkill]) assert.ok(assessmentRender.text.includes(text), 'assessment text must remain intact in the plan');
+    const reportDownload = assessmentPage.waitForEvent('download');
+    await assessmentPage.locator('#developmentPlans [data-plan-action="export"]').dispatchEvent('click');
+    const reportPath = await (await reportDownload).path();
+    const reportHtml = require('node:fs').readFileSync(reportPath, 'utf8');
+    const report = await assessmentPage.evaluate(html => {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      return { text: doc.body.textContent, active: doc.querySelectorAll('img,svg,[onerror],[onload]').length };
+    }, reportHtml);
+    assert.equal(report.active, 0, 'assessment report must not contain injected active elements');
+    for (const text of [assessmentName, assessmentText, assessmentSkill]) assert.ok(report.text.includes(text), 'assessment text must remain intact in the report');
+    await assessmentPage.close();
     console.log('Matchday hostile-ID browser tests passed.');
   } finally {
     await browser.close();

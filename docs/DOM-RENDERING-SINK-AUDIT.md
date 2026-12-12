@@ -23,6 +23,12 @@ The match form converts scores to numbers, but workspace backups and existing lo
 
 This review covers only match-score text interpolation, not other fields or contexts in those renderers. The rest of the inventory remains unreviewed and the application is not certified XSS-safe.
 
+## Reviewed flow: player self-assessment text
+
+The player form renders position skills from fixed lists and exports responses as JSON. In the coach workspace, imported names, skill names, skill notes and reflections reach the plan and downloaded HTML report as text; those output paths use `esc`, and the import status uses `textContent`. The browser regression imports synthetic image and SVG payloads and checks both views preserve punctuation and Unicode without creating injected elements.
+
+This review does not cover every assessment field, other renderers or all sinks in the application.
+
 ## `index.html` direct sinks
 
 | Line | Sink | Nearest enclosing function | Source excerpt |
