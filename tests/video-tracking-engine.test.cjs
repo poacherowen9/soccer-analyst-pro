@@ -38,7 +38,15 @@ for (const [label,mutate] of [
   ['reused track identifier',s=>{s.completedTracks.push(structuredClone(s.tracks[0]))}],
   ['reused next identifier',s=>{s.nextTrackId=1}],
   ['malformed appearance vector',s=>{s.tracks[0].appearance=[1,'0']}],
-  ['track timestamp beyond checkpoint',s=>{s.tracks[0].lastTimestampSeconds=s.lastTimestampSeconds+1}]
+  ['track timestamp beyond checkpoint',s=>{s.tracks[0].lastTimestampSeconds=s.lastTimestampSeconds+1}],
+  ['matched detections exceed total',s=>{s.stats.matchedHigh=s.stats.detections+1}],
+  ['ambiguous detections exceed remaining detections',s=>{s.stats.ambiguousAssociations=s.stats.detections}],
+  ['new track count disagrees with track records',s=>{s.stats.newTracklets++}],
+  ['expired count disagrees with completed records',s=>{s.stats.expiredTracklets++}],
+  ['observation total disagrees with match counters',s=>{s.stats.matchedHigh++}],
+  ['zero-frame checkpoint has timestamp',s=>{s.stats.frames=0}],
+  ['nonzero frame checkpoint lacks timestamp',s=>{s.lastTimestampSeconds=null}],
+  ['unsafe aggregate counter',s=>{s.stats.detections=Number.MAX_SAFE_INTEGER+1}]
 ]) {
   const corrupted=structuredClone(serialized);
   mutate(corrupted);
