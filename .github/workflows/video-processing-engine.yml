@@ -5,7 +5,9 @@ on:
     branches: [main]
     paths:
       - 'video-processing-engine.js'
+      - 'video-analysis-runner.js'
       - 'tests/video-processing-engine.test.cjs'
+      - 'tests/video-analysis-runner.test.cjs'
       - '.github/workflows/video-processing-engine.yml'
   push:
     branches: [feature/full-match-video-analysis]
@@ -34,6 +36,10 @@ jobs:
       - name: Validate JavaScript syntax
         run: |
           node --check video-processing-engine.js
+          node --check video-analysis-runner.js
           node --check tests/video-processing-engine.test.cjs
+          node --check tests/video-analysis-runner.test.cjs
       - name: Run full-match processing planner tests
         run: node tests/video-processing-engine.test.cjs
+      - name: Run sequential local video runner tests
+        run: node tests/video-analysis-runner.test.cjs
