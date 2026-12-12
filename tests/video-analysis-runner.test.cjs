@@ -80,6 +80,7 @@ class FakeVideo extends EventTarget {
   assert.equal(seen.length, 4, 'changed model revision must not reuse old model detections');
 
   class LowFrameRateVideo extends FakeVideo {
+    constructor(duration) { super(duration); this.frameRate = 2; }
     requestVideoFrameCallback(callback) {
       const mediaTime = Math.floor(this.currentTime * 2) / 2;
       queueMicrotask(() => callback(0, { mediaTime }));
@@ -203,6 +204,7 @@ class FakeVideo extends EventTarget {
   persistentRecords.set(checkpointEntry[0], originalCheckpoint);
 
   class BoundaryVideo extends FakeVideo {
+    constructor(duration) { super(duration); this.frameRate = 2; }
     requestVideoFrameCallback(callback) {
       const time = this.currentTime === 5 ? 4.5 : Math.floor(this.currentTime * 2) / 2;
       queueMicrotask(() => callback(0, { mediaTime: time })); return 1;
@@ -271,7 +273,14 @@ class FakeVideo extends EventTarget {
     requestVideoFrameCallback(callback) { queueMicrotask(() => callback(0, { mediaTime: 0 })); return 1; }
     cancelVideoFrameCallback() {}
   }
-  await assert.rejects(runner.seekVideo(new MismatchedVideo(10), 5), /does not match/);
+  await assert.rejects(runner.seekVideo(new MismatchedVideo(10), 5), /outside the source-frame tolerance/);
+  class OutOfToleranceVideo extends FakeVideo {
+    requestVideoFrameCallback(callback) { queueMicrotask(() => callback(0, { mediaTime: 4.5 })); return 1; }
+    cancelVideoFrameCallback() {}
+  }
+  await assert.rejects(runner.seekVideo(new OutOfToleranceVideo(10), 5), /outside the source-frame tolerance/);
+  const acceptedLowRate = await runner.seekVideo(new LowFrameRateVideo(10), 5);
+  assert.equal(acceptedLowRate.actualTime, 4.5, 'a frame within one declared source-frame interval may be accepted');
   class BackwardsVideo extends FakeVideo {
     requestVideoFrameCallback(callback) {
       const time = this.currentTime === 1 ? 1.4 : this.currentTime === 2 ? 1.2 : this.currentTime;
