@@ -171,8 +171,15 @@
     if (!checkpoint) checkpoint = engine.createCheckpoint(plan, videoSha256, []);
 
     const totalSamples = plan.sampleCount;
-    let completedSamples = checkpoint.completedChunkIndices.reduce((sum, index) => sum + engine.getChunk(plan, index).sampleCount, 0);
+    let completedSamples = 0, personDetections = 0, ballDetections = 0;
     const completedChunks = new Set(checkpoint.completedChunkIndices);
+    for (const index of completedChunks) {
+      const saved = await store.get(makeStorageKey(videoSha256, plan.planKey, index));
+      if (!saved || saved.sampleCount !== engine.getChunk(plan, index).sampleCount) throw new Error('A completed checkpoint chunk is missing or incomplete in local storage: ' + index);
+      completedSamples += saved.sampleCount;
+      personDetections += Number(saved.personDetectionCount) || 0;
+      ballDetections += Number(saved.ballDetectionCount) || 0;
+    }
     onProgress({ status: 'running', completedSamples, totalSamples, completedChunks: completedChunks.size, totalChunks: plan.chunkCount, coverage: totalSamples ? completedSamples / totalSamples : 0 });
 
     for (const chunkIndex of engine.remainingChunks(plan, checkpoint)) {
@@ -215,6 +222,8 @@
         onProgress({ status: 'running', completedSamples, totalSamples, completedChunks: completedChunks.size, totalChunks: plan.chunkCount, currentChunk: chunkIndex, currentTimestampSeconds: timing.actualTime, coverage: totalSamples ? completedSamples / totalSamples : 0 });
       }
 
+      const personDetectionCount = observations.reduce((sum, item) => sum + (item.inference?.detections || []).filter(d => d?.label === 'person').length, 0);
+      const ballDetectionCount = observations.reduce((sum, item) => sum + (item.inference?.detections || []).filter(d => d?.label === 'sports ball').length, 0);
       const chunkRecord = {
         key: makeStorageKey(videoSha256, plan.planKey, chunkIndex),
         videoSha256,
@@ -222,9 +231,13 @@
         chunkIndex,
         firstSampleIndex: chunk.firstSampleIndex,
         sampleCount: chunk.sampleCount,
+        personDetectionCount,
+        ballDetectionCount,
         observations
       };
       await store.put(chunkRecord);
+      personDetections += personDetectionCount;
+      ballDetections += ballDetectionCount;
       checkpoint = engine.completeChunk(plan, videoSha256, checkpoint, chunkIndex);
       checkpoint.updatedAt = new Date().toISOString();
       await store.put({ key: checkpointKey, ...checkpoint });
@@ -240,6 +253,8 @@
       processedSamples: completedSamples,
       expectedSamples: totalSamples,
       processedFrameCoverage: totalSamples ? completedSamples / totalSamples : 0,
+      personDetections,
+      ballDetections,
       processedCadenceFps: plan.targetFps,
       chunkCount: plan.chunkCount,
       completedChunkCount: completedChunks.size,
