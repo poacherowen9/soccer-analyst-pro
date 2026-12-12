@@ -282,7 +282,7 @@ function analyzeTrackingData(){
    if(!ps.length)return;
    const x=ps.map(p=>Number(p.x)),y=ps.map(p=>Number(p.y)),cx=x.reduce((a,b)=>a+b,0)/x.length,cy=y.reduce((a,b)=>a+b,0)/y.length;
    stats[team].frames++;stats[team].players+=ps.length;stats[team].width.push(Math.max(...x)-Math.min(...x));stats[team].length.push(Math.max(...y)-Math.min(...y));
-   stats[team].spread.push(ps.reduce((n,p)=>n+Math.hypot(Number(p.x)-cx,Number(p.y)-cy),0)/ps.length);if(ps.length>1){const nearest=ps.map((p,i)=>Math.min(...ps.filter((_,j)=>j!==i).map(q=>meters(Number(p.x)-Number(q.x),Number(p.y)-Number(q.y)))));stats[team].nearest.push(avg(nearest))}stats[team].cx.push(cx);stats[team].cy.push(cy);
+   stats[team].spread.push(ps.reduce((n,p)=>n+Math.hypot(Number(p.x)-cx,Number(p.y)-cy),0)/ps.length);if(ps.length>1){const nearest=ps.map((p,i)=>Math.min(...ps.filter((_,j)=>j!==i).map(q=>meters(Number(p.x)-Number(q.x),Number(p.y)-Number(q.y)))));stats[team].nearest.push(nearest.reduce((sum,value)=>sum+value,0)/nearest.length)}stats[team].cx.push(cx);stats[team].cy.push(cy);
    const shape=inferTrackingFormation(ps,team);
    if(shape){const estimated=f.possessionSource==='ball-proximity-estimate',phase=f.possessionTeam==='ours'||f.possessionTeam==='opp'?(team===f.possessionTeam?(estimated?'Estimated in possession':'In possession'):(estimated?'Estimated out of possession':'Out of possession')):'Phase not supplied',key=phase+'|'+shape.formation;shapeCounts[team][key]=(shapeCounts[team][key]||0)+1}
   });
