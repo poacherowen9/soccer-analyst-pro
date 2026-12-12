@@ -170,6 +170,18 @@ const assert = require('node:assert/strict');
     assert.equal(persistedValues.images, 0, 'persisted numeric-looking values must not create HTML elements');
     assert.equal(persistedValues.xss, undefined, 'persisted rating and workload values must not execute HTML');
     assert.ok(persistedValues.escapedText.every(Boolean), 'hostile values should remain visible as literal text');
+    const developmentModal = await page.evaluate(() => {
+      developmentPlanModal(db.developmentPlans[0]);
+      const body = $('modalBody');
+      return {
+        images: body.querySelectorAll('img').length,
+        text: body.textContent,
+        playerRatings: ['dpPlayerTechnical','dpPlayerTactical','dpPlayerPhysical','dpPlayerPsychosocial'].map(id => $(id)?.textContent)
+      };
+    });
+    assert.equal(developmentModal.images, 0, 'hostile player self-ratings must not create elements in the development editor');
+    assert.ok(developmentModal.text.includes(hostileValue), 'hostile self-rating data should remain visible as literal text');
+
     const tacticalSvg = await page.evaluate(async () => {
       markers = [{ id: 'qa-marker', x: '20" onload="window.__svgXss=1', y: '35', label: 'Safe label', side: 'ours' }];
       lines = [{ mode: 'pass', x1: '10" onload="window.__svgXss=1', y1: 20, x2: 80, y2: 90 }];
