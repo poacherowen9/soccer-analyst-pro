@@ -41,7 +41,7 @@ class FakeVideo extends EventTarget {
   const seen = [];
   const progress = [];
   const options = {
-    video, file, plan, engine: planner, trackingEngine: tracking, store, cryptoProvider: webcrypto,
+    video, file, plan, engine: planner, trackingEngine: tracking, store, cryptoProvider: webcrypto, modelVersion: 'test-model-v1', runtimeVersion: 'test-runtime-v1', inferenceSettings: { threshold: .1 },
     captureFrame: async () => ({ width: 1920, height: 1080 }),
     inferFrame: async (_frame, provenance) => {
       seen.push(provenance);
@@ -72,6 +72,10 @@ class FakeVideo extends EventTarget {
   assert.equal(repeated.ballDetections, 1);
   assert.equal(repeated.trackletCount, 1);
   assert.equal(seen.length, 2, 'completed chunk must not be processed again on resume');
+  const changedModelResult = await runner.runVideoAnalysis({ ...options, modelVersion: 'test-model-v2' });
+  assert.notEqual(changedModelResult.planKey, result.planKey, 'changing the model revision must create a new checkpoint namespace');
+  assert.equal(changedModelResult.modelVersion, 'test-model-v2');
+  assert.equal(seen.length, 4, 'changed model revision must not reuse old model detections');
 
   class LowFrameRateVideo extends FakeVideo {
     requestVideoFrameCallback(callback) {
