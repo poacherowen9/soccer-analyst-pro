@@ -199,6 +199,21 @@ const fs = require('fs');
   if (!trackingReport.includes('Tracking movement analysis') || !trackingReport.includes('Our team') || !trackingReport.includes('p1') || !trackingReport.toLowerCase().includes('mean nearest teammate distance (m)')) {
     throw new Error('Tracking movement analysis did not calculate team and player indicators: '+trackingReport);
   }
+  const movementGapQa=await page.evaluate(()=>{
+    const original=db.trackingFrames;
+    db.trackingFrames=[
+      {timestamp:0,players:[{id:'gap-player',label:'Gap Player',side:'ours',x:10,y:50}]},
+      {timestamp:1,players:[{id:'gap-player',label:'Gap Player',side:'ours',x:11,y:50}]},
+      {timestamp:30,players:[{id:'gap-player',label:'Gap Player',side:'ours',x:90,y:50}]},
+      {timestamp:31,players:[{id:'gap-player',label:'Gap Player',side:'ours',x:91,y:50}]}
+    ];
+    analyzeTrackingData();
+    const report=document.querySelector('#trackingAnalysis').innerText;
+    db.trackingFrames=original;
+    analyzeTrackingData();
+    return {report};
+  });
+  if(!movementGapQa.report.includes('Valid movement segments')||!movementGapQa.report.includes('Excluded long gaps')||!movementGapQa.report.includes('2.0 m')||!movementGapQa.report.includes('1 long interval')) throw new Error('Player movement analysis did not exclude long unobserved gaps or disclose the safeguard: '+movementGapQa.report);
   if (await page.locator('#trackingAnalysis svg[aria-label="Our team positional occupancy heat map"]').count() !== 1 || await page.locator('#trackingAnalysis svg[aria-label="Opponent positional occupancy heat map"]').count() !== 1) throw new Error('Tracking positional occupancy heat maps were not rendered for both teams');
   await page.locator('#trackingFrameSelect').selectOption('0');
   await page.locator('#applyTrackingFrame').click();
