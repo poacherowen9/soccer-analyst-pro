@@ -1366,6 +1366,10 @@ const fs = require('fs');
   });
   if(!localVideoErrorQa.status.includes('could not be decoded')||!localVideoErrorQa.samplingDisabled)throw new Error('Unsupported local video did not show a clear decode error: '+JSON.stringify(localVideoErrorQa));
 
+  // Remote media playback is not proof that canvas frame extraction is permitted.
+  const remoteFrameAccessQa=await page.evaluate(()=>({security:videoFrameAccessErrorMessage({name:'SecurityError',message:'tainted canvas'}),network:videoFrameAccessErrorMessage({name:'NetworkError',message:'seek failed'})}));
+  if(!remoteFrameAccessQa.security.includes('allows playback but blocks frame extraction')||!remoteFrameAccessQa.security.includes('No frames were retained')||!remoteFrameAccessQa.network.includes('seek failed'))throw new Error('Remote frame-access diagnostics did not distinguish CORS from ordinary extraction errors: '+JSON.stringify(remoteFrameAccessQa));
+
   // Frame sampling must wait for the browser to present a decoded frame after seeking.
   const decodedFrameQa=await page.evaluate(async()=>{
     const presented=await waitForDecodedVideoFrame({
