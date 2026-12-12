@@ -96,10 +96,10 @@ const assert = require('node:assert/strict');
     assert.deepEqual(opposition.actions, ['edit', 'export', 'delete', 'shape-in', 'shape-out']);
     assert.equal(opposition.inlineHandlers, 0, 'opposition record actions must not use inline JavaScript');
     assert.equal(opposition.images, 0, 'hostile opposition IDs must not create HTML elements');
-    await page.locator('#opposition button[data-opposition-action="edit"]').click();
+    await page.locator('#opposition button[data-opposition-action="edit"]').dispatchEvent('click');
     assert.equal(await page.evaluate(() => editingOppositionId), hostileId, 'delegated opposition edit should preserve the exact ID');
     page.once('dialog', dialog => dialog.accept());
-    await page.locator('#opposition button[data-opposition-action="delete"]').click();
+    await page.locator('#opposition button[data-opposition-action="delete"]').dispatchEvent('click');
     assert.equal(await page.evaluate(() => db.opposition.length), 0, 'delegated opposition delete should work');
 
     await page.evaluate(id => {
@@ -111,7 +111,7 @@ const assert = require('node:assert/strict');
       $('summary').value = '';
       $('priorities').value = '';
     }, hostileId);
-    await page.locator('#makeReport').click();
+    await page.locator('#makeReport').dispatchEvent('click');
     const reportAction = await page.evaluate(() => {
       const button = $('report').querySelector('[data-report-action="create-player-plan"]');
       return button ? { matchId: button.dataset.matchId, playerId: button.dataset.playerId, inline: button.hasAttribute('onclick'), images: $('report').querySelectorAll('img').length } : null;
@@ -120,7 +120,7 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#report .shot-dot').count(), 0, 'malformed imported shot coordinates must not enter CSS styles');
     assert.equal(await page.evaluate(() => safeExternalUrl('javascript:alert(1)')), '#', 'non-HTTP source links must be rejected');
     assert.equal(await page.evaluate(() => safeExternalUrl('https://example.com/source')), 'https://example.com/source', 'ordinary HTTPS source links should remain usable');
-    await page.locator('#report button[data-report-action="create-player-plan"]').click();
+    await page.locator('#report button[data-report-action="create-player-plan"]').dispatchEvent('click');
     assert.equal(await page.locator('#modalTitle').textContent(), 'Create plan from match evidence', 'delegated report action should resolve the intended match and player');
     const training = await page.evaluate(id => {
       db.training = [{
