@@ -13,9 +13,10 @@ const fs = require('fs');
     tracker:typeof window.SoccerVideoTrackingEngine?.updateState==='function',
     runner:typeof window.SoccerVideoAnalysisRunner?.runVideoAnalysis==='function',
     startDisabled:document.querySelector('#startFullMatchAnalysis')?.disabled,
-    exportDisabled:document.querySelector('#exportFullMatchTracklets')?.disabled
+    exportDisabled:document.querySelector('#exportFullMatchTracklets')?.disabled,
+    trackletDetailsHidden:document.querySelector('#fullMatchTrackletDetails')?.hidden
   }));
-  if(!fullMatchWiring.planner||!fullMatchWiring.tracker||!fullMatchWiring.runner||!fullMatchWiring.startDisabled||!fullMatchWiring.exportDisabled)throw new Error('Full-match local analysis modules or safe initial control states did not load: '+JSON.stringify(fullMatchWiring));
+  if(!fullMatchWiring.planner||!fullMatchWiring.tracker||!fullMatchWiring.runner||!fullMatchWiring.startDisabled||!fullMatchWiring.exportDisabled||!fullMatchWiring.trackletDetailsHidden)throw new Error('Full-match local analysis modules or safe initial control states did not load: '+JSON.stringify(fullMatchWiring));
   const formationQa=await page.evaluate(()=>{
     const options=Array.from(document.querySelectorAll('#formation option')).map(o=>o.value||o.textContent);
     return {count:options.length,invalid:options.filter(name=>positions(name).length!==11),names:options};
