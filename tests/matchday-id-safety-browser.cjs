@@ -299,6 +299,20 @@ const assert = require('node:assert/strict');
     assert.equal(practiceSvg.ballX, '0', 'editable ball coordinates must be clamped before SVG attributes');
     assert.equal(practiceSvg.xss, undefined, 'hostile practice diagram data must not execute');
     assert.equal(practiceSvg.imageCount, 0, 'hostile diagram IDs must not create HTML elements');
+    const csvSafety = await page.evaluate(() => ({
+      equals: csvCell('=HYPERLINK("https://evil.example","click")'),
+      plus: csvCell('  +SUM(A1:A2)'),
+      minusFormula: csvCell('-1+2'),
+      atFormula: csvCell('\t@SUM(1,1)'),
+      negativeNumber: csvCell('-1.5'),
+      normal: csvCell('Player')
+    }));
+    assert.ok(csvSafety.equals.startsWith('"\'='), 'equals-prefixed CSV cells must be neutralized');
+    assert.ok(csvSafety.plus.startsWith('"\'  +'), 'whitespace-prefixed plus formulas must be neutralized');
+    assert.ok(csvSafety.minusFormula.startsWith('"\'-'), 'minus-prefixed formula strings must be neutralized');
+    assert.ok(csvSafety.atFormula.startsWith('"\'\t@'), 'tab-prefixed at-sign formulas must be neutralized');
+    assert.equal(csvSafety.negativeNumber, '"-1.5"', 'negative numeric values should remain numeric');
+    assert.equal(csvSafety.normal, '"Player"', 'ordinary text should remain unchanged');
     console.log('Matchday hostile-ID browser tests passed.');
   } finally {
     await browser.close();
