@@ -32,6 +32,8 @@ jobs:
           node --check /tmp/soccer-lab.js
       - name: Run offline Python evaluator tests
         run: python3 -m unittest discover -s tests -p 'test_evaluate_video_tracking.py'
+      - name: Run player performance unit tests
+        run: node tests/player-performance.test.cjs
       - name: Install pinned browser test dependencies
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.57.0
