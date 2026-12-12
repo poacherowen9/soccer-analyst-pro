@@ -1446,7 +1446,7 @@ function validateWorkspaceBackup(parsed){
  if(Object.keys(parsed).some(k=>!allowed.has(k)))throw new Error('Backup contains an unsupported top-level field.');
  const limits={wyscoutImports:10000,players:5000,prospects:10000,matches:10000,events:100000,boards:10000,customFormations:1000,opposition:10000,gps:100000,training:10000,clips:10000,tacticalSnapshots:10000,trackingFrames:100000,developmentPlans:10000,matchdays:10000,loadEntries:100000};
  let nodes=0;
- const safeUrlKey=/^(?:url|href|src|poster|videourl|mediaurl|sourceurl|thumbnailurl)$/i;
+ const safeUrlKey=/^(?:href|src|poster)$/i;const isUrlField=key=>safeUrlKey.test(key)||/url$/i.test(key);
  const safeId=/^[A-Za-z0-9._:-]{1,128}$/;
  function walk(value,path,depth,key){
   if(++nodes>500000)throw new Error('Backup contains too many data fields.');
@@ -1454,8 +1454,8 @@ function validateWorkspaceBackup(parsed){
   if(typeof value==='string'){
    if(value.length>1000000)throw new Error('A text field exceeds the 1 MB safety limit.');
    if(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value))throw new Error('Backup contains unsupported control characters.');
-   if(key&&(/^(?:id|.*Id|.*_id)$/i.test(key))&&value!==''&&!safeId.test(value))throw new Error('An identifier contains unsafe characters at '+path+'.');
-   if(key&&safeUrlKey.test(key)&&value.trim()){
+   if(key&&(/(?:^id$|Id$|_id$)/.test(key))&&value!==''&&!safeId.test(value))throw new Error('An identifier contains unsafe characters at '+path+'.');
+   if(key&&isUrlField(key)&&value.trim()){
     const candidate=value.trim();
     if(/^(?:javascript|vbscript|data):/i.test(candidate))throw new Error('A URL uses a blocked protocol at '+path+'.');
     if(/^[a-z][a-z0-9+.-]*:/i.test(candidate)&&!/^https?:\/\//i.test(candidate)&&!/^blob:/i.test(candidate))throw new Error('A URL uses an unsupported protocol at '+path+'.');
