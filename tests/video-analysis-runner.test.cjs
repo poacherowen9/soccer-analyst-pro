@@ -143,7 +143,7 @@ class FakeVideo extends EventTarget {
     inferFrame: async () => { cancelPaused = true; return { detections: [] }; },
     isPaused: () => cancelPaused,
     waitWhilePaused: () => new Promise(resolve => {
-      cancelReachedPause();
+      cancelWaitStarted();
       cancelController.signal.addEventListener('abort', () => { cancelPaused = false; resolve(); }, { once: true });
     })
   });
