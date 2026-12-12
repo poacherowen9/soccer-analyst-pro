@@ -1370,6 +1370,9 @@ const fs = require('fs');
   const remoteFrameAccessQa=await page.evaluate(()=>({security:videoFrameAccessErrorMessage({name:'SecurityError',message:'tainted canvas'}),network:videoFrameAccessErrorMessage({name:'NetworkError',message:'seek failed'})}));
   if(!remoteFrameAccessQa.security.includes('allows playback but blocks frame extraction')||!remoteFrameAccessQa.security.includes('No frames were retained')||!remoteFrameAccessQa.network.includes('seek failed'))throw new Error('Remote frame-access diagnostics did not distinguish CORS from ordinary extraction errors: '+JSON.stringify(remoteFrameAccessQa));
 
+  const samplingGuardQa=await page.evaluate(()=>{window.splVideoCorsFallback=false;window.splVideoFrameAccessBlocked=false;const normal=videoFrameSamplingUnavailable();window.splVideoFrameAccessBlocked=true;const corsBlocked=videoFrameSamplingUnavailable();window.splVideoFrameAccessBlocked=false;window.splVideoCorsFallback=true;const playbackOnly=videoFrameSamplingUnavailable();window.splVideoCorsFallback=false;return{normal,corsBlocked,playbackOnly}});
+  if(samplingGuardQa.normal||!samplingGuardQa.corsBlocked||!samplingGuardQa.playbackOnly)throw new Error('Frame sampling guard did not remain disabled after CORS denial or playback-only fallback: '+JSON.stringify(samplingGuardQa));
+
   // Frame sampling must wait for the browser to present a decoded frame after seeking.
   const decodedFrameQa=await page.evaluate(async()=>{
     const presented=await waitForDecodedVideoFrame({
