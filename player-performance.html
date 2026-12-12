@@ -32,7 +32,7 @@
 <div class="notice" id="methodNote"></div>
 </div></div>
 <div class="card"><h3>Verified match output</h3><div id="statOutput" class="stats"><div class="stat"><b>—</b><span>Goals</span></div><div class="stat"><b>—</b><span>Assists</span></div><div class="stat"><b>—</b><span>Pass %</span></div><div class="stat"><b>—</b><span>Duels %</span></div></div><p class="hint">Raw totals are descriptive and are not added to the rating a second time.</p></div>
-<div class="card"><div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Saved match history</h3><button class="btn" id="exportHistory">Export history</button></div><div id="history" class="hint" style="margin-top:8px">No evaluations saved in this browser yet.</div><div style="margin-top:12px"><b style="font-size:12px">Rating trend for this player</b><svg id="trendChart" viewBox="0 0 600 180" role="img" aria-label="Player match rating trend" style="width:100%;height:auto;display:block"></svg><p id="trendSummary" class="hint">Save multiple evaluations for the same player to see their trend.</p></div></div>
+<div class="card"><div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Saved match history</h3><button class="btn" id="exportHistory">Export history</button><button class="btn" id="importHistoryButton">Import history</button><input id="importHistoryFile" type="file" accept="application/json,.json" class="hidden"></div><div id="history" class="hint" style="margin-top:8px">No evaluations saved in this browser yet.</div><div style="margin-top:12px"><b style="font-size:12px">Rating trend for this player</b><svg id="trendChart" viewBox="0 0 600 180" role="img" aria-label="Player match rating trend" style="width:100%;height:auto;display:block"></svg><p id="trendSummary" class="hint">Save multiple evaluations for the same player to see their trend.</p></div></div>
 <div class="actions"><button class="btn primary" id="saveEvaluation">Save evaluation</button><button class="btn" id="printReport">Print / Save PDF</button><button class="btn" id="downloadRecord">Download JSON</button></div>
 <p class="hint">Evaluations are stored only in this browser. Export a JSON copy if you need to move the record to another device.</p>
 </section></div>
@@ -73,6 +73,21 @@ $('evaluate').addEventListener('click',()=>{try{const r=record();render(r);$('st
 $('saveEvaluation').addEventListener('click',()=>{try{save();}catch(e){$('status').textContent=e.message;}});
 $('downloadRecord').addEventListener('click',()=>{try{if(!current)throw new Error('Evaluate a match first.');download('player-match-performance.json',current);}catch(e){$('status').textContent=e.message;}});
 $('exportHistory').addEventListener('click',()=>download('player-performance-history.json',saved()));
+$('importHistoryButton').addEventListener('click',()=>$('importHistoryFile').click());
+$('importHistoryFile').addEventListener('change',async event=>{
+const file=event.target.files&&event.target.files[0];if(!file)return;
+try{
+const parsed=JSON.parse(await file.text()),incoming=Array.isArray(parsed)?parsed:[parsed];
+if(!incoming.length)throw new Error('The selected file contains no evaluations.');
+incoming.forEach(engine.validateRecord);
+const rows=saved(),known=new Set(rows.map(r=>r.id).filter(Boolean));
+const fresh=incoming.filter(r=>!r.id||!known.has(r.id));
+const merged=rows.concat(fresh).slice(-200);
+localStorage.setItem(STORE,JSON.stringify(merged));history();
+$('status').textContent=fresh.length+' evaluation(s) imported; '+(incoming.length-fresh.length)+' duplicate(s) skipped.';
+}catch(e){$('status').textContent='Import failed: '+e.message;}
+event.target.value='';
+});
 $('printReport').addEventListener('click',()=>{if(!current){$('status').textContent='Evaluate a match before printing.';return;}window.print();});
 $('reset').addEventListener('click',()=>{domains.forEach(k=>$('score-'+k).value='');current=null;$('result').classList.add('hidden');$('emptyResult').classList.remove('hidden');$('status').textContent='Ratings cleared.';});
 function loadRoster(){
@@ -82,7 +97,7 @@ $('rosterPlayer').innerHTML='<option value="">Choose from local squad (optional)
 $('rosterStatus').textContent=players.length?players.length+' squad player(s) found in this browser.':'No saved squad players found. You can enter a name manually.';
 }
 $('rosterPlayer').addEventListener('change',()=>{let db=null;try{db=JSON.parse(localStorage.getItem('spl-workspace-v1')||'null');}catch(e){}const p=db?.players?.find(x=>String(x.id)===String($('rosterPlayer').value));if(p){$('playerName').value=p.name;renderTrend();}});
-$('playerName').addEventListener('input',renderTrend);
+$('playerName').addEventListener('input',()=>{const db=(()=>{try{return JSON.parse(localStorage.getItem('spl-workspace-v1')||'null');}catch(e){return null;}})();const p=db?.players?.find(x=>String(x.id)===String($('rosterPlayer').value));if(p&&p.name!==$('playerName').value)$('rosterPlayer').value='';renderTrend();});
 $('matchDate').value=new Date().toISOString().slice(0,10);makeScores();loadRoster();history();
 })();
 </script></body></html>
