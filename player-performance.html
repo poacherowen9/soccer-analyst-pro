@@ -68,9 +68,9 @@ function loadImportedEventMatches(){
  let db=null;try{db=JSON.parse(localStorage.getItem('spl-workspace-v1')||'null');}catch(e){}
  const matches=Array.isArray(db?.wyscoutImports)?db.wyscoutImports:[];
  $('eventMatch').innerHTML='<option value="">No imported match selected</option>'+matches.map((m,i)=>'<option value="'+i+'">'+safe(m.label||('Imported match '+(i+1)))+' · '+safe(m.date||'date unavailable')+'</option>').join('');
- $('eventMatch').addEventListener('change',renderImportedEventPlayers);
- $('refreshEventMatches').addEventListener('click',()=>{loadImportedEventMatches();$('eventSourceNote').textContent='Imported matches refreshed from this browser’s main workspace.';});
- $('eventPlayer').addEventListener('change',renderImportedEventEvidence);
+ $('eventMatch').onchange=renderImportedEventPlayers;
+ $('refreshEventMatches').onclick=()=>{loadImportedEventMatches();$('eventSourceNote').textContent='Imported matches refreshed from this browser’s main workspace.';};
+ $('eventPlayer').onchange=renderImportedEventEvidence;
 }
 function renderImportedEventPlayers(){
  let db=null;try{db=JSON.parse(localStorage.getItem('spl-workspace-v1')||'null');}catch(e){}
