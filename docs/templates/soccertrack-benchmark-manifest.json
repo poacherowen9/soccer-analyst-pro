@@ -1,6 +1,6 @@
 {
   "format": "soccertrack-benchmark",
-  "version": 1,
+  "version": 2,
   "dataset_id": "SoccerTrack-v2",
   "dataset_revision": "v1.2",
   "annotation_revision": null,
@@ -34,7 +34,10 @@
     "fps": {"numerator": null, "denominator": null},
     "dimensions": {"width": null, "height": null},
     "video_frame_count": null,
+    "period": null,
     "annotation_schema": null,
+    "annotation_source": null,
+    "annotation_review": {"reviewer_id": null, "review_version": null, "status": null, "reviewed_frames": null, "total_sampled_frames": null},
     "sampling": {"first_frame": null, "frame_count": null, "frame_step": null, "frame_index_origin": null}
   }]
 }

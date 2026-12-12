@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import evaluate_video_tracking as evaluator
@@ -166,12 +167,15 @@ def benchmark_sample():
         "annotations": "reference.json", "annotations_sha256": "0" * 64,
         "predictions": "predictions.json", "predictions_sha256": "0" * 64,
         "fps": {"numerator": 25, "denominator": 1},
-        "dimensions": {"width": 1920, "height": 1080}, "video_frame_count": 100,
-        "annotation_schema": "gsr-v1", "sampling": {
+        "dimensions": {"width": 1920, "height": 1080}, "video_frame_count": 100, "period": 1,
+        "annotation_schema": "independent-image-boxes-v2", "annotation_source": "reviewed-boxes",
+        "annotation_review": {"reviewer_id": "review-1", "review_version": "v1",
+                              "status": "user_asserted", "reviewed_frames": 2, "total_sampled_frames": 2},
+        "sampling": {
             "first_frame": 1, "frame_count": 2, "frame_step": 1, "frame_index_origin": 1},
     }
     manifest = {
-        "format": "soccertrack-benchmark", "version": 1, "dataset_id": "SoccerTrack-v2",
+        "format": "soccertrack-benchmark", "version": 2, "dataset_id": "SoccerTrack-v2",
         "dataset_revision": "v1.2", "annotation_revision": "rev1",
         "attribution": {"citation": "SoccerTrack v2", "source_url": "https://atomscott.github.io/SoccerTrack-v2/",
                         "license_url": benchmark.LICENSE, "changes": "normalized synthetic example"},
@@ -181,15 +185,16 @@ def benchmark_sample():
     }
     obj = {**person("a"), "evidence": "observed"}
     reference = {
-        "format": "soccertrack-normalized", "version": 1,
+        "format": "soccertrack-independent-image-boxes", "version": 2,
         "dataset_revision": "v1.2", "annotation_revision": "rev1", "annotation_id": "gsr-1",
-        "annotation_schema": "gsr-v1", "frames": [
+        "annotation_schema": "independent-image-boxes-v2", "frames": [
             {"frameIndex": 1, "timestampSeconds": 0, "coverage": "complete", "objects": [obj]},
             {"frameIndex": 2, "timestampSeconds": .04, "coverage": "complete", "objects": [copy.deepcopy(obj)]}],
-        "events": [{"position_ms": 40, "frameIndex": 2, "evidence": "observed"}],
+        "events": [bas_event(40, 40, 2)],
     }
     prediction = {"format": "soccer-performance-lab-frame-detections", "version": 1,
                   "benchmark": {"dataset_revision": "v1.2", "video_id": "video-1",
+                                "annotation_revision": "rev1", "annotation_id": "gsr-1",
                                 "model_config_sha256": manifest["model_config_sha256"],
                                 "code_commit": manifest["code_commit"]},
                   "frames": [{"timestampSeconds": 0, "detections": [detection("T1")]},
@@ -197,9 +202,20 @@ def benchmark_sample():
     return manifest, reference, prediction
 
 
+def bas_event(raw_ms, local_ms, frame):
+    return {"raw_position_ms": raw_ms, "raw_clock": "1 - 00:00", "period": 1,
+            "period_provenance": "explicit", "raw_label": "PASS", "canonical_label": "pass",
+            "evidence": "observed", "alignment": {
+                "method": "externally_verified_mapping_asserted", "version": "v1",
+                "provenance": "reviewed frame mapping", "half_local_ms": local_ms, "frameIndex": frame}}
+
+
 class SoccerTrackBenchmarkTests(unittest.TestCase):
     def test_synthetic_cli_and_hashes(self):
         manifest, reference, prediction = benchmark_sample()
+        third = bas_event(5401000, 40, 2)
+        third.update(period=3, raw_clock="90:01", period_provenance="inferred", alignment=None)
+        reference["events"].append(third)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
             for key, value in (("annotations", reference), ("predictions", prediction)):
@@ -214,11 +230,19 @@ class SoccerTrackBenchmarkTests(unittest.TestCase):
             self.assertTrue(output["official_split_comparable"])
             self.assertEqual(output["dataset_revision"], "v1.2")
             self.assertEqual(output["matches"][0]["metrics"]["detection"]["person"]["tp"], 2)
+            self.assertEqual(output["metric_scope"]["native_gsr_pitch_space"], "unsupported")
+            self.assertIn("unsupported", output["metric_scope"]["bas_event_map"])
+            self.assertIn("Not HOTA or IDF1", output["metric_scope"]["association"])
+            diagnostics = output["matches"][0]["metrics"]["sampled_person_box_association_diagnostics"]
+            self.assertIn("sampled_frame_identity_switches", diagnostics)
+            self.assertNotIn("identity_switches", diagnostics)
+            self.assertEqual(output["matches"][0]["annotation_review_assertion"]["status"], "user_asserted")
+            self.assertEqual(output["matches"][0]["bas_event_metadata_only"][1], third)
             manifest["matches"][0]["split"] = "train"
             manifest["split_override"] = "synthetic alternate split"
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             self.assertFalse(evaluator.run_manifest(manifest_path, .5)["official_split_comparable"])
-            prediction["benchmark"]["code_commit"] = "b" * 40
+            prediction["benchmark"]["annotation_revision"] = "other"
             raw = json.dumps(prediction).encode()
             (path / "predictions.json").write_bytes(raw)
             manifest["matches"][0]["predictions_sha256"] = hashlib.sha256(raw).hexdigest()
@@ -255,6 +279,23 @@ class SoccerTrackBenchmarkTests(unittest.TestCase):
         bad["purpose"] = "tuning"
         with self.assertRaisesRegex(ValueError, "held-out"):
             benchmark.validate_manifest(bad)
+        for mid, (source, split) in benchmark.OFFICIAL_SPLIT.items():
+            case, _, _ = benchmark_sample()
+            case["matches"][0].update(match_id=mid, source_match_id=source, split=split)
+            self.assertTrue(benchmark.validate_manifest(case))
+            case["matches"][0]["split"] = "train" if split != "train" else "test"
+            with self.subTest(match=mid), self.assertRaisesRegex(ValueError, "override"):
+                benchmark.validate_manifest(case)
+
+    def test_old_profile_is_rejected(self):
+        manifest, reference, _ = benchmark_sample()
+        manifest["version"] = 1
+        with self.assertRaisesRegex(ValueError, "unsupported benchmark"):
+            benchmark.validate_manifest(manifest)
+        manifest["version"] = 2
+        reference.update(format="soccertrack-normalized", version=1)
+        with self.assertRaisesRegex(ValueError, "unsupported normalized"):
+            benchmark.validate_reference(reference, manifest, manifest["matches"][0])
 
     def test_provenance_and_reproducibility(self):
         manifest, reference, _ = benchmark_sample()
@@ -264,6 +305,11 @@ class SoccerTrackBenchmarkTests(unittest.TestCase):
             (lambda m: m["model_config"].update(model_revision="changed"), "hash mismatch"),
             (lambda m: m["matches"][0].update(video_id="https://example.test/?token=secret"), "identifier"),
             (lambda m: m["matches"][0].update(source_match_id="117092"), "source_match_id"),
+            (lambda m: m["matches"][0].update(annotation_schema="gsr-v1"), "native GSR"),
+            (lambda m: m["matches"][0]["annotation_review"].update(total_sampled_frames=3), "denominator"),
+            (lambda m: m["matches"][0]["annotation_review"].update(reviewer_id=""), "reviewer_id"),
+            (lambda m: m["matches"][0]["annotation_review"].update(status="independent_review_asserted",
+                                                                    reviewed_frames=0), "at least one"),
         ):
             bad = copy.deepcopy(manifest)
             mutate(bad)
@@ -284,9 +330,12 @@ class SoccerTrackBenchmarkTests(unittest.TestCase):
             (lambda r: r["frames"][0]["objects"].append(copy.deepcopy(r["frames"][0]["objects"][0])), "unique"),
             (lambda r: r["frames"][0]["objects"][0].update(label="sports ball", evidence="interpolated"), "interpolated"),
             (lambda r: r["frames"][0]["objects"][0].update(evidence="derived"), "derived"),
-            (lambda r: r["events"][0].update(position_ms=-1), "position_ms"),
-            (lambda r: r["events"][0].update(position_ms=39), "BAS frameIndex"),
-            (lambda r: r["events"][0].update(position_ms=4000, frameIndex=101), "frame range"),
+            (lambda r: r["events"][0].update(raw_position_ms=-1), "raw_position_ms"),
+            (lambda r: r["events"][0]["alignment"].update(half_local_ms=39), "BAS frameIndex"),
+            (lambda r: r["events"][0]["alignment"].update(half_local_ms=4000, frameIndex=101), "frame range"),
+            (lambda r: r["events"][0]["alignment"].update(method="nominal-45-minutes"), "nominal offsets"),
+            (lambda r: r["events"][0]["alignment"].update(provenance=""), "provenance"),
+            (lambda r: r["events"][0].update(period=3), "period 3"),
         ):
             bad = copy.deepcopy(reference)
             mutate(bad)
@@ -297,9 +346,38 @@ class SoccerTrackBenchmarkTests(unittest.TestCase):
         manifest, reference, _ = benchmark_sample()
         manifest["matches"][0]["fps"] = {"numerator": 30000, "denominator": 1001}
         reference["frames"][1]["timestampSeconds"] = 1001 / 30000
-        reference["events"] = [{"position_ms": 33, "frameIndex": 1, "evidence": "observed"},
-                               {"position_ms": 34, "frameIndex": 2, "evidence": "derived"}]
+        reference["events"] = [bas_event(33, 33, 1), bas_event(34, 34, 2)]
         benchmark.validate_reference(reference, manifest, manifest["matches"][0])
+
+    def test_bas_half_alignment_and_unsupported_period_retained(self):
+        manifest, reference, _ = benchmark_sample()
+        match = manifest["matches"][0]
+        match["period"] = 2
+        event = bas_event(2700760, 40, 2)
+        event.update(period=2, raw_clock="2 - 45:00")
+        third = bas_event(5401000, 40, 2)
+        third.update(period=3, raw_clock="90:01", period_provenance="inferred", alignment=None)
+        reference["events"] = [event, third]
+        benchmark.validate_reference(reference, manifest, match)
+        self.assertEqual(reference["events"][0]["raw_position_ms"], 2700760)
+        self.assertEqual(reference["events"][1]["period"], 3)
+        event["alignment"]["method"] = "nominal-45-minutes"
+        with self.assertRaisesRegex(ValueError, "nominal offsets"):
+            benchmark.validate_reference(reference, manifest, match)
+
+    def test_oversized_input_rejected_before_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "large.json"
+            with path.open("wb") as file:
+                file.truncate(benchmark.MAX_INPUT_BYTES + 1)
+            with path.open("rb") as source:
+                wrapped = mock.MagicMock()
+                wrapped.__enter__.return_value = wrapped
+                wrapped.fileno.return_value = source.fileno()
+                with mock.patch("pathlib.Path.open", return_value=wrapped):
+                    with self.assertRaisesRegex(ValueError, "normalized JSON limit"):
+                        benchmark.read_bounded(path, "annotations")
+                    wrapped.read.assert_not_called()
 
 
 if __name__ == "__main__":

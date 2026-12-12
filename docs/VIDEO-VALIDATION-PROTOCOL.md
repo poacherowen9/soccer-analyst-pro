@@ -108,7 +108,7 @@ The project currently has no user-supplied, authorized, manually annotated real 
 ## 7a. SoccerTrack v2 v1.2 offline benchmark input
 
 `docs/templates/soccertrack-benchmark-manifest.json` is an intentionally incomplete,
-data-free version 1 template for the existing `scripts/evaluate_video_tracking.py`
+data-free version 2 template for the existing `scripts/evaluate_video_tracking.py`
 CLI. Fill every null, except `split_override` for the official split, and run
 `python3 scripts/evaluate_video_tracking.py path/to/manifest.json`. Annotation and
 prediction paths must be relative to and contained in the manifest directory.
@@ -138,21 +138,28 @@ the tool checks the declared hash and prediction provenance, not the contents of
 an external model or the truth of user-entered declarations. Record a full commit
 SHA and the SHA-256 of each local annotation and prediction file. The prediction
 export must include a `benchmark` object with exactly `dataset_revision`,
-`video_id`, `model_config_sha256`, and `code_commit`, matching the manifest.
+`video_id`, `annotation_revision`, `annotation_id`, `model_config_sha256`, and
+`code_commit`, matching the manifest.
 
-The annotation file is **not native GSR or BAS**. It is a separately prepared,
-reviewed `soccertrack-normalized` version 1 JSON object with `dataset_revision`,
-`annotation_revision`, `annotation_id`, `annotation_schema`, `frames`, and
+The annotation file is **not native GSR or BAS**. It is an optional,
+separately prepared `soccertrack-independent-image-boxes` version 2 JSON object
+with `dataset_revision`, `annotation_revision`, `annotation_id`, `annotation_schema`, `frames`, and
 `events`. Each sampled frame contains `frameIndex`, `timestampSeconds`,
 `coverage: "complete"`, and
 `objects`; each object has `id`, evaluator-compatible `label` and `boxPercent`,
 and `evidence`. Every detection-metric object must be `observed`. Derived and
 interpolated objects, including auxiliary reconstructed ball tracks, are rejected
 as independent detection ground truth. GSR pitch coordinates do not themselves
-establish observed image bounding boxes; use independently reviewed boxes or
-do not run box metrics. No native-file adapter is supplied or validated here.
-Completeness and evidence are declarations that require independent review,
-not facts established by this validator. The legacy generic evaluator format
+establish observed image bounding boxes; use separately annotated boxes or
+do not run box metrics. Native GSR pitch-space scoring, GS-HOTA, IDF1 and BAS
+mAP are **unsupported**. The scorer does not implement a native-file adapter.
+The source identifier and review record (`reviewer_id`, `review_version`, status,
+reviewed frame count and sampled-frame denominator) are required assertions;
+even `independent_review_asserted` is not verified by this validator.
+That assertion requires at least one reviewed sampled frame and does not imply
+complete independent review; inspect its numerator and denominator.
+`coverage: "complete"` and `observed` are likewise assertions, not proof.
+The legacy generic evaluator format
 does not enforce SoccerTrack policy; use this versioned format for that policy.
 Sampling specifies the first index, count, step and explicit 0- or 1-based
 origin; every declared sample must be present in order. With rational `fps`,
@@ -160,14 +167,26 @@ the timestamp must equal `(frameIndex - frame_index_origin) / fps` within one
 nanosecond. This assumes a constant-rate, first-decoded-frame timebase; variable
 frame rate and unverifiable timestamps are unsupported.
 
-Each optional BAS event contains `position_ms`, `frameIndex`, and `evidence`
-(`observed`, `derived`, or `interpolated`). The normalized position is an
-integer millisecond offset from the first decoded frame of that half; conversion
-uses `floor(position_ms * fps / 1000) + frame_index_origin`, without rounding.
-Events outside the declared video are rejected. This validates metadata only;
-the current evaluator does **not** compute BAS event metrics. Published versions
-and formats have described different BAS offsets; verify the exact authorized
-release and half alignment before normalization instead of assuming equivalence.
+Each optional BAS metadata record preserves `raw_position_ms`, `raw_clock`,
+`period`, `period_provenance`, `raw_label`, `canonical_label`, `evidence` and
+`alignment`. For the declared video period, alignment requires `method:
+"externally_verified_mapping_asserted"`, `version`, `provenance`, `half_local_ms`
+and `frameIndex`. The validator checks only that the asserted half-local mapping
+is internally consistent using `floor(half_local_ms * fps / 1000) +
+frame_index_origin`; it cannot verify that the raw match clock actually maps to
+that time. A nominal 45-minute subtraction is approximate and is not accepted
+as frame-exact. Period 3 and events from a different video period are retained
+with null alignment, never silently mapped to period 2. Verify frameStart and
+release-specific conventions independently. BAS event metadata is preserved in
+the local report but **no event matching, precision, recall or mAP is computed**.
+
+The report names image-box source and declared review coverage, and reports
+generic person/ball box results only over sampled frames. Custom sampled-frame
+switch/fragmentation diagnostics are not HOTA, IDF1, continuous tracking or
+player identity accuracy. Each normalized annotation and prediction JSON is
+limited to 8 MiB before parsing; larger files are rejected. Multi-gigabyte native
+GSR JSON is not supported by this path. The earlier version 1 SoccerTrack
+profile is rejected; it lacked required timing and review provenance.
 
 For CC BY 4.0, supply a suitable SoccerTrack v2 citation, the dataset source,
 the [license](https://creativecommons.org/licenses/by/4.0/) link, and a
