@@ -20,7 +20,7 @@ const fs = require('fs');
   const localResume=await page.evaluate(async()=>{
     const normalize=normalizeFootballDetection;
     const normalized=normalize({label:'person',score:.8,box:{xmin:10,ymin:20,xmax:30,ymax:40}});
-    if(normalized?.label!=='person'||normalized.box.xmin!==10||normalize({label:'car',score:.8,box:{xmin:10,ymin:20,xmax:30,ymax:40}})!==null||normalize({label:'sports ball',score:.8,box:{xmin:-1,ymin:0,xmax:1,ymax:1}})!==null)throw new Error('Detector label or percentage box normalization failed');
+    if(normalized?.label!=='person'||normalized.box.xmin!==10||normalize({label:'car',score:.8,box:{xmin:10,ymin:20,xmax:30,ymax:40}})!==null||normalize({label:'sports ball',score:.8,box:{xmin:-1,ymin:0,xmax:1,ymax:1}})!==null||normalize({label:'person',score:true,box:{xmin:10,ymin:20,xmax:30,ymax:40}})!==null||normalize({label:'person',score:'0.8',box:{xmin:10,ymin:20,xmax:30,ymax:40}})!==null||normalize({label:'person',score:.8,box:{xmin:'10',ymin:20,xmax:30,ymax:40}})!==null)throw new Error('Detector label, strict numeric confidence or percentage box normalization failed');
     class Video extends EventTarget{
       constructor(){super();this.duration=12;this.videoWidth=640;this.videoHeight=360;this.readyState=2;this.error=null;this.time=0}
       get currentTime(){return this.time}
