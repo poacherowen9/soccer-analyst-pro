@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { webcrypto } = require('node:crypto');
 const planner = require('../video-processing-engine.js');
 const runner = require('../video-analysis-runner.js');
+const tracking = require('../video-tracking-engine.js');
 
 class FakeVideo extends EventTarget {
   constructor(duration) {
@@ -40,11 +41,11 @@ class FakeVideo extends EventTarget {
   const seen = [];
   const progress = [];
   const options = {
-    video, file, plan, engine: planner, store, cryptoProvider: webcrypto,
+    video, file, plan, engine: planner, trackingEngine: tracking, store, cryptoProvider: webcrypto,
     captureFrame: async () => ({ width: 1920, height: 1080 }),
     inferFrame: async (_frame, provenance) => {
       seen.push(provenance);
-      return { detections: provenance.sampleIndex === 0 ? [{ label: 'person' }, { label: 'sports ball' }] : [{ label: 'person' }] };
+      return { detections: provenance.sampleIndex === 0 ? [{ label: 'person', score: .9, box: { xmin: 10, ymin: 10, xmax: 20, ymax: 40 } }, { label: 'sports ball', score: .8, box: { xmin: 40, ymin: 40, xmax: 43, ymax: 43 } }] : [{ label: 'person', score: .9, box: { xmin: 11, ymin: 10, xmax: 21, ymax: 40 } }] };
     },
     onProgress: item => progress.push(item)
   };
@@ -56,6 +57,8 @@ class FakeVideo extends EventTarget {
   assert.equal(result.processedFrameCoverage, 1);
   assert.equal(result.personDetections, 2);
   assert.equal(result.ballDetections, 1);
+  assert.equal(result.trackletCount, 1);
+  assert.equal(result.trackingStatus, 'provisional_tracklets_not_roster_identity');
   assert.equal(result.identityStatus, 'not_established_by_frame_runner');
   assert.equal(result.trackingStatus, 'not_performed_by_frame_runner');
   assert.deepEqual(seen.map(item => item.sampleIndex), [0, 1]);
@@ -67,6 +70,7 @@ class FakeVideo extends EventTarget {
   assert.equal(repeated.status, 'complete');
   assert.equal(repeated.personDetections, 2);
   assert.equal(repeated.ballDetections, 1);
+  assert.equal(repeated.trackletCount, 1);
   assert.equal(seen.length, 2, 'completed chunk must not be processed again on resume');
   console.log('Sequential local video runner tests passed.');
 })().catch(error => {
