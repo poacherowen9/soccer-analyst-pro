@@ -711,6 +711,7 @@ async function sampleReadableVideo(){
  }catch(e){failed=e.message;if(e?.name==='SecurityError'){window.splVideoFrameAccessBlocked=true;clearFrameSamples();$('sampleFrames').disabled=true;$('frameSampleStatus').textContent=videoFrameAccessErrorMessage(e)}else $('frameSampleStatus').textContent='Frame extraction stopped after '+captured+' frames. '+videoFrameAccessErrorMessage(e)}
  finally{
   try{if(Number.isFinite(originalTime))vid.currentTime=originalTime}catch{}
+  vid.controls=controlsWereEnabled;fileInput.disabled=false;urlInput.disabled=false;loadUrlButton.disabled=false;
   if(!wasPaused)vid.play().catch(()=>{});
   button.disabled=videoFrameSamplingUnavailable()||!Number.isFinite(vid.duration)||vid.readyState<2;$('runFrameDetection').disabled=!window.splDetectionPipeline||!window.splSampledFrames.length;$('runAutomaticVideoPipeline').disabled=window.splSampledFrames.length<2;
  }
@@ -2541,21 +2542,20 @@ function waitForFullMatchResume(){return new Promise(resolve=>{splFullMatchResum
 async function startFullMatchAnalysis(){
  const file=window.splSourceVideoFile;
  if(!file||embeddedVideo||!Number.isFinite(vid.duration)||vid.duration<=0||vid.readyState<2){$('fullMatchRunStatus').textContent='Load a local video file and wait for a decoded frame before starting.';return}
- if(!window.SoccerVideoAnalysisRunner||!window.SoccerVideoProcessingEngine){$('fullMatchRunStatus').textContent='The local video-processing modules did not load. Refresh the app and try again.';return}
+ if(!window.SoccerVideoAnalysisRunner||!window.SoccerVideoProcessingEngine||!window.SoccerVideoTrackingEngine){$('fullMatchRunStatus').textContent='The local video-processing modules did not load. Refresh the app and try again.';return}
  const fps=Number($('fullMatchCadence').value)||5,chunkSeconds=Number($('fullMatchChunk').value)||30;
  const plan=SoccerVideoProcessingEngine.createPlan({durationSeconds:vid.duration,targetFps:fps,chunkSeconds});
  if(!window.splDetectionPipeline){$('fullMatchRunStatus').textContent='Load the free detector first. The detector runs locally in your browser.';return}
  const start=$('startFullMatchAnalysis'),pause=$('pauseFullMatchAnalysis'),resume=$('resumeFullMatchAnalysis'),cancel=$('cancelFullMatchAnalysis');
  start.disabled=true;pause.disabled=false;resume.disabled=true;cancel.disabled=false;$('exportFullMatchTracklets').disabled=true;splFullMatchLastRun=null;
  splFullMatchAbortController=new AbortController();splFullMatchPaused=false;
- const originalTime=vid.currentTime,wasPaused=vid.paused;
- vid.pause();
- let storeApi=null;
+ const originalTime=vid.currentTime,wasPaused=vid.paused,controlsWereEnabled=vid.controls,fileInput=$('file'),urlInput=$('url'),loadUrlButton=$('loadUrl');
+ vid.pause();vid.controls=false;fileInput.disabled=true;urlInput.disabled=true;loadUrlButton.disabled=true;
  try{
   $('fullMatchRunStatus').textContent='Opening local resumable storage and preparing the source-video fingerprint…';
-  const db=await SoccerVideoAnalysisRunner.openLocalStore(),store=SoccerVideoAnalysisRunner.createIndexedDbStore(db);storeApi=store;splFullMatchStore=store;
+  const db=await SoccerVideoAnalysisRunner.openLocalStore(),store=SoccerVideoAnalysisRunner.createIndexedDbStore(db);splFullMatchStore=store;
   const result=await SoccerVideoAnalysisRunner.runVideoAnalysis({
-   video:vid,file,plan,engine:SoccerVideoProcessingEngine,store,signal:splFullMatchAbortController.signal,
+   video:vid,file,plan,engine:SoccerVideoProcessingEngine,trackingEngine:SoccerVideoTrackingEngine,trackingOptions:{maxGapSeconds:2.5,highConfidenceThreshold:.35,lowConfidenceThreshold:.1},store,signal:splFullMatchAbortController.signal,
    isPaused:()=>splFullMatchPaused,waitWhilePaused:waitForFullMatchResume,
    captureFrame:video=>{const canvas=document.createElement('canvas'),scale=Math.min(1,640/video.videoWidth);canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Could not create a local inference canvas.');ctx.drawImage(video,0,0,canvas.width,canvas.height);return{canvas,width:canvas.width,height:canvas.height}},
    inferFrame:async(frame,provenance)=>{const output=await window.splDetectionPipeline(frame.canvas.toDataURL('image/jpeg',0.78),{threshold:0.1,percentage:true});const detections=(Array.isArray(output)?output:[]).map(normalizeFootballDetection).filter(d=>d&&(d.label!=='person'||d.score>=0.1));return{detections,rawDetectionCount:Array.isArray(output)?output.length:0,model:'RF-DETR Nano COCO baseline',identity:'unverified-generic-person-detection',sourceTimestampSeconds:provenance.decodedTimestampSeconds}},
