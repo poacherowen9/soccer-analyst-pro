@@ -178,7 +178,7 @@ const fs = require('fs');
     const labelled=inferTrackingFormation(make(84,82,'goalie'),'ours');
     const duplicateKeepers=make(95,82);duplicateKeepers[1].role='GK';
     const duplicate=inferTrackingFormation(duplicateKeepers,'ours');
-    const reversed=inferTrackingFormation(make(5,18),'opp');
+    const reversedPlayers=make(5,18);reversedPlayers[9].y=40;reversedPlayers[10].y=40;const reversed=inferTrackingFormation(reversedPlayers,'opp');
     return{separated:separated?.formation,source:separated?.goalkeeperSource,gap:separated?.goalkeeperDepthGap,overlapping:!!overlapping,labelled:labelled?.formation,duplicate:!!duplicate,reversed:reversed?.formation};
   });
   if(goalkeeperSafetyQa.separated!=='4-4-2'||goalkeeperSafetyQa.source!=='deepest-isolated-player'||goalkeeperSafetyQa.gap<4||goalkeeperSafetyQa.overlapping||goalkeeperSafetyQa.labelled!=='4-4-2'||goalkeeperSafetyQa.duplicate||goalkeeperSafetyQa.reversed!=='4-4-2')throw new Error('Formation inference did not conservatively identify the goalkeeper, reject ambiguous keeper candidates, or respect opponent attack direction: '+JSON.stringify(goalkeeperSafetyQa));
