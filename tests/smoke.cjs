@@ -1680,7 +1680,7 @@ const fs = require('fs');
       {match_id:123,match_date:'2025-01-01',competition:{name:'Test League'},season:{name:'2024/2025'},home_team:{home_team_name:'Home FC'},away_team:{away_team_name:'Away FC'},home_score:2,away_score:1}
     ])});
     if(url.endsWith('/events/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
-      {index:1,minute:2,second:5,location:[10,20],type:{name:'Pass'},team:{name:'Home FC'},player:{name:'Home Mid'},pass:{end_location:[25,20],shot_assist:true}},
+      {index:1,minute:2,second:5,location:[10,20],type:{name:'Pass'},team:{name:'Home FC'},player:{name:'Home Mid'},pass:{end_location:[25,20],shot_assist:true,recipient:{name:'Home Striker'}}},
       {id:'shot-1',index:2,minute:8,second:12,location:[100,40],type:{name:'Shot'},team:{name:'Home FC'},player:{name:'Home Striker'},shot:{statsbomb_xg:0.35,outcome:{name:'Goal'}}},
       {index:3,minute:20,second:1,type:{name:'Pressure'},team:{name:'Away FC'},player:{name:'Away Forward'}},
       {index:4,minute:24,second:10,type:{name:'Pass'},team:{name:'Away FC'},player:{name:'Away Mid'},pass:{outcome:{name:'Incomplete'}}}
@@ -1701,6 +1701,7 @@ const fs = require('fs');
   if(!statsBombText.includes('0.35')||!statsBombText.includes('Home Striker')||!statsBombText.includes('Away Forward')||!statsBombText.includes('4 events')||!statsBombText.includes('StatsBomb 360 shot context')||!statsBombText.includes('1 of 1 shots'))throw new Error('StatsBomb Open Data event analysis failed: '+statsBombText.slice(0,1200));
   if(!(await page.locator('#statsBombShotContext').innerText()).includes('Yellow: shot location'))throw new Error('StatsBomb 360 shot freeze-frame did not render');
   if(await page.locator('#statsBombShotMap circle').count()!==1)throw new Error('StatsBomb shot map did not plot the match shot');
+  if(await page.locator('#statsBombPassingNetwork line').count()!==1||await page.locator('#statsBombPassingNetwork circle').count()!==2)throw new Error('StatsBomb completed passing network did not plot its passer-to-recipient link');
   const playerTableText=await page.locator('#statsBombResults').innerText();
   if(!playerTableText.includes('Progressive passes')||!playerTableText.includes('Key passes'))throw new Error('Expanded player and team metrics were not rendered');
   const statsBombPlayerDownloadPromise=page.waitForEvent('download');
