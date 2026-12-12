@@ -108,7 +108,7 @@ Then open http://127.0.0.1:4173/.
 The browser smoke tests use Playwright:
 
 ```bash
-npm install --no-save playwright
+npm install --no-save playwright@1.57.0
 npx playwright install --with-deps chromium
 node tests/smoke.cjs
 ```
