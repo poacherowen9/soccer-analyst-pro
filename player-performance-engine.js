@@ -75,10 +75,11 @@
     });
     if(!coverage.observed)throw new Error('Rate at least one observed indicator before calculating a match rating.');
     const weights=WEIGHTS[role],available=DOMAINS.filter(k=>ratings[k]!==null),weightTotal=available.reduce((sum,k)=>sum+weights[k],0);
+    const effectiveWeights=Object.fromEntries(DOMAINS.map(k=>[k,ratings[k]===null?null:Number((weights[k]/weightTotal).toFixed(6))]));
     const rating=available.reduce((sum,k)=>sum+ratings[k]*weights[k],0)/weightTotal;
-    const ranked=available.map(k=>({key:k,label:LABELS[k],score:ratings[k],weight:weights[k]})).sort((a,b)=>b.score-a.score);
+    const ranked=available.map(k=>({key:k,label:LABELS[k],score:ratings[k],weight:weights[k],baselineWeight:weights[k],effectiveWeight:effectiveWeights[k]})).sort((a,b)=>b.score-a.score);
     const strengthCount=Math.min(2,Math.ceil(ranked.length/2));
-    return {rating:Number(rating.toFixed(1)),ratings,weights:{...weights},ranked,strengths:ranked.slice(0,strengthCount),development:ranked.slice(Math.max(strengthCount,ranked.length-2)).reverse(),role,roleLabel:ROLE_LABELS[role],coverage,confidence:'Coverage describes observed indicators, not accuracy or reliability; coach ratings are subjective and not independently verified.'};
+    return {rating:Number(rating.toFixed(1)),ratings,weights:{...weights},effectiveWeights,ranked,strengths:ranked.slice(0,strengthCount),development:ranked.slice(Math.max(strengthCount,ranked.length-2)).reverse(),role,roleLabel:ROLE_LABELS[role],coverage,confidence:'Coverage describes observed indicators, not accuracy or reliability; coach ratings are subjective and not independently verified.'};
   }
   function evaluate(input){
     if(!input||!WEIGHTS[input.role])throw new Error('Choose a supported playing role.');
