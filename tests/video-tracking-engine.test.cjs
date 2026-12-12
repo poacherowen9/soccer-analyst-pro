@@ -48,6 +48,14 @@ assert.throws(()=>tracker.updateState(resumed,{timestampSeconds:3,detections:[]}
 assert.equal(tracker.intersectionOverUnion(box(0),box(0)),1);
 assert.ok(tracker.cosineDistance([1,0],[1,0])<1e-9);
 assert.equal(tracker.cosineDistance([1,0],[0,1]),.5);
+assert.equal(tracker.cosineDistance(['1',0],[1,0]),null,'appearance vectors must not coerce numeric strings');
+assert.equal(tracker.cosineDistance([true,0],[1,0]),null,'appearance vectors must not coerce booleans');
+const malformedAppearance=tracker.createState();
+tracker.updateState(malformedAppearance,{timestampSeconds:0,detections:[{label:'person',score:.9,box:box(10),appearance:['0.9',0]}]});
+assert.equal(malformedAppearance.tracks[0].appearance,null,'malformed optional appearance metadata must be ignored, not stored');
+frame=tracker.updateState(malformedAppearance,{timestampSeconds:.2,detections:[{label:'person',score:.9,box:box(11),appearance:[true,0]}]});
+assert.equal(frame.detections[0].trackletId,'T1','geometry-only association remains available when optional appearance metadata is malformed');
+assert.equal(malformedAppearance.tracks[0].appearance,null,'malformed appearance updates must not poison stored track state');
 const malformed=tracker.createState();
 const malformedFrame=tracker.updateState(malformed,{timestampSeconds:0,detections:[
  {label:'person',score:true,box:box(20)},
