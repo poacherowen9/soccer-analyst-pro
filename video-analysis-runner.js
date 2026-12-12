@@ -364,7 +364,8 @@
       averageCoverageSeconds: tracklets.length ? tracklets.reduce((sum, track) => sum + (Number(track.coverageSeconds) || 0), 0) / tracklets.length : null,
       averagePathLengthImagePercent: tracklets.length ? tracklets.reduce((sum, track) => sum + (Number(track.pathLengthPercent) || 0), 0) / tracklets.length : null,
       averageSpeedImagePercentPerSecond: tracklets.length ? tracklets.reduce((sum, track) => sum + (Number(track.averageSpeedPercentPerSecond) || 0), 0) / tracklets.length : null,
-      ambiguousAssociationRate: tracklets.length ? tracklets.reduce((sum, track) => sum + (Number(track.ambiguousRate) || 0), 0) / tracklets.length : null,
+      ambiguousAssociationRate: trackingSummary.stats?.detections > 0 ? trackingSummary.stats.ambiguousAssociations / trackingSummary.stats.detections : null,
+      ambiguousAssociationRateScope: 'match_level_valid_person_detections',
       coordinateSpace: 'screen-space',
       physicalDistanceAvailable: false
     } : null;
