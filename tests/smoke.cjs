@@ -1810,7 +1810,7 @@ const fs = require('fs');
   if(shotPressure.defendersWithin5!==1||shotPressure.defendersWithin10!==1||Math.abs(shotPressure.nearestDefender-3.5)>0.01||Math.abs(shotPressure.goalkeeperDistance-14)>0.01)throw new Error('StatsBomb 360 proximity calculations were incorrect: '+JSON.stringify(shotPressure));
   if(await page.locator('#statsBombShotMap circle').count()<2)throw new Error('StatsBomb shot map did not plot the match shot');
   if(await page.locator('#statsBombPassingNetwork line').count()<2||await page.locator('#statsBombPassingNetwork circle').count()<3)throw new Error('StatsBomb completed passing network did not plot its passer-to-recipient link');
-  if(!statsBombText.includes('Pressures / 100 opposition passes')||!statsBombText.includes('100.0'))throw new Error('Normalized StatsBomb pressure frequency was not calculated or displayed');
+  if(!statsBombText.toLowerCase().includes('pressures / 100 opposition passes')||!statsBombText.includes('100.0'))throw new Error('Normalized StatsBomb pressure frequency was not calculated or displayed');
   const statsBombHeaders=await page.locator('#statsBombResults th').allTextContents();
   if(!statsBombHeaders.some(h=>h.includes('Longitudinal passes'))||!statsBombHeaders.some(h=>h.includes('Key passes')))throw new Error('Expanded player and team metrics were not rendered: '+JSON.stringify(statsBombHeaders));
   const playerTableText=await page.locator('#statsBombResults').innerText();
