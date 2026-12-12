@@ -180,3 +180,14 @@ Every generated practice now includes a five-part on-pitch coaching sequence: se
 ### Tracking-derived tactical sequence shapes
 
 - Tactical sequences built from imported position data now estimate our team's and the opponent's formations independently for each frame when exactly 11 valid positions are available. Each frame records the formation source; if a side lacks sufficient positions, the selected manual formation remains a fallback for our team and the opponent is marked unavailable. Estimates remain coordinate-based and depend on correct team labels and attacking direction.
+
+
+## Tactical formation estimation prototype
+
+`tactical-formation-engine.js` estimates team shape from timestamped, normalized player coordinates. It does **not** detect players from video. Coordinates must already be validated, use a 0–100 pitch, and define `x` as pitch length and `y` as pitch width.
+
+Input frames contain strictly increasing, non-negative numeric `timestamp` values, `possessionTeamId`, and `players` with `id`, `teamId`, `x`, `y`, and optional `role`. Unknown possession breaks transition comparisons rather than creating a transition across an evidence gap. Explicit goalkeepers are excluded. The estimator groups outfield players into depth lines using a configurable x-gap heuristic, returns separate in-possession/out-of-possession consensus shapes, and labels changes between known possession phases as attacking or defending transitions.
+
+Defaults require at least 8 identified outfield players per frame and 3 valid frames for a phase-specific formation estimate. A phase with fewer than 3 valid samples remains unknown even if the other phase has enough evidence. Missing IDs/coordinates are excluded; substitutions are represented by the active IDs in each frame; insufficient evidence returns `null` rather than guessing. `heuristicCoverageScore` is a descriptive coverage heuristic, not a calibrated probability or confidence estimate. The line-grouping heuristic needs validation against annotated match data before coaching use or automated video claims.
+
+Run fixtures with `node tests/tactical-formation.test.cjs`.
