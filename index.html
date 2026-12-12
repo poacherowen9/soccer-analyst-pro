@@ -264,15 +264,18 @@ function analyzeTrackingData(){
  const out=$('trackingAnalysis');if(!out)return;
  if($('exportTrackingAnalysis'))$('exportTrackingAnalysis').disabled=frames.length<2;
  if(frames.length<2){out.innerHTML='<div class="notice">At least two timestamped frames are required for movement analysis.</div>';return}
- const teamNames=['ours','opp'],labels={ours:'Our team',opp:'Opponent'},stats={},tracks=new Map(),shapeCounts={ours:{},opp:{}},coverage={ours:{withPositions:0,exact11:0,under11:0,over11:0,players:0},opp:{withPositions:0,exact11:0,under11:0,over11:0,players:0}};
+ const teamNames=['ours','opp'],labels={ours:'Our team',opp:'Opponent'},stats={},tracks=new Map(),teamPositionSamples={ours:[],opp:[]},shapeCounts={ours:{},opp:{}},coverage={ours:{withPositions:0,exact11:0,under11:0,over11:0,players:0},opp:{withPositions:0,exact11:0,under11:0,over11:0,players:0}};
  teamNames.forEach(t=>stats[t]={frames:0,players:0,width:[],length:[],spread:[],nearest:[],cx:[],cy:[]});
- let observations=0;
+ let observations=0,unidentifiedPositionObservations=0;
  frames.forEach(f=>{
   const seen=new Set();
   (f.players||[]).forEach(p=>{
    const team=p.side==='opp'?'opp':'ours',x=Number(p.x),y=Number(p.y);
    if(!Number.isFinite(x)||!Number.isFinite(y))return;
-   const key=team+':'+String(p.id);
+   teamPositionSamples[team].push({timestamp:Number(f.timestamp),x,y});
+   const rawId=p.id===null||p.id===undefined?'':String(p.id).trim();
+   if(!rawId){unidentifiedPositionObservations++;return}
+   const key=team+':'+rawId;
    if(seen.has(key))return;seen.add(key);observations++;
    if(!tracks.has(key))tracks.set(key,[]);
    tracks.get(key).push({timestamp:Number(f.timestamp),x,y,label:p.label});
@@ -305,7 +308,7 @@ function analyzeTrackingData(){
  const movementRows=movement.slice(0,12).map(p=>'<tr><td>'+esc(p.label)+' ('+esc(p.key.split(':').slice(1).join(':'))+')</td><td>'+p.samples+'</td><td>'+p.validSegments+'</td><td>'+p.distance.toFixed(1)+' m</td><td>'+(p.speed*3.6).toFixed(1)+' km/h avg</td><td>'+p.maxGapSeconds.toFixed(1)+' s</td><td>'+p.excludedLongGaps+'</td></tr>').join('');
  const movementExcludedSegments=movement.reduce((sum,p)=>sum+p.excludedLongGaps,0);
  const occupancyMarkup=teamNames.map(team=>{
-  const samples=[...tracks.entries()].filter(([key])=>key.startsWith(team+':')).flatMap(([,items])=>items);
+  const samples=teamPositionSamples[team];
   if(!samples.length)return '';
   const bins=Array(15).fill(0);
   samples.forEach(p=>{const x=Math.max(0,Math.min(99.999,Number(p.x))),y=Math.max(0,Math.min(99.999,Number(p.y))),col=Math.floor(x/20),row=Math.floor(y/(100/3));bins[row*5+col]++});
@@ -331,7 +334,7 @@ function analyzeTrackingData(){
  const coachSummaryMarkup='<div class="notice"><b>Evidence-led coach briefing</b><ul>'+coachFindings.map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul><p class="hint">These are descriptive comparisons of sampled coordinate data, not causal explanations or automatic tactical judgements. Segment comparisons can be affected by uneven sampling and missing players.</p></div>';
  out.innerHTML='<h4 class="title">Tracking movement analysis</h4><p class="muted">Processed '+frames.length+' frames, '+observations+' player-position observations, over '+fmt(end-start)+'. Team shape values are averages of the supplied coordinates.</p>'+
  '<div class="notice">Coordinate-based indicators only. Formation estimates use exactly 11 players and vertical line spacing; the deepest player is treated as goalkeeper unless labelled GK. The selected coordinate direction is: our team attacks toward the '+($('trackingAttackDirection')?.value==='down'?'bottom':'top')+' of the map. In/out-of-possession labels appear when a frame has an explicit possession_team value or a clearly marked nearest-player ball-proximity estimate. A proximity estimate requires both teams, a detected ball, a player within 3 m and at least 0.75 m separation from the nearest opponent; contested near-ball frames remain unlabelled. This is a geometric heuristic, not official possession data. The app does not recognize possession directly from video. Distances assume a normalized 105 m × 68 m pitch; use provider metric coordinates only after converting them to this normalized pitch scale.</div>'+
- '<h4>Coach briefing summary</h4>'+coachSummaryMarkup+
+ '<div class="notice">Player movement totals include only observations with a stable player ID. '+unidentifiedPositionObservations+' position observation(s) without an ID were excluded from individual movement totals to prevent unrelated players from being merged into one track. They remain included in team-shape and occupancy summaries.</div>'+'<h4>Coach briefing summary</h4>'+coachSummaryMarkup+
  '<h4>Tracking data coverage</h4><div class="tablewrap"><table><tr><th>Team</th><th>Frames with positions</th><th>Exactly 11</th><th>Under 11</th><th>Over 11</th><th>Average players / frame</th></tr>'+coverageRows+'</table></div><p class="hint">Ball positions: '+ballFrames+'/'+frames.length+' frames. Possession labels: '+explicitPossessionFrames+' explicit, '+estimatedPossessionFrames+' separated ball-proximity estimates, '+contestedPossessionFrames+' contested near-ball frames left unlabelled, '+unlabelledPossessionFrames+' total unlabelled. Incomplete or overfull frames are excluded from 11-player formation estimates.</p>'+
  '<h4>Estimated formations by possession phase</h4>'+shapeMarkup+
  '<h4>Possession phase and transitions</h4>'+phaseMarkup+transitionMarkup+
