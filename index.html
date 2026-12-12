@@ -2597,7 +2597,7 @@ function renderFullMatchTrackletTable(tracklets){
    Number(track.observationCount||0).toLocaleString(),
    Number(track.coverageSeconds||0).toFixed(1),
    (Number(track.meanConfidence||0)*100).toFixed(0)+'%',
-   (Number(track.ambiguousRate||0)*100).toFixed(1)+'%',
+   (track.ambiguousRate===null||!Number.isFinite(track.ambiguousRate)?'n/a':(track.ambiguousRate*100).toFixed(1)+'%'),
    Number(track.pathLengthPercent||0).toFixed(1),
    Number.isFinite(track.averageSpeedPercentPerSecond)?track.averageSpeedPercentPerSecond.toFixed(2):'n/a',
    track.cameraMotionCompensated?'Applied':'Not applied'
