@@ -14,12 +14,13 @@ Status: **experimental engineering implementation; not a validated football-anal
 - Persists each completed chunk's detections and tracking checkpoint in IndexedDB. The checkpoint is bound to the content fingerprint, processing settings and tracker version.
 - Offers pause, resume and cancel controls. A completed chunk is committed before the checkpoint marks it complete. An interrupted chunk is safely reprocessed on resume.
 - Reports scheduled timestamps, unique timestamp samples, duplicate samples skipped, timestamp-source counts, generic person/ball detections and provisional tracklet count.
-- Exports a JSON tracklet summary with per-tracklet observation coverage, confidence, ambiguity, normalized screen-space path/displacement and screen-space speed. The report explicitly marks physical distance/speed unavailable and states the validation limitations.
+- Displays per-tracklet observation coverage, confidence, ambiguity, normalized screen-space path/displacement and screen-space speed in the app. Coaches can manually link anonymous tracklets to roster entries after reviewing them; these links are explicitly coach-confirmed and do not merge tracklet IDs.
+- Exports a JSON tracklet summary with per-tracklet metrics and any coach-reviewed roster links. The report explicitly marks physical distance/speed unavailable and states the validation limitations.
 
 ## What it does not yet do
 
 - It does not guarantee every player is visible. Camera framing, zoom, cuts, occlusion and the source video itself determine what can be observed.
-- It does not establish roster identity, jersey number, team or playing position automatically.
+- It does not establish roster identity, jersey number, team or playing position automatically. Any roster link shown is a manual coach decision, not model recognition.
 - It does not yet detect and compensate robustly for camera cuts, zoom, pan, tilt, rotation or perspective changes.
 - It does not yet produce validated pass, reception, carry, shot, tackle, interception, duel, pressure or goalkeeper event totals.
 - It does not report pitch metres, distance covered, calibrated speed, acceleration or sprint counts. The current tracklet motion summaries are uncalibrated screen-space image percentages only. Physical metrics require valid pitch calibration and suitable temporal coverage.
