@@ -181,6 +181,24 @@ const fs = require('fs');
     return{separated:separated?.formation,source:separated?.goalkeeperSource,gap:separated?.goalkeeperDepthGap,overlapping:!!overlapping,labelled:labelled?.formation,duplicate:!!duplicate,reversed:reversed?.formation};
   });
   if(goalkeeperSafetyQa.separated!=='4-4-2'||goalkeeperSafetyQa.source!=='deepest-isolated-player'||goalkeeperSafetyQa.gap<4||goalkeeperSafetyQa.overlapping||goalkeeperSafetyQa.labelled!=='4-4-2'||goalkeeperSafetyQa.duplicate||goalkeeperSafetyQa.reversed!=='4-4-2')throw new Error('Formation inference did not conservatively identify the goalkeeper, reject ambiguous keeper candidates, or respect opponent attack direction: '+JSON.stringify(goalkeeperSafetyQa));
+  const stableFormationQa=await page.evaluate(()=>{
+    const summarize=summarizeStableFormationRuns;
+    const rows=[
+      {timestamp:0,phase:'In possession',formation:'4-3-3'},
+      {timestamp:5,phase:'In possession',formation:'4-3-3'},
+      {timestamp:10,phase:'In possession',formation:'4-3-3'},
+      {timestamp:15,phase:'In possession',formation:'3-2-4-1'},
+      {timestamp:20,phase:'In possession',formation:'4-3-3'},
+      {timestamp:25,phase:'Out of possession',formation:'4-3-3'},
+      {timestamp:30,phase:'Out of possession',formation:'4-3-3'},
+      {timestamp:35,phase:'Out of possession',formation:'4-3-3'},
+      {timestamp:80,phase:'Out of possession',formation:'4-3-3'},
+      {timestamp:85,phase:'Out of possession',formation:'4-3-3'},
+      {timestamp:90,phase:'Out of possession',formation:'4-3-3'}
+    ];
+    return summarize(rows);
+  });
+  if(stableFormationQa.stableFrames!==6||stableFormationQa.episodes!==2||stableFormationQa.transientFrames!==5||stableFormationQa.runs[0].formation!=='4-3-3'||stableFormationQa.runs[1].phase!=='Out of possession')throw new Error('Formation stability analysis did not separate persistent shapes from transient or phase-separated observations: '+JSON.stringify(stableFormationQa));
   const duplicateImportQa=await page.evaluate(()=>{const same=[{timestamp:0,player_id:'same-id',team:'home',x:.5,y:.5},{timestamp:0,player_id:'same-id',team:'home',x:.5,y:.5},{timestamp:0,player_id:'same-id',team:'away',x:.4,y:.4}];const deduped=normalizeTrackingRows(same)[0].players;let conflictRejected=false,ballConflictRejected=false;try{normalizeTrackingRows([{timestamp:0,player_id:'p1',team:'home',x:.5,y:.5},{timestamp:0,player_id:'p1',team:'home',x:.6,y:.5}])}catch(e){conflictRejected=/Conflicting coordinates/.test(e.message)}try{normalizeTrackingRows([{timestamp:0,player_id:'ball',team:'ball',x:.5,y:.5,isBall:true},{timestamp:0,player_id:'ball',team:'ball',x:.6,y:.5,isBall:true}])}catch(e){ballConflictRejected=/Conflicting ball coordinates/.test(e.message)}return{playerCount:deduped.length,sides:deduped.map(p=>p.side).sort(),conflictRejected,ballConflictRejected}});
   if(duplicateImportQa.playerCount!==2||duplicateImportQa.sides.join(',')!=='opp,ours'||!duplicateImportQa.conflictRejected||!duplicateImportQa.ballConflictRejected)throw new Error('Tracking importer did not safely deduplicate identical positions and reject conflicting duplicate coordinates: '+JSON.stringify(duplicateImportQa));
   const trackingSideQa=await page.evaluate(()=>{const frames=normalizeTrackingRows([{timestamp:0,player_id:'a',team:'Team 1',x:.2,y:.2},{timestamp:0,player_id:'b',team:'Team 2',x:.8,y:.8}]);let unknownTeamRejected=false,unknownPossessionRejected=false;try{normalizeTrackingRows([{timestamp:0,player_id:'bad',team:'2026',x:.5,y:.5}])}catch(e){unknownTeamRejected=/Unknown or ambiguous team value/.test(e.message)}try{normalizeTrackingRows([{timestamp:0,player_id:'ok',team:'home',x:.5,y:.5,possession_team:'2026'}])}catch(e){unknownPossessionRejected=/Unknown or ambiguous possession_team/.test(e.message)}return{sides:frames[0].players.map(p=>p.side).sort(),unknownTeamRejected,unknownPossessionRejected}});
