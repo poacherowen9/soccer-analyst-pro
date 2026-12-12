@@ -1396,10 +1396,10 @@ $('importCsv').onclick=async()=>{
   const columns={
    player:find(['player','playername','athlete','athletename','name']),
    date:find(['date','sessiondate','activitydate']),
-   distance:find(['distance','totaldistance','distancem','totaldistancem']),
-   top:find(['topspeed','maxtopspeed','maxspeed','maxvelocity','maxvelocityms','maxvelocitymps']),
-   hsr:find(['hsr','hsrdistance','highspeeddistance','highspeedrunningdistance']),
-   rpe:find(['rpe','ratingofperceivedexertion'])
+   distance:find(['distance','totaldistance','distancem','totaldistancem','distancekm','totaldistancekm']),
+   top:find(['topspeed','maxtopspeed','maxspeed','maxvelocity','maxvelocityms','maxvelocitymps','topspeedkmh','maxspeedkmh','maxvelocitykmh']),
+   hsr:find(['hsr','hsrdistance','hsrdistancem','hsrdistancekm','highspeeddistance','highspeeddistancem','highspeeddistancekm','highspeedrunningdistance','highspeedrunningdistancem','highspeedrunningdistancekm']),
+   rpe:find(['rpe','srpe','sessionrpe','ratingofperceivedexertion'])
   };
   const missing=['player','distance','top','hsr','rpe'].filter(key=>columns[key]<0);
   if(missing.length)throw new Error('Missing required columns: '+missing.join(', ')+'. Expected player, distance, topSpeed, hsr and rpe; date is optional.');
@@ -1409,9 +1409,13 @@ $('importCsv').onclick=async()=>{
    const player=db.players.find(p=>String(p.name||'').trim().toLowerCase()===name.toLowerCase());
    if(!player){skippedPlayer++;return}
    const number=key=>{const raw=String(row[columns[key]]??'').trim();if(!raw)return NaN;const value=Number(raw);return Number.isFinite(value)?value:NaN};
-   const distance=number('distance'),top=number('top'),hsr=number('hsr'),rpe=number('rpe');
+   let distance=number('distance'),top=number('top'),hsr=number('hsr');const rpe=number('rpe');
    if([distance,top,hsr,rpe].some(v=>!Number.isFinite(v)||v<0)||rpe>10){skippedValues++;return}
-   db.gps.push({id:uid(),player:player.id,date:columns.date>=0?String(row[columns.date]??'').trim():'',distance,top,hsr,rpe,source:'CSV'});
+   const distanceHeader=headers[columns.distance],topHeader=headers[columns.top],hsrHeader=headers[columns.hsr];
+   if(/km$/.test(distanceHeader))distance*=1000;
+   if(/kmh$/.test(topHeader))top/=3.6;
+   if(/km$/.test(hsrHeader))hsr*=1000;
+   db.gps.push({id:uid(),player:player.id,date:columns.date>=0?String(row[columns.date]??'').trim():'',distance,top,hsr,rpe,source:'CSV import'});
    imported++;
   });
   if(imported)save();
