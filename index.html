@@ -256,8 +256,10 @@ function inferTrackingFormation(players,team){
  const ourAttackUp=$('trackingAttackDirection')?.value!=='down',teamAttackUp=team==='ours'?ourAttackUp:!ourAttackUp,relativeY=p=>teamAttackUp?Number(p.y):100-Number(p.y);
  const isKeeper=p=>/^(gk|goalkeeper|goal keeper|keeper|goalie)$/i.test(String(p.role||'').trim())||/^(gk|goalkeeper|goal keeper|keeper|goalie)$/i.test(String(p.label||'').trim());
  const marked=players.filter(isKeeper);if(marked.length>1)return null;
- const ordered=players.slice().sort((a,b)=>relativeY(b)-relativeY(a));
- const keeper=marked[0]||ordered[0],keeperDepthGap=relativeY(keeper)-Math.max(...ordered.filter(p=>p!==keeper).map(relativeY));
+ const ordered=players.slice().sort((a,b)=>relativeY(b)-relativeY(a)),inferredKeeper=ordered[0];
+ // Reject conflicting evidence when a labelled keeper is not the deepest player but another player is clearly isolated behind the defensive line.
+ if(marked.length&&marked[0]!==inferredKeeper&&ordered.length>1&&relativeY(inferredKeeper)-relativeY(ordered[1])>=4)return null;
+ const keeper=marked[0]||inferredKeeper,keeperDepthGap=relativeY(keeper)-Math.max(...ordered.filter(p=>p!==keeper).map(relativeY));
  // If no role/label identifies the goalkeeper, require visible separation from the deepest outfield line.
  if(!marked.length&&keeperDepthGap<4)return null;
  const out=ordered.filter(p=>p!==keeper).sort((a,b)=>relativeY(b)-relativeY(a)),groups=[];
