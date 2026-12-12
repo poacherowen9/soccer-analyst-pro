@@ -8,6 +8,14 @@ const fs = require('fs');
   await page.route('https://www.youtube.com/iframe_api', route => route.fulfill({contentType:'application/javascript',body:`window.YT={Player:function(id,opts){let t=75;this.getCurrentTime=()=>t;this.seekTo=v=>{t=v};this.destroy=()=>{};setTimeout(()=>opts.events.onReady(),0)}};`}));
   await page.route('https://player.vimeo.com/api/player.js', route => route.fulfill({contentType:'application/javascript',body:`window.Vimeo={Player:function(){let t=42,handlers={};this.on=(name,fn)=>{handlers[name]=fn;if(name==='loaded')setTimeout(fn,0)};this.getCurrentTime=()=>Promise.resolve(t);this.setCurrentTime=v=>{t=v;return Promise.resolve({seconds:t})};this.unload=()=>Promise.resolve();setTimeout(()=>handlers.timeupdate&&handlers.timeupdate({seconds:t}),0)}};`}));
   await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
+  const fullMatchWiring=await page.evaluate(()=>({
+    planner:typeof window.SoccerVideoProcessingEngine?.createPlan==='function',
+    tracker:typeof window.SoccerVideoTrackingEngine?.updateState==='function',
+    runner:typeof window.SoccerVideoAnalysisRunner?.runVideoAnalysis==='function',
+    startDisabled:document.querySelector('#startFullMatchAnalysis')?.disabled,
+    exportDisabled:document.querySelector('#exportFullMatchTracklets')?.disabled
+  }));
+  if(!fullMatchWiring.planner||!fullMatchWiring.tracker||!fullMatchWiring.runner||!fullMatchWiring.startDisabled||!fullMatchWiring.exportDisabled)throw new Error('Full-match local analysis modules or safe initial control states did not load: '+JSON.stringify(fullMatchWiring));
   const formationQa=await page.evaluate(()=>{
     const options=Array.from(document.querySelectorAll('#formation option')).map(o=>o.value||o.textContent);
     return {count:options.length,invalid:options.filter(name=>positions(name).length!==11),names:options};
