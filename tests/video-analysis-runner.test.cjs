@@ -82,7 +82,7 @@ class FakeVideo extends EventTarget {
   class LowFrameRateVideo extends FakeVideo {
     constructor(duration) { super(duration); this.frameRate = 2; }
     requestVideoFrameCallback(callback) {
-      const mediaTime = Math.floor(this.currentTime * 2) / 2;
+      const mediaTime = Math.max(0, Math.floor(this.currentTime * 2 - 0.001) / 2);
       queueMicrotask(() => callback(0, { mediaTime }));
       return 1;
     }
@@ -206,7 +206,7 @@ class FakeVideo extends EventTarget {
   class BoundaryVideo extends FakeVideo {
     constructor(duration) { super(duration); this.frameRate = 2; }
     requestVideoFrameCallback(callback) {
-      const time = this.currentTime === 5 ? 4.5 : Math.floor(this.currentTime * 2) / 2;
+      const time = Math.max(0, Math.floor(this.currentTime * 2 - 0.001) / 2);
       queueMicrotask(() => callback(0, { mediaTime: time })); return 1;
     }
     cancelVideoFrameCallback() {}
