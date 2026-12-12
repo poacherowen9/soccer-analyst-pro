@@ -35,23 +35,27 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_evaluate_video_tracking.py'
       - name: Install pinned browser test dependencies
         run: |
-          npm install --no-save --no-audit --no-fund playwright@1.57.0
-          npx playwright install --with-deps chromium
+          npm install --prefix /tmp/spl-test-deps --no-save --no-audit --no-fund playwright@1.57.0
+          /tmp/spl-test-deps/node_modules/.bin/playwright install --with-deps chromium
       - name: Run browser workflow tests
         run: |
           python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/soccer-lab-server.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4173 >/dev/null && break || sleep 1; done
-          node tests/smoke.cjs
-          node tests/player-performance-browser.cjs
-          node tests/player-event-evidence-browser.cjs
+          NODE_PATH=/tmp/spl-test-deps/node_modules node tests/smoke.cjs
+          NODE_PATH=/tmp/spl-test-deps/node_modules node tests/player-performance-browser.cjs
+          NODE_PATH=/tmp/spl-test-deps/node_modules node tests/player-event-evidence-browser.cjs
+      - name: Stage public website files
+        run: |
+          mkdir -p /tmp/spl-pages
+          cp index.html player-idp.html player-performance.html player-performance-engine.js /tmp/spl-pages/
       - name: Configure Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
-          path: .
+          path: /tmp/spl-pages
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     environment:
