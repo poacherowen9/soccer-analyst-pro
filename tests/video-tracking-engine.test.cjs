@@ -31,6 +31,19 @@ assert.equal(state.stats.newTracklets,2);
 
 const serialized=JSON.parse(JSON.stringify(state));
 const resumed=tracker.restoreState(serialized);
+assert.deepEqual(resumed,serialized,'valid persisted tracker state must round-trip without losing evidence');
+for (const [label,mutate] of [
+  ['invalid velocity',s=>{s.tracks[0].velocity.x='0'}],
+  ['invalid statistics',s=>{s.stats.frames=-1}],
+  ['reused track identifier',s=>{s.completedTracks.push(structuredClone(s.tracks[0]))}],
+  ['reused next identifier',s=>{s.nextTrackId=1}],
+  ['malformed appearance vector',s=>{s.tracks[0].appearance=[1,'0']}],
+  ['track timestamp beyond checkpoint',s=>{s.tracks[0].lastTimestampSeconds=s.lastTimestampSeconds+1}]
+]) {
+  const corrupted=structuredClone(serialized);
+  mutate(corrupted);
+  assert.throws(()=>tracker.restoreState(corrupted),/checkpoint is malformed or incompatible/i, label+' must be rejected rather than silently resetting tracking state');
+}
 frame=tracker.updateState(resumed,{timestampSeconds:4,detections:[
  {label:'person',score:.9,box:box(10)},
  {label:'person',score:.9,box:box(70)}
