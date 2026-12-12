@@ -1,19 +1,19 @@
 # Preliminary legal and licensing audit
 
 **Review date:** 2026-12-12  
-**Scope:** Public repository contents and the licensing/data-source records currently documented in the project. This is an engineering compliance review, not a legal opinion or a certification that the product is lawful in every jurisdiction or use case.
+**Scope:** Public repository contents, observed application integrations, and the licensing/data-source records currently documented in the project. This is an engineering compliance review, not a legal opinion or a certification that the product is lawful in every jurisdiction or use case.
 
 ## Executive finding
 
-The project has made several sound licensing choices, but it is **not yet possible to certify the entire platform as legally cleared for redistribution or commercial use**. The current detector choice and the documented SoccerTrack v2 dataset licence are promising. The remaining gaps are mostly about the rights and notices for the complete software/dependency stack, source-footage provenance, and the permissions attached to footage uploaded by each user.
+The project has made several sound licensing choices, but it is **not yet possible to certify the entire platform as legally cleared for redistribution or commercial use**. The selected RF-DETR Nano model family has a permissive published licence, and SoccerTrack v2 publishes a CC BY 4.0 licence for its videos and annotations. Important open work remains for the complete software/dependency stack, third-party notices, footage provenance, user-upload permissions, player privacy, and product disclosures.
 
-Until the open items below are resolved, do not describe the platform, its full dependency stack, or every dataset as "fully cleared" for commercial distribution.
+Do not describe the platform, its full dependency stack, every dataset, or all user-uploaded footage as "fully cleared" for commercial distribution until the applicable checks are closed.
 
 ## Verified positive controls
 
 ### 1. RF-DETR Nano detector
 
-The current licensing decision selects RF-DETR Nano-to-Large detection, rather than RF-DETR Atto/Femto/Pico/XL/2XL or NAS. Roboflow's current licensing documentation identifies Nano, Small, Medium and Large detection as Apache-2.0, and distinguishes the other detection sizes under its Platform Model License. The project's stated choice is consistent with that published model-size distinction.
+The current licensing decision selects RF-DETR Nano-to-Large detection, rather than RF-DETR Atto/Femto/Pico/XL/2XL or NAS. Roboflow's current licensing documentation identifies Nano, Small, Medium and Large detection as Apache-2.0 and distinguishes the other detection sizes under its Platform Model License. The project's stated choice is consistent with that published model-size distinction.
 
 Required controls:
 - Keep the exact model family, revision, and source URL pinned.
@@ -24,13 +24,13 @@ Required controls:
 
 ### 2. SoccerTrack v2
 
-The dataset's official project page and its `LICENSE-DATA` file state that the videos and annotations are released under CC BY 4.0, with attribution required. The project also states that matches were collected with university ethics approval and informed consent. The dataset register's cautious attribution and provenance requirements are appropriate.
+The dataset's official project page and its `LICENSE-DATA` file state that the videos and annotations are released under CC BY 4.0, with attribution required. The project also states that matches were collected with university ethics approval and informed consent. This is stronger provenance information than a bare licence label, but it is still a statement by the dataset publisher, not an independent audit of every participant release or every downstream use.
 
 Before any public dataset-derived model or product release:
 - Save a dated copy of the dataset licence and source terms used for the exact revision.
 - Record dataset revision, file checksums, attribution, citation, and any changes.
 - Keep the source footage and annotations out of this public application repository unless there is a separate, documented reason and permission to publish them.
-- Confirm that the intended use follows the dataset's attribution requirements and any applicable privacy/consent obligations.
+- Confirm that the intended use follows the dataset's attribution requirements and any applicable privacy/consent obligations. CC BY 4.0 does not itself grant every third-party privacy, publicity, trademark, or other right.
 
 ### 3. Excluded non-commercial dataset
 
@@ -40,79 +40,114 @@ The Infactory referee-tracking dataset currently identifies itself as CC BY-NC 4
 
 ### A. No repository-wide project licence is present
 
-The current repository root contains no `LICENSE` file. A public GitHub repository is not automatically open source, and making source code publicly viewable does not grant others permission to copy, modify, redistribute, or commercially reuse it.
+The current repository root contains no `LICENSE` file. **This absence is not, by itself, proof of an infringement or that the owner is doing something illegal.** GitHub's guidance says that without a project licence, default copyright law applies and the owner generally retains rights in the original code; a public GitHub repository nevertheless allows other GitHub users to view and fork it under GitHub's Terms of Service. A public repository without a chosen open-source licence is not the same thing as an openly licensed codebase.
 
-**Action required:** The project owner must choose the intended licence for original project code, or explicitly keep the code proprietary/all-rights-reserved. Do not add a licence without the owner's decision. A code licence does not grant rights to third-party models, footage, datasets, logos, or player likenesses.
+Owner decision still needed:
+- Choose a licence for original project code if you want others to reuse, modify, and redistribute it; or
+- Keep the original code proprietary/all-rights-reserved and make that intention clear in a short notice, after confirming that you own or control the rights in all code being covered.
 
-### B. No consolidated third-party notices inventory is present
+Do not add an open-source licence without the owner's decision. A project-code licence does not grant rights to third-party models, footage, datasets, logos, player likenesses, or contributions whose authors have not granted the necessary rights. Check contributor/Copilot terms and ownership before applying a blanket licence to all repository content.
 
-The repository contains a detector licensing decision and model licensing documentation, but no root-level consolidated third-party notices inventory was found in the current repository tree. The app documentation identifies Transformers.js and ONNX Runtime Web, with a pinned CDN runtime, and notes that ONNX Runtime distributions may include third-party components.
+### B. Third-party software, model, and asset notices are not yet complete
 
-**Action required before redistribution:**
-- Inventory every externally loaded script, runtime, model file, font, icon set, image, and other bundled or remotely served asset.
+The repository contains a detector licensing decision but no root-level consolidated third-party notices inventory was found in the current repository tree.
+
+Observed integrations in the current app include:
+- Transformers.js 3.8.1 loaded from jsDelivr at runtime.
+- RF-DETR Nano ONNX model assets fetched from Hugging Face at the pinned model revision.
+- ONNX Runtime Web components used by the browser inference stack; exact transitive runtime artefacts and their notices still need to be verified at the shipped revision.
+- YouTube's privacy-enhanced embed host and YouTube player API, and Vimeo's player/API, when users choose to load those providers.
+- StatsBomb Open Data and SkillCorner Open Data retrieved from public GitHub raw-content URLs when the user loads those samples.
+- Wyscout event data retrieved from a public GitHub raw-content source.
+- External FIFA Training Centre links opened when users choose a source reference.
+
+These are observed code integrations, not a complete legal inventory. Before redistribution or commercial release:
+- Inventory every direct and transitive script, runtime, model file, font, icon, image, dataset, GitHub Action, and other externally supplied asset.
 - Record exact URL, version/revision, checksum where feasible, copyright owner, licence, attribution/NOTICE requirements, and whether the asset is bundled or fetched at runtime.
-- Retrieve and retain the exact-version licence and third-party notices for the shipped ONNX Runtime Web build, plus the exact Transformers.js version.
-- Verify all other app dependencies and assets, including any used on the separate player form.
-- Add a consolidated notices page/file and make required notices accessible to users where the applicable licences require it.
+- Retrieve and retain exact-version licence and third-party notices for Transformers.js, ONNX Runtime Web and its actual WASM/WebGPU distributions, and the pinned model.
+- Review the licences of all dependencies and GitHub Actions used in build/deploy workflows. Pin third-party Actions to reviewed immutable commit SHAs as a supply-chain hardening measure.
+- Verify that the public StatsBomb, SkillCorner and Wyscout source repositories permit the exact data use, caching, transformation, export, and redistribution intended by the app. Public availability is not a substitute for checking the applicable terms.
+- Add a consolidated notices page/file and make required notices accessible to users where applicable.
 
-A licence for a package does not automatically establish the licence for every model weight, font, dataset, or transitive dependency it can load.
+A package's top-level licence does not automatically establish the licence for every model weight, transitive dependency, dataset, font, or remote asset it can load.
 
 ### C. Dataset rights must be assessed source by source
 
-The Football Image Dataset repository states CC BY 4.0, but the repository's licence statement alone does not independently establish that the uploader controlled all rights in the underlying broadcast frames. The current dataset register already treats this as a candidate requiring further verification. Keep it out of commercial training until source-footage rights and derived-model permissions are documented.
+The Football Image Dataset repository states CC BY 4.0, but the repository's licence statement alone does not independently establish that the uploader controlled all rights in the underlying broadcast frames. Keep it out of commercial training until source-footage rights and derived-model permissions are documented.
 
 The SoccerTrack v2 project makes a stronger explicit statement that its videos and annotations are CC BY 4.0 and that informed consent was obtained. Preserve the licence evidence and attribution, and do not infer that this licence clears unrelated datasets or user-uploaded match footage.
+
+The app's StatsBomb, SkillCorner and Wyscout references also need source-specific terms review. The app should not imply that an open repository, sample file, or free download automatically permits commercial redistribution or model training.
 
 ### D. User-uploaded video permissions are not automatically verified
 
 The app's technical ability to read a local file or direct media URL does not grant the user rights to that video. It also does not grant permission to extract frames, store annotations, identify players, or create derived datasets/models.
 
-**Required product safeguards:**
+Required product safeguards:
 - Tell users to upload only footage they own or are authorized to process for the stated purpose.
-- Do not bypass provider logins, signed URLs, access controls, paywalls, or technical restrictions.
+- Do not bypass provider logins, signed URLs, access controls, paywalls, geo-restrictions, or technical restrictions.
 - Do not scrape or import Hudl, Wyscout, Veo, Spiideo, broadcast, or other provider content unless the applicable terms and permissions allow the exact use.
-- Do not train or fine-tune models on uploaded footage by default. Any future training use needs a separate, explicit permission path.
-- For youth, amateur, or otherwise identifiable players, assess privacy, image/likeness, consent, safeguarding, retention, and applicable state/country rules before enabling sharing or public reports.
+- Do not train or fine-tune on uploaded footage by default. Any future training use needs a separate, explicit permission path.
+- Before enabling sharing or public reports about identifiable players, assess privacy, image/likeness, consent, safeguarding, retention, and applicable state/country rules, especially for youth players.
 
-### E. Privacy and retention need a release checklist
+### E. Privacy and retention need a user-facing notice
 
-The current README says workspace data is stored in browser local storage and is not automatically synchronized to a hosted application database. That reduces server-side collection, but it does not eliminate privacy responsibilities. Browser backups, exported reports, shared devices, downloaded footage, and third-party hosting/CDN requests can still expose information.
+The current README says workspace data is stored in browser local storage and is not automatically synchronized to a hosted application database. The app is a static GitHub Pages site, and local video-file inference is performed in the browser. This reduces server-side collection by the project, but it does **not** mean the entire app is offline or that no data is sent to third parties.
 
-Before a public release, document:
-- What personal/player data is collected or entered.
-- Where video, annotations, reports, and backups are stored.
-- Whether any data leaves the browser during inference or asset loading.
-- Retention/deletion expectations and user controls.
+Observed network/privacy considerations:
+- The app loads its inference library from jsDelivr and model assets from Hugging Face. These hosts can receive ordinary connection metadata such as IP address and request details when assets are fetched.
+- If a user chooses to load YouTube or Vimeo content, the browser connects to those providers and their player services under their own terms and privacy practices.
+- If a user chooses to load StatsBomb, SkillCorner, or Wyscout samples, the browser requests files from their public GitHub-hosted sources.
+- The app's local workspace and separate player self-assessment flow use browser-side storage and manual JSON export/import; the app does not provide a shared hosted database. Exported files can contain identifiable player information and must be handled securely by the user.
+- A direct media URL is fetched by the browser from its source host; local-file processing and remote-URL playback/sampling should not be described as identical privacy flows.
+
+Before a public release, add a clear, accessible privacy notice that explains:
+- What player/user data is entered or generated.
+- What is stored locally, how to clear it, and that browser storage is not a secure team database.
+- Which third parties receive requests when users activate model downloads, data imports, or video embeds.
+- Whether video frames are sent anywhere. Do not claim that all processing is local unless the actual code path and browser network behavior have been verified.
+- Retention/deletion expectations, exports, backups, and user controls.
 - Whether users may process minors' data and what consent/authorization is required.
-- A clear contact and privacy notice appropriate to the actual product operation.
+- A contact method and privacy notice appropriate to the actual operator and intended markets.
+
+If the service is directed to children or knowingly collects personal information online from children under 13, obtain a COPPA-specific review before launch. The FTC identifies children's images and videos as personal information in covered contexts. A general coach-facing tool used by adults is not automatically child-directed, but identifiable youth-player footage still raises privacy, consent, and safeguarding considerations under other laws and policies.
 
 ### F. Third-party platform terms remain unreviewed
 
-References to Hudl, Wyscout, StatsBomb, Catapult, STATSports, and other services do not constitute permission to access or reuse their data. A public page, accessible export, or free account does not necessarily grant rights for automated extraction, redistribution, model training, or commercial reuse.
+References to Hudl, Wyscout, StatsBomb, Catapult, STATSports, Veo, Spiideo and other services do not constitute permission to access or reuse their data. A public page, accessible export, or free account does not necessarily grant rights for automated extraction, redistribution, model training, or commercial reuse.
 
-**Rule:** Use only official public datasets/APIs and exports whose terms expressly permit the intended use. Respect rate limits, attribution, account restrictions, and redistribution limits. If the terms are unclear, exclude the source until permission is confirmed.
+Rule:
+- Use only official public datasets/APIs and exports whose terms expressly permit the intended use.
+- Respect rate limits, attribution, account restrictions, redistribution limits, and contractual restrictions.
+- Do not automate logged-in user access, scrape private content, or bypass technical restrictions.
+- If the terms are unclear, exclude the source until permission is confirmed.
 
 ## Release gate checklist
 
 Do not label a release "commercially cleared" until the owner has reviewed and closed each applicable item:
 
-- [ ] Owner selects a licence for original project code, or confirms proprietary/no-grant status.
-- [ ] Complete inventory of all direct and transitive third-party software, fonts, icons, models, and remote assets.
+- [ ] Owner confirms the intended copyright/licensing position for original code and has rights to all contributions.
+- [ ] Complete inventory of direct and transitive third-party software, fonts, icons, models, data, GitHub Actions, and remote assets.
 - [ ] Exact pinned licence and NOTICE evidence retained for the model and browser runtimes.
 - [ ] Required attribution and notices included in the app/release.
 - [ ] Dataset register includes exact revisions, checksums, licences, attribution, and rights evidence.
 - [ ] No non-commercial or unclear-rights dataset is used for commercial model training.
 - [ ] User footage permission and provider terms are addressed in product copy and workflow.
+- [ ] User-facing privacy notice accurately describes local storage and third-party requests.
 - [ ] Privacy, consent, retention, and youth-player safeguards are reviewed for the intended markets.
 - [ ] Commercial distribution and any jurisdiction-specific issues are reviewed by qualified counsel.
 
 ## Sources checked on 2026-12-12
 
+- GitHub, licensing a repository: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository
+- GitHub, Terms of Service: https://docs.github.com/en/site-policy/github-terms/github-terms-of-service
 - Roboflow, RF-DETR model licensing: https://roboflow.com/model-licenses/rf-detr
 - Roboflow, general licensing: https://roboflow.com/licensing
+- Creative Commons, CC BY 4.0 deed and legal code: https://creativecommons.org/licenses/by/4.0/
 - SoccerTrack v2 project page: https://atomscott.github.io/SoccerTrack-v2/
 - SoccerTrack v2 dataset licence: https://github.com/AtomScott/SoccerTrack-v2/blob/main/LICENSE-DATA
 - Football Image Dataset repository: https://github.com/skaczylo/Football-Image-Dataset
 - Infactory referee-tracking dataset card: https://huggingface.co/datasets/infactory-ai/referee-tracking
+- FTC, COPPA FAQs: https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions
 
-This review is limited to the public repository and public source statements available on the review date. It does not verify the legal authority of every uploader, inspect every binary or transitive dependency, or replace legal advice. Re-check source terms and exact artefacts whenever a model, dataset, runtime, provider integration, or distribution method changes.
+This review is limited to the public repository, observed code integrations, and public source statements available on the review date. It does not verify the legal authority of every uploader, inspect every binary or transitive dependency, or replace legal advice. Re-check source terms and exact artefacts whenever a model, dataset, runtime, provider integration, or distribution method changes.
