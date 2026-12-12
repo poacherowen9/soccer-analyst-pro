@@ -6,7 +6,7 @@ A free, browser-based football coaching workspace for match review, tactical pla
 
 ## Data import compatibility
 
-The physical-data importer accepts **summary CSV files only**, including custom Catapult OpenField CTR-style or STATSports Sonra exports **only when their columns match the aliases below**. Vendor layouts vary; no specific vendor export version has been verified. This is not a vendor account or API integration. Catapult 10 Hz sensor streams, ClearSky positional exports, other vendor-specific layouts and unsupported units are not supported by this importer.
+The physical-data importer accepts **generic summary CSV files only** with columns matching the aliases below. Tests use synthetic generic fixtures; no Catapult OpenField or STATSports Sonra vendor export has been verified. Column names alone do not establish compatibility with any vendor layout. This is not a vendor account or API integration. Catapult 10 Hz sensor streams, ClearSky positional exports, vendor-specific layouts and unsupported units are not supported by this importer.
 
 Headers are case-insensitive; punctuation, spaces and a UTF-8 BOM are removed before matching. The following table lists the exact normalized aliases. All columns except date are required; if multiple columns match a metric, the first column in the file is used.
 
@@ -21,7 +21,7 @@ Headers are case-insensitive; punctuation, spaces and a UTF-8 BOM are removed be
 
 Unlabelled units use the defaults above, so rename columns only after confirming the exported units. Quoted fields, escaped quotes and embedded newlines are supported. Rows with unmatched names, missing/non-finite/negative metrics or RPE above 10 are skipped and counted; an unclosed quoted field stops the import. Extra fields are ignored and row widths, dates, duplicates, plausible physical ranges and ambiguous roster names are not checked. Imports record only `CSV import` as their source, not a vendor, filename, original units or verification status. The workspace JSON backup includes these records; there is no dedicated physical-data CSV export.
 
-Player performance reports require six coach-entered ratings and identify those ratings as unverified. Match statistics and evidence notes are optional; missing statistics are not zero, and imported event evidence is separate from the coach rating. Match/event datasets are not continuous tracking; provider coverage, rights and attribution limitations are recorded in the [dataset register](docs/FOOTBALL-DATASET-REGISTER.md).
+Player performance reports require six coach-entered ratings and identify those ratings as unverified. Match statistics and evidence notes are optional; entered totals are not independently verified, missing statistics are not zero, and imported event evidence and GPS data are separate from the coach rating. Match/event datasets are not continuous tracking; provider coverage, rights and attribution limitations are recorded in the [dataset register](docs/FOOTBALL-DATASET-REGISTER.md).
 
 ## Main workflows
 

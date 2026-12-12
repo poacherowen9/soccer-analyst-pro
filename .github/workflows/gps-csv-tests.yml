@@ -4,14 +4,24 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'index.html'
       - 'player-performance-engine.js'
+      - 'player-performance.html'
+      - 'README.md'
       - 'tests/gps-csv.test.cjs'
+      - 'tests/player-performance.test.cjs'
+      - 'tests/fixtures/gps-csv/**'
       - '.github/workflows/gps-csv-tests.yml'
   push:
     branches: [main]
     paths:
+      - 'index.html'
       - 'player-performance-engine.js'
+      - 'player-performance.html'
+      - 'README.md'
       - 'tests/gps-csv.test.cjs'
+      - 'tests/player-performance.test.cjs'
+      - 'tests/fixtures/gps-csv/**'
       - '.github/workflows/gps-csv-tests.yml'
   workflow_dispatch:
 
@@ -32,7 +42,9 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Check parser syntax
+      - name: Check player performance engine syntax
         run: node --check player-performance-engine.js
       - name: Run GPS CSV importer tests
         run: node tests/gps-csv.test.cjs
+      - name: Run player statistics tests
+        run: node tests/player-performance.test.cjs
