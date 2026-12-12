@@ -1,0 +1,57 @@
+name: Full-Match Video Processing Engine Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'video-processing-engine.js'
+      - 'video-analysis-runner.js'
+      - 'video-tracking-engine.js'
+      - 'tests/video-tracking-engine.test.cjs'
+      - 'tests/video-processing-engine.test.cjs'
+      - 'tests/video-analysis-runner.test.cjs'
+      - '.github/workflows/video-processing-engine.yml'
+  push:
+    branches: [feature/full-match-video-analysis]
+    paths:
+      - 'index.html'
+      - 'video-processing-engine.js'
+      - 'video-analysis-runner.js'
+      - 'tests/video-processing-engine.test.cjs'
+      - 'tests/video-analysis-runner.test.cjs'
+      - '.github/workflows/video-processing-engine.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: video-processing-engine-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Extract and validate browser application JavaScript
+        run: |
+          node -e "const fs=require('node:fs');const h=fs.readFileSync('index.html','utf8');const s=[...h.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];if(!s.length)throw Error('No inline app script found');fs.writeFileSync('/tmp/spl-inline.js',s.at(-1)[1]);"
+          node --check /tmp/spl-inline.js
+          node --check video-processing-engine.js
+          node --check video-analysis-runner.js
+          node --check video-tracking-engine.js
+          node --check tests/video-tracking-engine.test.cjs
+          node --check tests/video-processing-engine.test.cjs
+          node --check tests/video-analysis-runner.test.cjs
+      - name: Run full-match processing planner tests
+        run: node tests/video-processing-engine.test.cjs
+      - name: Run sequential local video runner tests
+        run: node tests/video-analysis-runner.test.cjs
+      - name: Run streaming player tracklet tests
+        run: node tests/video-tracking-engine.test.cjs

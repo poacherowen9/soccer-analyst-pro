@@ -8,6 +8,27 @@ const fs = require('fs');
   await page.route('https://www.youtube.com/iframe_api', route => route.fulfill({contentType:'application/javascript',body:`window.YT={Player:function(id,opts){let t=75;this.getCurrentTime=()=>t;this.seekTo=v=>{t=v};this.destroy=()=>{};setTimeout(()=>opts.events.onReady(),0)}};`}));
   await page.route('https://player.vimeo.com/api/player.js', route => route.fulfill({contentType:'application/javascript',body:`window.Vimeo={Player:function(){let t=42,handlers={};this.on=(name,fn)=>{handlers[name]=fn;if(name==='loaded')setTimeout(fn,0)};this.getCurrentTime=()=>Promise.resolve(t);this.setCurrentTime=v=>{t=v;return Promise.resolve({seconds:t})};this.unload=()=>Promise.resolve();setTimeout(()=>handlers.timeupdate&&handlers.timeupdate({seconds:t}),0)}};`}));
   await page.goto('http://127.0.0.1:4173', { waitUntil: 'networkidle' });
+  const fullMatchWiring=await page.evaluate(()=>({
+    planner:typeof window.SoccerVideoProcessingEngine?.createPlan==='function',
+    tracker:typeof window.SoccerVideoTrackingEngine?.updateState==='function',
+    runner:typeof window.SoccerVideoAnalysisRunner?.runVideoAnalysis==='function',
+    startDisabled:document.querySelector('#startFullMatchAnalysis')?.disabled,
+    exportDisabled:document.querySelector('#exportFullMatchTracklets')?.disabled,
+    trackletDetailsHidden:document.querySelector('#fullMatchTrackletDetails')?.hidden
+  }));
+  if(!fullMatchWiring.planner||!fullMatchWiring.tracker||!fullMatchWiring.runner||!fullMatchWiring.startDisabled||!fullMatchWiring.exportDisabled||!fullMatchWiring.trackletDetailsHidden)throw new Error('Full-match local analysis modules or safe initial control states did not load: '+JSON.stringify(fullMatchWiring));
+  const trackletUi=await page.evaluate(()=>{
+    const originalPlayers=db.players.slice();db.players.push({id:'qa-tracklet-player',name:'QA Tracklet Player',position:'Midfielder'});
+    splFullMatchLastRun={videoSha256:'a'.repeat(64),planKey:'qa-tracklet-review'};
+    renderFullMatchTrackletTable([{id:'T1',firstTimestampSeconds:2,lastTimestampSeconds:8,observationCount:12,coverageSeconds:6,meanConfidence:.91,ambiguousRate:.08,pathLengthPercent:22.4,averageSpeedPercentPerSecond:3.7}]);
+    const row=document.querySelector('#fullMatchTrackletTable tbody tr'),select=row?.querySelector('select'),button=row?.querySelector('button');
+    const visible=!document.querySelector('#fullMatchTrackletDetails').hidden,cells=row?.querySelectorAll('td').length,selectLabel=select?.getAttribute('aria-label'),buttonText=button?.textContent;
+    if(select)select.value='qa-tracklet-player';button?.click();
+    const assignments=JSON.parse(localStorage.getItem('spl-full-match-tracklet-links-v1')||'{}'),saved=assignments[['a'.repeat(64),'qa-tracklet-review','T1'].join(':')];
+    db.players=originalPlayers;localStorage.removeItem('spl-full-match-tracklet-links-v1');splFullMatchTrackletAssignments={};splFullMatchLastRun=null;document.querySelector('#fullMatchTrackletDetails').hidden=true;document.querySelector('#fullMatchTrackletTable').replaceChildren();
+    return {visible,cells,selectLabel,buttonText,savedStatus:saved?.reviewStatus};
+  });
+  if(!trackletUi.visible||trackletUi.cells!==10||trackletUi.selectLabel!=='Assign a roster player to anonymous tracklet T1'||trackletUi.buttonText!=='Save link'||trackletUi.savedStatus!=='coach-confirmed-manual')throw new Error('Coach-reviewed anonymous tracklet table or manual roster link failed: '+JSON.stringify(trackletUi));
   const formationQa=await page.evaluate(()=>{
     const options=Array.from(document.querySelectorAll('#formation option')).map(o=>o.value||o.textContent);
     return {count:options.length,invalid:options.filter(name=>positions(name).length!==11),names:options};
