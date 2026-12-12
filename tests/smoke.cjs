@@ -1706,7 +1706,7 @@ const fs = require('fs');
   if(!playerCompareText.includes('z. machach')||!playerCompareText.includes('b. hamill')||!playerCompareText.includes('off-ball runs')||!playerCompareText.includes('run distance (m)'))throw new Error('SkillCorner player comparison failed: '+playerCompareText);
 
   await page.locator('#skillCornerDynamicType').selectOption('off_ball_run');
-  const filteredSkillEvents=await page.locator('#skillCornerDynamicResults').innerText();
+  const filteredSkillEvents=await page.locator('#skillCornerDynamicEventTable').innerText();
   if(!filteredSkillEvents.includes('Z. Machach')||filteredSkillEvents.includes('G. May'))throw new Error('SkillCorner dynamic event type filter failed');
   const skillDynamicCsvPromise=page.waitForEvent('download');
   await page.locator('#exportSkillCornerDynamicEvents').click();
