@@ -21,7 +21,7 @@ A result at one layer cannot be used as proof of another. For example, high pers
 The independent unit is a **match**, not a frame. All frames and clips from one match must remain in exactly one split. Use separate train, validation and held-out test match sets. Do not tune thresholds on the held-out test set.
 
 Every match entry must record:
-- Stable match identifier and source-video SHA-256.
+- Stable match identifier and source-video content fingerprint. The current browser runner uses SHA-256 digests of ordered 4 MiB file slices and hashes the digest manifest; this is a content-bound manifest fingerprint, not the raw-file SHA-256.
 - Footage rights/permission status and annotation permission reference (keep sensitive documents outside the repository).
 - Video duration, frame rate, resolution, aspect ratio and camera setup.
 - Model repository, immutable revision, exact model files and runtime versions.
@@ -101,10 +101,19 @@ There is no arbitrary single accuracy percentage that makes every camera setup v
 
 ## 7. Current known limitations
 
-The selected RF-DETR Nano checkpoint is a generic COCO person/sports-ball detector, not a football-specific player identity model. Current app sampling is capped at 40–120 frames, and the existing tracklet association is limited by sparse observations and short gaps. Current camera compensation is translation-oriented. Current formation inference is coordinate-derived and uncalibrated. These components are not a validated full-match tracking system.
+The selected RF-DETR Nano checkpoint is a generic COCO person/sports-ball detector, not a football-specific player identity model. The legacy review sampler remains capped at 40–120 frames. A separate experimental local runner now processes a complete local file at a declared 1, 2 or 5 processed frames/second, saves bounded chunks in IndexedDB, resumes completed chunks, and runs a two-stage provisional tracklet association pass. It suppresses duplicate presented-frame timestamps where requestVideoFrameCallback is supported. This is engineering functionality, not a real-match validation result. The tracker uses box geometry, motion and optional appearance descriptors; it does not identify named roster players, and it has no independently validated camera-cut, zoom, pan or perspective compensation. Current formation inference remains coordinate-derived and requires reviewed pitch calibration. These components are not a validated full-match player-identity or performance-rating system.
 
 The project currently has no user-supplied, authorized, manually annotated real match benchmark available. Therefore no real-match validation result can be claimed yet.
 
 ## 8. Privacy and rights
 
 Only analyze footage the uploader is authorized to process. Keep processing local, do not bypass provider controls, and do not upload video or annotations to external inference/storage services. Treat identifiable player video and roster mappings as sensitive personal data; apply appropriate notices, access restrictions, retention and deletion controls, especially where minors may appear. This engineering protocol is not legal advice or a legal compliance certification.
+
+
+## 9. Experimental sequential runner status
+
+The browser app now offers a local-file full-match processing mode. It seeks through the source at a declared cadence, waits for the browser's presented-frame callback where available, records requested and presented timestamps, skips duplicate presented timestamps, runs the existing local detector, and writes each completed chunk before marking that chunk complete in its checkpoint. The source fingerprint is a SHA-256 digest of an ordered manifest of SHA-256 digests over 4 MiB file slices. This avoids loading the entire video into memory; it is not the raw file's conventional SHA-256 digest.
+
+The streaming tracker uses a two-stage high/low confidence association pass with motion/box geometry and optional appearance vectors. It creates anonymous tracklet IDs only. It intentionally does not bridge long gaps or assert that a reappearing player is the same person. Tracklets remain unassigned to roster identities. The browser report distinguishes scheduled timestamps from unique presented frames and duplicate samples skipped.
+
+Automated tests cover planner boundaries, local runner provenance, checkpoint resume, detection persistence, duplicate-frame suppression at a simulated low source frame rate, and synthetic tracking fixtures for high/low confidence matching and long-gap fragmentation. These tests verify software behavior on controlled fixtures only. They do not establish real-world detection recall, identity accuracy, HOTA/IDF1, pitch-coordinate accuracy, tactical accuracy or player-stat accuracy.
