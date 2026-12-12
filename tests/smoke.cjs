@@ -1805,12 +1805,12 @@ const fs = require('fs');
   await page.locator('#exportStatsBombEvents').click();
   const statsBombEventDownload=await statsBombEventDownloadPromise;
   const statsBombEventCsv=fs.readFileSync(await statsBombEventDownload.path(),'utf8');
-  if(!statsBombEventCsv.includes('shot_xg')||!statsBombEventCsv.includes('Home Striker')||!statsBombEventCsv.includes('possession_team'))throw new Error('StatsBomb event CSV export failed');
+  if(!statsBombEventCsv.includes('shot_xg')||!statsBombEventCsv.includes('Home Striker')||!statsBombEventCsv.includes('possession_team')||!statsBombEventCsv.includes('shot_360_defenders_within_5m'))throw new Error('StatsBomb event CSV export failed');
   const statsBombReportDownloadPromise=page.waitForEvent('download');
   await page.locator('#exportStatsBombCoachReport').click();
   const statsBombReportDownload=await statsBombReportDownloadPromise;
   const statsBombReport=fs.readFileSync(await statsBombReportDownload.path(),'utf8');
-  if(!statsBombReport.includes('STATSBOMB MATCH INTELLIGENCE REPORT')||!statsBombReport.includes('Home FC vs Away FC')||!statsBombReport.includes('0.35')||!statsBombReport.includes('Home Striker')||!statsBombReport.includes('StatsBomb 360 freeze-frames')||!statsBombReport.includes('DATA INTERPRETATION NOTES'))throw new Error('StatsBomb coach-ready report export failed');
+  if(!statsBombReport.includes('STATSBOMB MATCH INTELLIGENCE REPORT')||!statsBombReport.includes('Home FC vs Away FC')||!statsBombReport.includes('0.35')||!statsBombReport.includes('Home Striker')||!statsBombReport.includes('StatsBomb 360 freeze-frames')||!statsBombReport.includes('360 SHOT DEFENSIVE CONTEXT')||!statsBombReport.includes('defenders within 5m')||!statsBombReport.includes('DATA INTERPRETATION NOTES'))throw new Error('StatsBomb coach-ready report export failed');
 
   await page.locator('#statsBombMatch').selectOption('124');
   await page.locator('#loadStatsBombMatch').click();
