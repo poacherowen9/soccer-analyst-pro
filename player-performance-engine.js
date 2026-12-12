@@ -23,7 +23,7 @@
     return {rating:Number(score.toFixed(1)),ratings:normalized,weights:{...weights},ranked,strengths,development,role:input.role,roleLabel:ROLE_LABELS[input.role],confidence:'Coach-entered ratings across all six domains; not independently verified by video or tracking data.'};
   }
   function statSummary(stats={}){
-    const num=k=>{const v=Number(stats[k]);return Number.isFinite(v)&&v>=0?v:null;};
+    const num=k=>{if(stats[k]===null||stats[k]===undefined||stats[k]==='')return null;const v=Number(stats[k]);return Number.isFinite(v)&&v>=0?v:null;};
     const pairs=[['Pass completion','passesCompleted','passesAttempted'],['Duels won','duelsWon','duelsAttempted']];
     const rates=pairs.map(([label,a,b])=>{const x=num(a),y=num(b);return {label,value:x!==null&&y>0?Number((100*x/y).toFixed(1)):null,denominator:y};});
     return {goals:num('goals'),assists:num('assists'),shotsOnTarget:num('shotsOnTarget'),chancesCreated:num('chancesCreated'),recoveries:num('recoveries'),interceptions:num('interceptions'),saves:num('saves'),rates};
