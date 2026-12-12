@@ -1628,6 +1628,13 @@ const fs = require('fs');
     stored:JSON.parse(localStorage.getItem('spl-workspace-v1')).wyscoutImports
   }));
   if(!wyscoutImportQa.status.includes('France - Romania')||!wyscoutImportQa.summary.includes('France')||!wyscoutImportQa.summary.includes('Romania')||!wyscoutImportQa.summary.includes('H. Tekin')||!wyscoutImportQa.summary.includes('Goalkeeper')||!wyscoutImportQa.eventRows.includes('H. Tekin')||!wyscoutImportQa.stored?.[0]?.events?.[0]?.playerName)throw new Error('Wyscout public match import failed to parse event arrays, match index, or player/team metadata: '+JSON.stringify(wyscoutImportQa));
+  const wyscoutSpatial=await page.locator('#wyscoutSpatialMap').innerText();
+  if(!wyscoutSpatial.includes('3 events with valid start locations')||await page.locator('#wyscoutSpatialMap svg circle').count()<2)throw new Error('Wyscout spatial activity map did not render event locations and shot markers');
+  await page.locator('#wyscoutSpatialTeam').selectOption('11944');
+  await page.locator('#wyscoutSpatialEvent').selectOption('Duel');
+  if(!(await page.locator('#wyscoutSpatialMap').innerText()).includes('1 events with valid start locations'))throw new Error('Wyscout spatial map team and event filters failed');
+  await page.locator('#wyscoutSpatialTeam').selectOption('all');
+  await page.locator('#wyscoutSpatialEvent').selectOption('all');
   const initialCompare=await page.evaluate(()=>({a:document.querySelector('#wyscoutCompareA').value,b:document.querySelector('#wyscoutCompareB').value,text:document.querySelector('#wyscoutCompareResult').innerText}));
   if(!initialCompare.a||!initialCompare.b||initialCompare.a===initialCompare.b||!initialCompare.text.toLowerCase().includes('h. tekin')||!initialCompare.text.toLowerCase().includes('a. griezmann'))throw new Error('Wyscout player comparison did not initialize two distinct named profiles: '+JSON.stringify(initialCompare));
   const directoryInitial=await page.evaluate(()=>({count:document.querySelectorAll('#wyscoutPlayerDirectory tr[data-search]').length,rows:[...document.querySelectorAll('#wyscoutPlayerDirectory tr[data-search]')].map(r=>r.innerText)}));
