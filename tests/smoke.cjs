@@ -507,6 +507,8 @@ const fs = require('fs');
   if(!tiledDetectionQa.mapped||Math.abs(tiledDetectionQa.mapped.box.xmin-33.984375)>.01||Math.abs(tiledDetectionQa.mapped.box.ymin-20)>.01||tiledDetectionQa.merged!==2||tiledDetectionQa.firstScore!==.9||!tiledDetectionQa.keptBall||!tiledDetectionQa.tileOption)throw new Error('Overlapping-tile coordinate mapping, duplicate suppression, or UI option failed: '+JSON.stringify(tiledDetectionQa));
   const personReadinessQa=await page.evaluate(()=>({empty:hasPersonDetections([{detections:[]},{detections:[{label:'sports ball'}]}]),present:hasPersonDetections([{detections:[]},{detections:[{label:'person',score:.2}]}])}));
   if(personReadinessQa.empty||!personReadinessQa.present)throw new Error('Player tracking readiness did not require an actual person detection: '+JSON.stringify(personReadinessQa));
+  const noPeoplePipelineQa=await page.evaluate(async()=>{const previous={frames:window.splSampledFrames,complete:window.splDetectionComplete,pipeline:window.splDetectionPipeline};window.splSampledFrames=[{sec:0,detections:[{label:'sports ball'}]},{sec:1,detections:[]}];window.splDetectionComplete=true;window.splDetectionPipeline={};let message='';try{await runAutomaticVideoPipeline({associate:async()=>{throw new Error('association should not run')}})}catch(error){message=error.message}Object.assign(window,{splSampledFrames:previous.frames,splDetectionComplete:previous.complete,splDetectionPipeline:previous.pipeline});return message});
+  if(!noPeoplePipelineQa.includes('No person detections were found'))throw new Error('Automatic pipeline did not stop cleanly when no people were detected: '+noPeoplePipelineQa);
   const syntheticCoverage=await page.evaluate(()=>summarizeFrameDetectionCoverage([{detections:[{label:'person'},{label:'sports ball'}]},{detections:[],detectionError:'test inference failure'},{detections:[{label:'person'}]}]));
   if(syntheticCoverage.totalFrames!==3||syntheticCoverage.framesWithPeople!==2||syntheticCoverage.framesWithBall!==1||syntheticCoverage.failedFrames!==1)throw new Error('Detection coverage summary did not distinguish empty frames from failed inference: '+JSON.stringify(syntheticCoverage));
   const detectionExportPromise=page.waitForEvent('download');
@@ -559,7 +561,7 @@ const fs = require('fs');
       traceBall:async()=>{calls.push('ball')}
     });
     const cadence={compatible:result.trackingCadenceCompatible,maxGap:result.maxGapSeconds,people:result.personDetections,balls:result.ballDetections,tracks:result.trackletCount,teams:result.teamCounts,identityEvidence:result.identityEvidence,detectionCoverage:result.detectionCoverage,cameraMotion:result.cameraMotion,order:calls};
-    window.splSampledFrames=[{sec:0,detections:[]},{sec:15,detections:[]}];
+    window.splSampledFrames=[{sec:0,detections:[{label:'person',score:.9}]},{sec:15,detections:[{label:'person',score:.9}]}];
     window.splDetectionComplete=true;window.splDetectionTracks=[{id:'C'}];window.splTrackletTeams={};window.splTrackletTeamSources={};window.splDetectionCameraShifts=[];
     const sparse=await runAutomaticVideoPipeline({associate:async()=>{},suggestTeams:async()=>{}});
     Object.assign(window,{splSampledFrames:previous.frames,splDetectionComplete:previous.complete,splDetectionPipeline:previous.pipeline,splDetectionTracks:previous.tracks,splTrackletTeams:previous.teams,splTrackletTeamSources:previous.sources,splDetectionCameraShifts:previous.shifts});
