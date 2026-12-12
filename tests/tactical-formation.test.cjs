@@ -60,6 +60,19 @@ const thresholdConsensus=estimateMatchShape({teamId:'home',frames:[shapedFrame(0
 assert.equal(thresholdConsensus.formations.inPossession.status,'estimated');
 assert.equal(thresholdConsensus.formations.inPossession.dominantShapeFrameShare,.6);
 
+// Sparse valid observations must not produce an apparently stable formation.
+const sparseEvidence=estimateMatchShape({teamId:'home',frames:Array.from({length:12},(_,t)=>t<3?shapedFrame(t,[4,3,3]):({...shapedFrame(t,[4,3,3]),players:shapedFrame(t,[4,3,3]).players.slice(0,6)}))});
+assert.equal(sparseEvidence.formations.inPossession.samples,3);
+assert.equal(sparseEvidence.formations.inPossession.phaseFrames,12);
+assert.equal(sparseEvidence.formations.inPossession.usableFrames,3);
+assert.equal(sparseEvidence.formations.inPossession.phaseFrameCoverage,.25);
+assert.equal(sparseEvidence.formations.inPossession.status,'insufficient_evidence');
+assert.equal(sparseEvidence.formations.inPossession.reason,'low_phase_frame_coverage');
+assert.equal(sparseEvidence.formations.inPossession.shape,null);
+const sparseCoverageOverride=estimateMatchShape({teamId:'home',minPhaseFrameCoverage:.2,frames:Array.from({length:12},(_,t)=>t<3?shapedFrame(t,[4,3,3]):({...shapedFrame(t,[4,3,3]),players:shapedFrame(t,[4,3,3]).players.slice(0,6)}))});
+assert.equal(sparseCoverageOverride.formations.inPossession.status,'estimated');
+assert.throws(()=>estimateMatchShape({teamId:'home',minPhaseFrameCoverage:1.1,frames:[]}),/Invalid estimator thresholds/);
+
 const coordinateFixtures=[
   ['4-2-3-1',[[10,14],[12,37],[13,63],[14,86],[33,38],[34,62],[52,17],[53,50],[54,83],[74,50]]],
   ['4-4-2',[[12,13],[14,37],[15,63],[16,87],[35,14],[36,38],[37,62],[38,86],[58,39],[60,61]]],
