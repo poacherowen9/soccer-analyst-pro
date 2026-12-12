@@ -72,6 +72,7 @@ const fs = require('fs');
   await page.locator('#events [data-event-action="delete"]').last().click();
   const eventRemoved=await page.evaluate(id=>!db.events.some(item=>item.id===id),eventActionSafety.id);
   if(!eventRemoved)throw new Error('Delegated event delete action failed');
+  await page.locator('[data-page="players"]').click();
   const playerFormPage = await browser.newPage();
   await playerFormPage.goto('http://127.0.0.1:4173/player-idp.html', {waitUntil:'networkidle'});
   await playerFormPage.locator('#playerName').fill('QA Test Player');
