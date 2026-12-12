@@ -1,0 +1,43 @@
+name: Player Performance Indicator Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'player-performance-engine.js'
+      - 'player-performance.html'
+      - 'tests/player-performance.test.cjs'
+      - '.github/workflows/player-performance-indicators.yml'
+  push:
+    branches: [copilot/build-evidence-linked-performance-indicators]
+    paths:
+      - 'player-performance-engine.js'
+      - 'player-performance.html'
+      - 'tests/player-performance.test.cjs'
+      - '.github/workflows/player-performance-indicators.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: player-performance-indicators-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check JavaScript syntax
+        run: |
+          node --check player-performance-engine.js
+          python3 -c "import re; s=open('player-performance.html', encoding='utf-8').read(); m=re.search(r'<script>(.*?)</script>', s, re.S); assert m, 'No player-performance script found'; open('/tmp/player-performance.js','w',encoding='utf-8').write(m.group(1))"
+          node --check /tmp/player-performance.js
+          node --check tests/player-performance.test.cjs
+      - name: Run player performance engine tests
+        run: node tests/player-performance.test.cjs
