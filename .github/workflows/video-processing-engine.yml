@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'index.html'
       - 'video-processing-engine.js'
       - 'video-analysis-runner.js'
       - 'tests/video-processing-engine.test.cjs'
@@ -35,10 +36,12 @@ jobs:
           persist-credentials: false
       - name: Validate JavaScript syntax
         run: |
+          node --check /tmp/spl-inline.js
           node --check video-processing-engine.js
           node --check video-analysis-runner.js
           node --check tests/video-processing-engine.test.cjs
           node --check tests/video-analysis-runner.test.cjs
+          node -e "const fs=require('node:fs');const h=fs.readFileSync('index.html','utf8');const s=[...h.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];if(!s.length)throw Error('No inline app script found');fs.writeFileSync('/tmp/spl-inline.js',s.at(-1)[1]);"
       - name: Run full-match processing planner tests
         run: node tests/video-processing-engine.test.cjs
       - name: Run sequential local video runner tests
