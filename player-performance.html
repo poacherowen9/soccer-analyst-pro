@@ -38,7 +38,7 @@
 <div class="actions"><button class="btn primary" id="saveEvaluation">Save evaluation</button><button class="btn" id="printReport">Print / Save PDF</button><button class="btn" id="downloadRecord">Download JSON</button></div>
 <p class="hint">Evaluations are stored only in this browser. Export a JSON copy if you need to move the record to another device.</p>
 </section></div>
-<div class="notice">Important: this is a coach-assessment aid, not an objective or independently validated player score. Ratings are subjective coach observations; verified match totals and imported event data are separate context. No indicators here are automatically derived from video or tracking. It does not identify players, measure mental traits from footage, or infer unobserved events automatically.</div>
+<div class="notice">Important: this is a coach-assessment aid, not an objective or independently validated player score. A numeric rating requires at least 6 of 12 indicators across at least 3 domains; below that threshold the result is marked Insufficient evidence. Ratings that meet the threshold remain provisional. Ratings are subjective coach observations; verified match totals and imported event data are separate context. No indicators here are automatically derived from video or tracking. It does not identify players, measure mental traits from footage, or infer unobserved events automatically.</div>
 </main><script src="player-performance-engine.js"></script><script>
 (function(){
 const $=id=>document.getElementById(id),engine=window.SPLPlayerPerformance,STORE='spl-player-performance-v1';let current=null;
