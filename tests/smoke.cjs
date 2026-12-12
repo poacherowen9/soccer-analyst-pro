@@ -1717,8 +1717,11 @@ const fs = require('fs');
       {competition_id:2,competition_name:'Test League',country_name:'England',season_id:26,season_name:'2023/2024'}
     ])});
     if(url.endsWith('/matches/2/27.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
-      {match_id:123,match_date:'2025-01-01',competition:{name:'Test League'},season:{name:'2024/2025'},home_team:{home_team_name:'Home FC'},away_team:{away_team_name:'Away FC'},home_score:2,away_score:1}
+      {match_id:123,match_date:'2025-01-01',competition:{name:'Test League'},season:{name:'2024/2025'},home_team:{home_team_name:'Home FC'},away_team:{away_team_name:'Away FC'},home_score:2,away_score:1},
+      {match_id:124,match_date:'2025-01-02',competition:{name:'Test League'},season:{name:'2024/2025'},home_team:{home_team_name:'No 360 FC'},away_team:{away_team_name:'Fallback FC'},home_score:0,away_score:0}
     ])});
+    if(url.endsWith('/events/124.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:'shot-2',index:1,minute:5,second:20,location:[90,30],type:{name:'Shot'},team:{name:'No 360 FC'},player:{name:'Fallback Striker'},shot:{statsbomb_xg:0.12,outcome:{name:'Saved'}}}])});
+    if(url.endsWith('/lineups/124.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{team_name:'No 360 FC',lineup:[{player_name:'Fallback Striker'}]}])});
     if(url.endsWith('/events/123.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
       {index:1,minute:2,second:5,period:{id:1,name:'1st Half'},possession:1,possession_team:{name:'Home FC'},play_pattern:{name:'Regular Play'},location:[10,20],type:{name:'Pass'},team:{name:'Home FC'},player:{name:'Home Mid'},pass:{end_location:[25,20],shot_assist:true,recipient:{name:'Home Striker'}}},
       {id:'shot-1',index:2,minute:8,second:12,period:{id:1,name:'1st Half'},possession:1,possession_team:{name:'Home FC'},play_pattern:{name:'Regular Play'},location:[100,40],type:{name:'Shot'},team:{name:'Home FC'},player:{name:'Home Striker'},shot:{statsbomb_xg:0.35,outcome:{name:'Goal'}}},
@@ -1733,7 +1736,7 @@ const fs = require('fs');
   await page.waitForFunction(()=>document.querySelector('#statsBombCompetition')?.options.length===2);
   await page.locator('#statsBombCompetition').selectOption('2');
   await page.locator('#statsBombSeason').selectOption('27');
-  await page.waitForFunction(()=>document.querySelector('#statsBombMatch')?.options.length===2);
+  await page.waitForFunction(()=>document.querySelector('#statsBombMatch')?.options.length===3);
   await page.locator('#statsBombMatch').selectOption('123');
   await page.locator('#loadStatsBombMatch').click();
   await page.waitForFunction(()=>document.querySelector('#statsBombResults')?.innerText.includes('Home FC vs Away FC'));
@@ -1756,6 +1759,12 @@ const fs = require('fs');
   const statsBombEventDownload=await statsBombEventDownloadPromise;
   const statsBombEventCsv=fs.readFileSync(await statsBombEventDownload.path(),'utf8');
   if(!statsBombEventCsv.includes('shot_xg')||!statsBombEventCsv.includes('Home Striker')||!statsBombEventCsv.includes('possession_team'))throw new Error('StatsBomb event CSV export failed');
+  await page.locator('#statsBombMatch').selectOption('124');
+  await page.locator('#loadStatsBombMatch').click();
+  await page.waitForFunction(()=>document.querySelector('#statsBombResults')?.innerText.includes('No 360 FC vs Fallback FC'));
+  const no360Context=await page.locator('#statsBombShotContext').innerText();
+  if(!no360Context.includes('No 360 freeze-frame is available')||!(await page.locator('#statsBombResults').innerText()).includes('0 of 1 shots'))throw new Error('StatsBomb match without 360 data did not degrade gracefully');
+
 
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if (!saved.players.length || !saved.prospects.length || !saved.matches.length || !saved.events.length || !saved.training.length) {
