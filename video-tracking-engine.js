@@ -18,11 +18,22 @@
     if(!state||state.format!==FORMAT||state.version!==1||!Number.isInteger(state.nextTrackId)||state.nextTrackId<1||!Array.isArray(state.tracks)||!Array.isArray(state.completedTracks)||!state.stats||typeof state.stats!=='object'||Array.isArray(state.stats))return fail();
     if(state.lastTimestampSeconds!==null&&(typeof state.lastTimestampSeconds!=='number'||!Number.isFinite(state.lastTimestampSeconds)||state.lastTimestampSeconds<0))return fail();
     const statKeys=['frames','detections','matchedHigh','matchedLow','newTracklets','ambiguousAssociations','expiredTracklets'];
-    if(!statKeys.every(k=>Number.isInteger(state.stats[k])&&state.stats[k]>=0))return fail();
+    if(!statKeys.every(k=>Number.isSafeInteger(state.stats[k])&&state.stats[k]>=0))return fail();
+    if(!Number.isSafeInteger(state.nextTrackId))return fail();
+    if((state.stats.frames===0)!==(state.lastTimestampSeconds===null))return fail();
+    if(state.stats.frames===0&&(state.tracks.length||state.completedTracks.length||state.stats.detections||state.stats.matchedHigh||state.stats.matchedLow||state.stats.newTracklets||state.stats.ambiguousAssociations||state.stats.expiredTracklets))return fail();
     const allTracks=[...state.tracks,...state.completedTracks],ids=new Set();
     for(const track of allTracks){if(!validTrack(track)||ids.has(track.id)||state.lastTimestampSeconds===null||track.lastTimestampSeconds>state.lastTimestampSeconds)return fail();ids.add(track.id)}
     const maxId=allTracks.reduce((max,t)=>Math.max(max,Number(t.id.slice(1))),0);
-    if(state.nextTrackId<=maxId||state.stats.newTracklets<allTracks.length||state.stats.expiredTracklets>state.completedTracks.length||state.stats.ambiguousAssociations>state.stats.detections)return fail();
+    const observationTotal=allTracks.reduce((sum,track)=>sum+track.observationCount,0);
+    const assignedDetectionTotal=state.stats.newTracklets+state.stats.matchedHigh+state.stats.matchedLow;
+    if(!Number.isSafeInteger(observationTotal)||state.nextTrackId<=maxId||
+      state.stats.newTracklets!==allTracks.length||
+      state.stats.expiredTracklets!==state.completedTracks.length||
+      observationTotal!==assignedDetectionTotal||
+      assignedDetectionTotal+state.stats.ambiguousAssociations>state.stats.detections||
+      state.stats.matchedHigh+state.stats.matchedLow>state.stats.detections||
+      state.stats.ambiguousAssociations>state.stats.detections)return fail();
     try{return JSON.parse(JSON.stringify(state))}catch{return fail()}
   }
   function createTracklet(id,d,timestamp){return{id:'T'+id,firstTimestampSeconds:timestamp,lastTimestampSeconds:timestamp,observationCount:1,confidenceSum:Number(d.score)||0,minimumConfidence:Number(d.score)||0,maximumConfidence:Number(d.score)||0,initialCenter:center(d.box),lastBox:{...d.box},velocity:{x:0,y:0},pathLengthPercent:0,observedDurationSeconds:0,maxSpeedPercentPerSecond:0,maxObservationGapSeconds:0,appearance:validAppearance(d.appearance)?d.appearance.slice():null,ambiguousCount:0}}
