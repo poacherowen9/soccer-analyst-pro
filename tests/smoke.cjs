@@ -544,6 +544,27 @@ const fs = require('fs');
   if(kitColourQa.teams.T1!=='ours'||kitColourQa.teams.T2!=='opp'||kitColourQa.teams.T3!=='opp'||kitColourQa.teams.T4!==undefined||kitColourQa.sources.T1!=='kit-colour-suggestion'||kitColourQa.sources.T3!=='coach'||!kitColourQa.status.includes('high-confidence')||!kitColourQa.review.includes('kit-colour suggestion')||!kitColourQa.review.includes('coach label')) throw new Error('Kit-colour classifier did not require multi-frame evidence, separate synthetic blue/red shirts, or preserve a coach-entered team label: '+JSON.stringify(kitColourQa));
   const kitClassifierSafetyQa=await page.evaluate(()=>({single:window.splClassifyKitColourSamples(Array(25).fill([40,20,-50]),1,[40,20,-50],[50,60,40]),noisy:window.splClassifyKitColourSamples(Array.from({length:25},(_,i)=>i%2?[40,20,-50]:[80,-40,70]),2,[40,20,-50],[50,60,40])}));
   if(kitClassifierSafetyQa.single.team!==null||kitClassifierSafetyQa.noisy.team!==null)throw new Error('Kit-colour classifier accepted single-frame or inconsistent colour evidence: '+JSON.stringify(kitClassifierSafetyQa));
+  const automaticPipelineQa=await page.evaluate(async()=>{
+    const previous={frames:window.splSampledFrames,complete:window.splDetectionComplete,pipeline:window.splDetectionPipeline,tracks:window.splDetectionTracks,teams:window.splTrackletTeams,sources:window.splTrackletTeamSources,shifts:window.splDetectionCameraShifts};
+    const calls=[];
+    window.splSampledFrames=[{sec:0,detections:[]},{sec:2,detections:[]},{sec:4,detections:[]}];
+    window.splDetectionComplete=false;window.splDetectionPipeline={};window.splDetectionTracks=[];window.splTrackletTeams={};window.splTrackletTeamSources={};
+    const result=await runAutomaticVideoPipeline({
+      loadModel:async()=>{calls.push('load')},
+      detect:async()=>{calls.push('detect');window.splDetectionComplete=true;window.splSampledFrames.forEach(frame=>frame.detections=[{label:'person',score:.9},{label:'sports ball',score:.8}])},
+      associate:async()=>{calls.push('associate');window.splDetectionTracks=[{id:'A'},{id:'B'}];window.splDetectionCameraShifts=[{accepted:true},{accepted:true},{accepted:false}]},
+      suggestTeams:async()=>{calls.push('teams');window.splTrackletTeams={A:'ours'};window.splTrackletTeamSources={A:'kit-colour-suggestion'}},
+      traceBall:async()=>{calls.push('ball')}
+    });
+    const cadence={compatible:result.trackingCadenceCompatible,maxGap:result.maxGapSeconds,people:result.personDetections,balls:result.ballDetections,tracks:result.trackletCount,teams:result.teamCounts,order:calls};
+    window.splSampledFrames=[{sec:0,detections:[]},{sec:15,detections:[]}];
+    window.splDetectionComplete=true;window.splDetectionTracks=[{id:'C'}];window.splTrackletTeams={};window.splTrackletTeamSources={};window.splDetectionCameraShifts=[];
+    const sparse=await runAutomaticVideoPipeline({associate:async()=>{},suggestTeams:async()=>{}});
+    Object.assign(window,{splSampledFrames:previous.frames,splDetectionComplete:previous.complete,splDetectionPipeline:previous.pipeline,splDetectionTracks:previous.tracks,splTrackletTeams:previous.teams,splTrackletTeamSources:previous.sources,splDetectionCameraShifts:previous.shifts});
+    return{cadence,sparseCompatible:sparse.trackingCadenceCompatible,sparseGap:sparse.maxGapSeconds};
+  });
+  if(automaticPipelineQa.cadence.order.join('|')!=='detect|associate|teams|ball'||!automaticPipelineQa.cadence.compatible||automaticPipelineQa.cadence.maxGap!==2||automaticPipelineQa.cadence.people!==3||automaticPipelineQa.cadence.balls!==3||automaticPipelineQa.cadence.tracks!==2||automaticPipelineQa.cadence.teams.ours!==1||automaticPipelineQa.sparseCompatible||automaticPipelineQa.sparseGap!==15)throw new Error('Automatic video pipeline did not execute its stages in order or correctly flag sparse sampling: '+JSON.stringify(automaticPipelineQa));
+
 
   await page.evaluate(() => {
     const image=window.splSampledFrames[0].image;
