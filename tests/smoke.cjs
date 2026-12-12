@@ -1368,6 +1368,19 @@ const fs = require('fs');
   const importedGps = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).gps.length);
   if (importedGps !== 2) throw new Error('CSV importer did not skip invalid rows or save valid rows correctly');
 
+  // Provider-style summary exports should normalize common kilometre and km/h units.
+  await page.locator('#csvFile').setInputFiles({
+    name: 'provider-summary.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Athlete,Activity Date,Total Distance (km),Max Velocity (km/h),HSR Distance (km),sRPE\nQA Test Player,2026-12-11,10.25,32.4,0.825,7')
+  });
+  await page.locator('#importCsv').click();
+  await page.locator('#csvStatus').getByText('Imported 1 records').waitFor();
+  const normalizedProviderGps = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')).gps.at(-1));
+  if (normalizedProviderGps.distance !== 10250 || Math.abs(normalizedProviderGps.top - 9) > 0.0001 || normalizedProviderGps.hsr !== 825 || normalizedProviderGps.rpe !== 7) {
+    throw new Error('Provider CSV distance or speed units were not normalized to metres and metres per second');
+  }
+
   // The shared CSV parser must support BOM headers, quoted commas, escaped quotes and embedded newlines.
   const csvParserQa = await page.evaluate(() => {
     const rows = parseCsvRows('\uFEFFplayer,notes\r\n"QA, Test Player","Coach said ""press""\nand recover"\r\n');
