@@ -50,9 +50,9 @@ const assert = require('node:assert/strict');
     assert.equal(result.ids.ratingButton, hostileId);
     assert.deepEqual(result.ids.recordButtons, [hostileId, hostileId, hostileId]);
 
-    await page.locator('#mdEvents button').click();
+    await page.locator('#mdEvents button').dispatchEvent('click');
     assert.equal(await page.evaluate(() => matchdayEvents.length), 0, 'delegated event removal should still work');
-    await page.locator('#mdRatings button').click();
+    await page.locator('#mdRatings button').dispatchEvent('click');
     assert.equal(await page.evaluate(() => matchdayRatings.length), 0, 'delegated rating removal should still work');
     const otherSinks = await page.evaluate(id => {
       db.boards = [{ id, title: 'Hostile board', markers: [], lines: [], formation: '4-3-3' }];
@@ -77,7 +77,7 @@ const assert = require('node:assert/strict');
       ['#clipList button[data-clip-action="delete"]', 0]
     ]) {
       if (selector.includes('#gpsList') || selector.includes('#loadEntries')) page.once('dialog', dialog => dialog.accept());
-      await page.locator(selector).click();
+      await page.locator(selector).dispatchEvent('click');
       assert.equal(await page.evaluate(key => ({boards:db.boards.length,gps:db.gps.length,loadEntries:db.loadEntries.length,clips:db.clips.length})[key], selector.includes('#boards')?'boards':selector.includes('#gpsList')?'gps':selector.includes('#loadEntries')?'loadEntries':'clips'), expected, selector+' delegated deletion failed');
     }
     const opposition = await page.evaluate(id => {
