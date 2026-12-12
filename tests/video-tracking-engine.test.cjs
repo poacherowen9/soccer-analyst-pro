@@ -47,5 +47,5 @@ assert.ok(final.tracks[0].averageSpeedPercentPerSecond>0);
 assert.throws(()=>tracker.updateState(resumed,{timestampSeconds:3,detections:[]}),/strictly increasing/);
 assert.equal(tracker.intersectionOverUnion(box(0),box(0)),1);
 assert.ok(tracker.cosineDistance([1,0],[1,0])<1e-9);
-assert.ok(tracker.cosineDistance([1,0],[0,1])>.99);
+assert.equal(tracker.cosineDistance([1,0],[0,1]),.5);
 console.log('Streaming two-stage tracklet engine tests passed.');
