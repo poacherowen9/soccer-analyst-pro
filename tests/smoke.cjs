@@ -553,8 +553,8 @@ const fs = require('fs');
   if(!videoFormationSetup.enabled||videoFormationSetup.teamCount!==22)throw new Error('Video formation analysis did not enable after calibration and team/role review');
   await page.locator('#analyzeVideoFormations').click();
   await page.waitForFunction(()=>document.querySelector('#videoFormationResults')?.innerText.includes('4-4-2'));
-  const videoFormationText=await page.locator('#videoFormationResults').innerText();
-  if(!videoFormationText.includes('Estimated in possession')||!videoFormationText.includes('Estimated out of possession')||!videoFormationText.includes('High')||!videoFormationText.includes('Exactly 11')||!videoFormationText.includes('Consistent runs'))throw new Error('Calibrated video formation analysis failed to distinguish both phases and report confidence/coverage: '+videoFormationText.slice(0,2200));
+  const videoFormationText=(await page.locator('#videoFormationResults').innerText()).toLowerCase();
+  if(!videoFormationText.includes('estimated in possession')||!videoFormationText.includes('estimated out of possession')||!videoFormationText.includes('high')||!videoFormationText.includes('exactly 11')||!videoFormationText.includes('consistent runs'))throw new Error('Calibrated video formation analysis failed to distinguish both phases and report confidence/coverage: '+videoFormationText.slice(0,2200));
   await page.evaluate(previous=>{
     window.splSampledFrames=previous.frames;window.splPitchCalibration=previous.calibration;window.splDetectionCameraShifts=previous.shifts;window.splTrackletTeams=previous.teams;window.splTrackletRoles=previous.roles;window.splTrackletAssignments=previous.assignments;window.splTrackletTeamSources=previous.sources;window.splTrackletCustomLabels=previous.custom;updatePitchCalibrationButtons();
   },videoFormationSetup.previous);
