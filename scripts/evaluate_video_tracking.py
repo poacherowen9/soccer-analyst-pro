@@ -201,6 +201,25 @@ def evaluate(reference, prediction, threshold):
     }
 
 
+def resolve_input_path(base_dir, value):
+    """Resolve an evaluation input strictly inside the manifest directory."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("evaluation input path must be a non-empty relative path")
+    candidate = Path(value)
+    if candidate.is_absolute():
+        raise ValueError("evaluation input paths must be relative to the manifest directory")
+    base = Path(base_dir).resolve()
+    try:
+        resolved = (base / candidate).resolve(strict=True)
+    except OSError as error:
+        raise ValueError(f"evaluation input path is unavailable: {value}") from error
+    if not resolved.is_relative_to(base):
+        raise ValueError("evaluation input path resolves outside the manifest directory")
+    if not resolved.is_file():
+        raise ValueError("evaluation input path must refer to a regular file")
+    return resolved
+
+
 def run_manifest(path, threshold):
     manifest = read_json(path)
     if not isinstance(manifest, dict):
@@ -235,7 +254,7 @@ def run_manifest(path, threshold):
             value = entry.get(key)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{key} must be a file path")
-            content = (path.parent / value).read_bytes()
+            content = resolve_input_path(path.parent, value).read_bytes()
             files.append(json.loads(content))
             digests[key + "_sha256"] = hashlib.sha256(content).hexdigest()
         metrics = evaluate(*files, threshold)
