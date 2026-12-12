@@ -1587,9 +1587,9 @@ const fs = require('fs');
   await page.route(wyscoutBase+'raw_data/teams.json',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
     {wyId:4418,name:'France',area:{name:'France'}},{wyId:11944,name:'Romania',area:{name:'Romania'}}
   ])}));
-  await page.route(wyscoutBase+'processed-v2/README.md',route=>route.fulfill({status:200,contentType:'text/markdown',body:'| ID | Label | Date | Source file |\\n|----|-------|------|-------------|\\n|[1694390](files/1694390.json)|France - Romania, 2 - 1|June 10, 2016|matches_European_Championship.json|'}));
+  await page.route(wyscoutBase+'processed-v2/README.md',route=>route.fulfill({status:200,contentType:'text/markdown',body:['| ID | Label | Date | Source file |','|----|-------|------|-------------|','|[1694390](files/1694390.json)|France - Romania, 2 - 1|June 10, 2016|matches_European_Championship.json|'].join(String.fromCharCode(10))}));
   await page.locator('#loadWyscoutMatch').click();
-  await page.locator('#wyscoutDatasetStatus').getByText('Loaded 3 events').waitFor({timeout:10000});
+  await page.waitForFunction(()=>document.querySelector('#wyscoutDatasetStatus')?.textContent.includes('Loaded 3 events'),{timeout:10000});
   const wyscoutImportQa=await page.evaluate(()=>({
     status:document.querySelector('#wyscoutDatasetStatus').textContent,
     summary:document.querySelector('#wyscoutDatasetResults').innerText,
