@@ -125,12 +125,12 @@ def evaluate(reference, prediction, threshold):
     if [f["time"] for f in truth] != [f["time"] for f in frames]:
         raise ValueError("reference and export must have exactly the same ordered sampled timestamps")
     counts = {label: {"tp": 0, "fp": 0, "fn": 0} for label in ("person", "sports ball")}
-    previous, seen, interrupted = {}, set(), set()
-    switches, fragments, tracked, matched_people, failed = 0, 0, 0, 0, 0
+    previous, last_tracked, seen, interrupted = {}, {}, set(), set()
+    switches, fragments, reacquisition_changes, tracked, matched_people, failed = 0, 0, 0, 0, 0, 0
     for ref, frame in zip(truth, frames):
         if frame["failed"]:
             failed += 1
-            previous, seen, interrupted = {}, set(), set()
+            previous, last_tracked, seen, interrupted = {}, {}, set(), set()
             continue
         current, present = {}, set()
         for label in counts:
@@ -153,8 +153,12 @@ def evaluate(reference, prediction, threshold):
                         switches += 1
                     if gt in interrupted:
                         fragments += 1
+                        if last_tracked[gt] != pred:
+                            reacquisition_changes += 1
         interrupted = (interrupted | (seen - current.keys())) & present - current.keys()
         seen = (seen | current.keys()) & present
+        last_tracked = {gt: track for gt, track in last_tracked.items() if gt in present}
+        last_tracked.update(current)
         previous = current
     for entry in counts.values():
         entry["precision"] = ratio(entry["tp"], entry["tp"] + entry["fp"])
@@ -193,7 +197,8 @@ def evaluate(reference, prediction, threshold):
         "person_tracking": {"matched_person_detections": matched_people, "matched_with_tracklet_id": tracked,
                             "tracklet_id_coverage": ratio(tracked, matched_people),
                             "identity_switches": switches if tracked else None,
-                            "fragmentations": fragments if tracked else None},
+                            "fragmentations": fragments if tracked else None,
+                            "reacquisition_id_changes": reacquisition_changes if tracked else None},
         "camera_motion": {"reference_transitions": len(referenced), "accepted_with_reference": len(errors),
                           "reference_coverage": ratio(len(errors), len(referenced)),
                           "mean_translation_error_percent": ratio(sum(errors), len(errors)),

@@ -67,6 +67,42 @@ class VideoEvaluationTests(unittest.TestCase):
         self.assertEqual(result["person_tracking"]["fragmentations"], 0)
         self.assertEqual(result["detection"]["person"]["fn"], 1)
 
+    def test_reacquisition_changes_only_with_continuously_annotated_person(self):
+        cases = [
+            ("same tracklet", ["T1", None, "T1"], None, 1, 0),
+            ("changed tracklet", ["T1", None, "T2"], None, 1, 1),
+            ("multiple missed frames", ["T1", None, None, "T2"], None, 1, 1),
+            ("person leaves view", ["T1", None, "T2"], "absent", 0, 0),
+            ("inference failure", ["T1", None, "T2"], "failed", 0, 0),
+        ]
+        for name, tracks, boundary, fragments, changes in cases:
+            with self.subTest(name=name):
+                reference = {"frames": [
+                    {"timestampSeconds": i, "objects": [] if boundary == "absent" and i == 1
+                     else [person("a")]} for i in range(len(tracks))
+                ]}
+                prediction = {"format": "soccer-performance-lab-frame-detections", "version": 1,
+                              "frames": [
+                                  {"timestampSeconds": i,
+                                   "detections": [] if track is None else [detection(track)]}
+                                  for i, track in enumerate(tracks)
+                              ]}
+                if boundary == "failed":
+                    prediction["frames"][1]["detectionError"] = "mock failure"
+                result = evaluator.evaluate(reference, prediction, .5)["person_tracking"]
+                self.assertEqual(result["fragmentations"], fragments)
+                self.assertEqual(result["reacquisition_id_changes"], changes)
+                self.assertEqual(result["identity_switches"], 0)
+
+    def test_reacquisition_after_detection_without_tracklet_id(self):
+        reference, prediction = sample()
+        prediction["frames"][1]["detections"][0]["trackletId"] = None
+        prediction["frames"][2]["detections"].insert(0, detection("T3"))
+        result = evaluator.evaluate(reference, prediction, .5)["person_tracking"]
+        self.assertEqual(result["fragmentations"], 1)
+        self.assertEqual(result["reacquisition_id_changes"], 1)
+        self.assertEqual(result["identity_switches"], 1)
+
     def test_no_track_or_camera_evidence_is_not_perfect(self):
         reference, prediction = sample()
         for frame in prediction["frames"]:
@@ -76,6 +112,7 @@ class VideoEvaluationTests(unittest.TestCase):
         result = evaluator.evaluate(reference, prediction, .5)
         self.assertEqual(result["person_tracking"]["tracklet_id_coverage"], 0)
         self.assertIsNone(result["person_tracking"]["identity_switches"])
+        self.assertIsNone(result["person_tracking"]["reacquisition_id_changes"])
         self.assertIsNone(result["camera_motion"]["mean_translation_error_percent"])
         self.assertEqual(result["camera_motion"]["reference_coverage"], 0)
 
