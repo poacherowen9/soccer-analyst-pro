@@ -289,7 +289,7 @@
             timestampSource: timing.timestampSource,
             sourceDurationSeconds: plan.durationSeconds,
             videoSha256,
-            coordinateSpace: 'source-video-pixels'
+            coordinateSpace: 'captured-frame-pixels'
           });
           throwIfAborted(signal);
           if (trackingEngine && Array.isArray(inference?.detections)) {
@@ -346,6 +346,7 @@
       checkpoint.lastDecodedTimestampSeconds = lastDecodedTimestampSeconds;
       checkpoint.updatedAt = new Date().toISOString();
       await store.put({ key: checkpointKey, ...checkpoint });
+      throwIfAborted(signal);
       completedChunks.add(chunkIndex);
       onProgress({ status: 'running', completedSamples, totalSamples, completedChunks: completedChunks.size, totalChunks: plan.chunkCount, coverage: totalSamples ? completedSamples / totalSamples : 0 });
     }

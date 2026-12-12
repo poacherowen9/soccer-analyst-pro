@@ -65,6 +65,7 @@ class FakeVideo extends EventTarget {
   assert.deepEqual(seen.map(item => item.sampleIndex), [0, 1]);
   assert.deepEqual(seen.map(item => item.requestedTimestampSeconds), [0, 1]);
   assert.ok(seen.every(item => item.videoSha256 === firstFingerprint));
+  assert.ok(seen.every(item => item.coordinateSpace === 'captured-frame-pixels'));
   assert.ok(progress.some(item => item.status === 'complete'));
 
   const repeated = await runner.runVideoAnalysis(options);
@@ -193,6 +194,13 @@ class FakeVideo extends EventTarget {
   assert.deepEqual(savedObservations.map(item => item.sampleIndex), Array.from({ length: 12 }, (_, i) => i));
   assert.ok(savedObservations.every(item => item.inference.detections[0].trackletId === 'T1'));
   assert.equal(resumedMulti.tracklets[0].rosterIdentity, null);
+  const checkpointEntry = [...persistentRecords.entries()].find(([key]) => key.startsWith('checkpoint:'));
+  const originalCheckpoint = structuredClone(checkpointEntry[1]);
+  persistentRecords.set(checkpointEntry[0], { ...originalCheckpoint, completedChunkIndices: [0, 2] });
+  await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /contiguous prefix/);
+  persistentRecords.set(checkpointEntry[0], { ...originalCheckpoint, lastDecodedTimestampSeconds: null });
+  await assert.rejects(runner.runVideoAnalysis({ ...multiOptions, video: new FakeVideo(12), store: reopenStore(), signal: undefined }), /missing its last decoded timestamp/);
+  persistentRecords.set(checkpointEntry[0], originalCheckpoint);
 
   for (const failCheckpoint of [false, true]) {
     const records = new Map();
