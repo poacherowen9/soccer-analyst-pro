@@ -78,6 +78,45 @@ const assert = require('node:assert/strict');
       await page.locator(selector).click();
       assert.equal(await page.evaluate(key => ({boards:db.boards.length,gps:db.gps.length,loadEntries:db.loadEntries.length,clips:db.clips.length})[key], selector.includes('#boards')?'boards':selector.includes('#gpsList')?'gps':selector.includes('#loadEntries')?'loadEntries':'clips'), expected, selector+' delegated deletion failed');
     }
+    const opposition = await page.evaluate(id => {
+      db.opposition = [{ id, name: 'Hostile opposition', formation: '4-3-3', outFormation: '4-4-2', matchId: '' }];
+      $('oppSearch').value = '';
+      renderOpposition();
+      const host = $('opposition');
+      return {
+        ids: Array.from(host.querySelectorAll('[data-record-id]')).map(button => button.dataset.recordId),
+        actions: Array.from(host.querySelectorAll('[data-opposition-action]')).map(button => button.dataset.oppositionAction),
+        inlineHandlers: Array.from(host.querySelectorAll('button')).filter(button => button.hasAttribute('onclick')).length,
+        images: host.querySelectorAll('img').length
+      };
+    }, hostileId);
+    assert.deepEqual(opposition.ids, [hostileId, hostileId, hostileId, hostileId, hostileId]);
+    assert.deepEqual(opposition.actions, ['edit', 'export', 'delete', 'shape-in', 'shape-out']);
+    assert.equal(opposition.inlineHandlers, 0, 'opposition record actions must not use inline JavaScript');
+    assert.equal(opposition.images, 0, 'hostile opposition IDs must not create HTML elements');
+    await page.locator('#opposition button[data-opposition-action="edit"]').click();
+    assert.equal(await page.evaluate(() => editingOppositionId), hostileId, 'delegated opposition edit should preserve the exact ID');
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#opposition button[data-opposition-action="delete"]').click();
+    assert.equal(await page.evaluate(() => db.opposition.length), 0, 'delegated opposition delete should work');
+
+    await page.evaluate(id => {
+      db.players = [{ id, team: "Men's", name: 'Report Player', position: 'Midfielder' }];
+      db.matches = [{ id, team: "Men's", opponent: 'Report Opponent', date: '2026-12-12', for: 1, against: 0, competition: 'QA' }];
+      db.events = [{ id: 'qa-event', matchId: id, team: 'Our team', player: id, type: 'Pass', outcome: 'Successful', sec: 10, notes: 'QA evidence' }];
+      $('reportMatch').innerHTML = '<option value="' + id.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;') + '">QA match</option>';
+      $('reportMatch').value = id;
+      $('summary').value = '';
+      $('priorities').value = '';
+    }, hostileId);
+    await page.locator('#makeReport').click();
+    const reportAction = await page.evaluate(() => {
+      const button = $('report').querySelector('[data-report-action="create-player-plan"]');
+      return button ? { matchId: button.dataset.matchId, playerId: button.dataset.playerId, inline: button.hasAttribute('onclick'), images: $('report').querySelectorAll('img').length } : null;
+    });
+    assert.deepEqual(reportAction, { matchId: hostileId, playerId: hostileId, inline: false, images: 0 });
+    await page.locator('#report button[data-report-action="create-player-plan"]').click();
+    assert.equal(await page.locator('#modalTitle').textContent(), 'Create plan from match evidence', 'delegated report action should resolve the intended match and player');
     console.log('Matchday hostile-ID browser tests passed.');
   } finally {
     await browser.close();
