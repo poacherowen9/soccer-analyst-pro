@@ -766,6 +766,7 @@ function mergeTrackletsAfterReview(earlierId,laterId){
  if(!compatibleTrackletRole(earlierRole,laterRole))return{ok:false,reason:'The segments have incompatible player roles.'};
  const pairs=[['player',window.splTrackletAssignments],['team',window.splTrackletTeams],['role',window.splTrackletRoles],['label',window.splTrackletCustomLabels]];
  for(const [name,map] of pairs){const left=map?.[earlierId],right=map?.[laterId];if(left&&right&&left!==right)return{ok:false,reason:'The segments have conflicting coach-assigned '+name+' labels.'};}
+ const mergedPlayer=window.splTrackletAssignments?.[earlierId]||window.splTrackletAssignments?.[laterId],mergedFrames=new Set([...a,...b].map(o=>Number(o.frameIndex)).filter(Number.isFinite));if(mergedPlayer){const conflictingTrack=(window.splDetectionTracks||[]).find(other=>other&&other.id!==earlierId&&other.id!==laterId&&window.splTrackletAssignments?.[other.id]===mergedPlayer&&(other.observations||[]).some(o=>mergedFrames.has(Number(o.frameIndex))));if(conflictingTrack)return{ok:false,reason:'The merged identity would overlap the same roster player on tracklet '+conflictingTrack.id+'. Review the identity assignments before joining.'};}
  earlier.observations=[...a,...b];
  if(!earlier.role||earlier.role==='person')earlier.role=later.role||earlier.role;
  for(const [name,map] of pairs){if(map?.[laterId]&&!map[earlierId])map[earlierId]=map[laterId];if(map)delete map[laterId];}
