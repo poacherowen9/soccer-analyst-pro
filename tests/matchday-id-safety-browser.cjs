@@ -193,6 +193,51 @@ const assert = require('node:assert/strict');
     assert.equal(tacticalSvg.svgX1, '0', 'tactical SVG coordinates must be numeric');
     assert.equal(tacticalSvg.svgHasHandler, false, 'exported tactical SVG must not contain injected event handlers');
     assert.equal(tacticalSvg.xss, undefined, 'hostile tactical coordinates must not execute');
+    const publicProviderValues = await page.evaluate(value => {
+      skillCornerDynamicState = {
+        match: {
+          id: value, date_time: value,
+          home_team: { short_name: value }, away_team: { name: value },
+          home_team_score: value, away_team_score: value
+        },
+        events: [{
+          minute_start: value, second_start: value, team_shortname: value,
+          event_type: value, event_subtype: value, player_name: value,
+          player_in_possession_name: value, team_in_possession_phase_type: value,
+          team_out_of_possession_phase_type: value, duration: 10,
+          distance_covered: 5, speed_avg: 2, xthreat: 0.1,
+          pass_epv_total: 0.2, first_line_break_type: value,
+          overall_pressure_start: value, pass_distance: 3,
+          pass_outcome: value, n_passing_options: 1, n_off_ball_runs: 1,
+          defensive_structure: value, n_defensive_lines: 2,
+          organised_defense: value, possession_danger: value
+        }],
+        phases: [{
+          team_in_possession_shortname: value,
+          team_in_possession_phase_type: value,
+          team_out_of_possession_phase_type: value,
+          duration: 10, team_in_possession_width_start: 20,
+          team_in_possession_width_end: 30, team_in_possession_length_start: 40,
+          team_in_possession_length_end: 50
+        }]
+      };
+      $('skillCornerDynamicSearch').value = '';
+      $('skillCornerDynamicType').value = '';
+      $('skillCornerDynamicTeam').value = '';
+      $('skillCornerDynamicPhase').value = '';
+      skillCornerRenderDynamicMatch();
+      const host = $('skillCornerDynamicResults');
+      return {
+        images: host.querySelectorAll('img').length,
+        textIncludesValue: host.textContent.includes(value),
+        xss: window.__storedValueXss,
+        unsafeOptionValues: Array.from(host.querySelectorAll('option')).filter(option => option.value.includes('<')).length
+      };
+    }, hostileValue);
+    assert.equal(publicProviderValues.images, 0, 'provider-supplied metadata must not create HTML elements');
+    assert.equal(publicProviderValues.textIncludesValue, true, 'provider metadata should remain visible as text');
+    assert.equal(publicProviderValues.xss, undefined, 'provider-supplied metadata must not execute HTML');
+    assert.equal(publicProviderValues.unsafeOptionValues, 0, 'provider names in select values must be escaped');
     console.log('Matchday hostile-ID browser tests passed.');
   } finally {
     await browser.close();
