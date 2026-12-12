@@ -223,6 +223,18 @@ const fs = require('fs');
   if(trackingSideQa.sides.join(',')!=='opp,ours'||!trackingSideQa.unknownTeamRejected||!trackingSideQa.unknownPossessionRejected)throw new Error('Tracking import silently misclassified an unrecognized team label: '+JSON.stringify(trackingSideQa));
   const noPossessionSentinelQa=await page.evaluate(()=>{const frame=normalizeTrackingRows([{timestamp:0,player_id:'home-player',team:'home',x:.5,y:.5,possession_team:'unknown'}])[0];return{possessionTeam:frame.possessionTeam,source:frame.possessionSource||''}});
   if(noPossessionSentinelQa.possessionTeam||noPossessionSentinelQa.source)throw new Error('A missing/unknown possession placeholder should remain unlabelled, not fail import or invent a phase: '+JSON.stringify(noPossessionSentinelQa));
+  const possessionProvenanceQa=await page.evaluate(()=>{
+    const frames=[
+      {timestamp:0,possessionTeam:'ours'},
+      {timestamp:1,possessionTeam:'opp',possessionSource:'legacy-import'},
+      {timestamp:2,possessionTeam:'ours',possessionSource:'explicit'},
+      {timestamp:3,possessionTeam:'opp',possessionSource:'ball-proximity-estimate',possessionPhaseStatus:'single-sample-estimate'},
+      {timestamp:4,possessionTeam:'opp',possessionSource:'ball-proximity-estimate',possessionPhaseTeam:'opp',possessionPhaseStatus:'repeated-proximity-estimate'}
+    ];
+    applyPossessionPhaseConfidence(frames);
+    return frames.map(f=>({team:trackingPhasePossessionTeam(f),status:f.possessionPhaseStatus||''}));
+  });
+  if(JSON.stringify(possessionProvenanceQa)!==JSON.stringify([{team:'',status:'unknown'},{team:'',status:'unknown'},{team:'ours',status:'explicit'},{team:'',status:'single-sample-estimate'},{team:'opp',status:'repeated-proximity-estimate'}]))throw new Error('Possession phase classification trusted an unknown or missing source, or changed the explicit/repeated-estimate safeguards: '+JSON.stringify(possessionProvenanceQa));
   const estimatedShapeQa=await page.evaluate(()=>{
     const ours=positions('4-3-3').map(([x,y],i)=>({id:'home-'+i,team:'home',player_id:'home-'+i,jersey:i===0?'GK':String(i),x:x/100,y:y/100}));
     const opp=positions('4-4-2').map(([x,y],i)=>({id:'away-'+i,team:'away',player_id:'away-'+i,jersey:i===0?'GK':String(i),x:x/100,y:(100-y)/100}));
