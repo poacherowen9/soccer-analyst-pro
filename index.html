@@ -176,7 +176,8 @@ function wyscoutMetrics(events){
 }
 async function loadWyscoutPublicMatch(){
  const id=($('wyscoutMatchId')?.value||'').trim(),status=$('wyscoutDatasetStatus'),button=$('loadWyscoutMatch');
- if(!id||!/^[0-9]+$/.test(id)){status.textContent='Enter a numeric public match ID.';return}\n button.disabled=true;status.textContent='Fetching public match events and player/team reference data…';
+ if(!id||!/^[0-9]+$/.test(id)){status.textContent='Enter a numeric public match ID.';return}
+ button.disabled=true;status.textContent='Fetching public match events and player/team reference data…';
  try{
   const base='https://raw.githubusercontent.com/koenvo/wyscout-soccer-match-event-dataset/main/';
   const fetchJson=async path=>{const response=await fetch(base+path,{mode:'cors',cache:'force-cache'});if(!response.ok)throw new Error('Public dataset request failed ('+response.status+'): '+path);return response.json()};
