@@ -15,6 +15,13 @@ assert.equal(stats.rates[1].value,50);
 assert.equal(stats.assists,null);
 assert.equal(stats.saves,null);
 assert.equal(engine.statSummary({passesCompleted:5,passesAttempted:0}).rates[0].value,null);
+assert.equal(engine.statSummary({goals:' ',assists:false,shotsOnTarget:1.5}).goals,null);
+assert.equal(engine.statSummary({goals:' ',assists:false,shotsOnTarget:1.5}).assists,null);
+assert.equal(engine.statSummary({goals:' ',assists:false,shotsOnTarget:1.5}).shotsOnTarget,null);
+assert.equal(engine.statSummary({goals:'0'}).goals,0);
+assert.equal(engine.statSummary(null).goals,null);
+assert.equal(engine.statSummary({passesCompleted:12,passesAttempted:10}).rates[0].value,null);
+assert.equal(engine.statSummary({duelsWon:4,duelsAttempted:2}).rates[1].value,null);
 const valid={type:'spl-player-match-performance',version:1,playerName:'Test Player',role:'midfielder',opponent:'Test FC',date:'2026-12-12',ratings,evaluation:engine.evaluate({role:'midfielder',ratings})};
 assert.equal(engine.validateRecord(valid),true);
 assert.throws(()=>engine.validateRecord({...valid,ratings:{...ratings,technical:0}}),/1 to 10/i);
@@ -23,5 +30,10 @@ assert.throws(()=>engine.validateRecord({...valid,date:'2026-02-31'}),/calendar 
 assert.throws(()=>engine.validateRecord({...valid,evaluation:{rating:10}}),/does not match/i);
 assert.throws(()=>engine.validateRecord({...valid,stats:{passesCompleted:12,passesAttempted:10}}),/cannot exceed/i);
 assert.throws(()=>engine.validateRecord({...valid,stats:{goals:-1}}),/non-negative/i);
+for(const value of ['', '  ', false, [], {}, 1.5, Infinity]){
+  assert.throws(()=>engine.validateRecord({...valid,stats:{goals:value}}),/non-negative/i);
+}
 assert.equal(engine.validateRecord({...valid,stats:{goals:1,passesCompleted:8,passesAttempted:10},evidenceNotes:'Two strong line-breaking passes.'}),true);
+assert.equal(engine.validateRecord({...valid,stats:{goals:'0',passesCompleted:null}}),true);
+assert.match(cb.confidence,/coach-entered.*not independently verified/i);
 console.log('Player performance engine tests passed.');
