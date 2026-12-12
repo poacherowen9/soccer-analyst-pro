@@ -1,0 +1,40 @@
+# Full-match video pipeline implementation status
+
+Status: **experimental engineering implementation; not a validated football-analysis product**.
+
+## What the browser app now does
+
+- Accepts a local video file for the full-match workflow. Direct provider URLs and embedded players remain available for other workflows but are not used by this resumable runner.
+- Offers declared processing cadences of 1, 2 or 5 samples per second and bounded 15, 30 or 60 second chunks.
+- Computes a content-bound SHA-256 manifest fingerprint by hashing ordered 4 MiB file slices. The whole video is never loaded into one JavaScript ArrayBuffer for fingerprinting. This is not the conventional SHA-256 digest of the raw complete file.
+- Seeks through the video in timestamp order. Where supported, it uses requestVideoFrameCallback mediaTime as the presented-frame timestamp; otherwise it reports the video.currentTime fallback source.
+- Skips repeated presented-frame timestamps rather than inferring the same presented frame multiple times.
+- Runs the existing RF-DETR Nano COCO detector in the browser. The model returns generic person and sports-ball detections, not verified football players.
+- Associates person detections into provisional anonymous tracklets using high-confidence matching followed by low-confidence recovery. The current browser integration does not supply appearance embeddings, so matching is based on box geometry and motion.
+- Persists each completed chunk's detections and tracking checkpoint in IndexedDB. The checkpoint is bound to the content fingerprint, processing settings and tracker version.
+- Offers pause, resume and cancel controls. A completed chunk is committed before the checkpoint marks it complete. An interrupted chunk is safely reprocessed on resume.
+- Reports scheduled timestamps, unique presented frames, duplicate samples skipped, generic person/ball detections and provisional tracklet count.
+
+## What it does not yet do
+
+- It does not guarantee every player is visible. Camera framing, zoom, cuts, occlusion and the source video itself determine what can be observed.
+- It does not establish roster identity, jersey number, team or playing position automatically.
+- It does not yet detect and compensate robustly for camera cuts, zoom, pan, tilt, rotation or perspective changes.
+- It does not yet produce validated pass, reception, carry, shot, tackle, interception, duel, pressure or goalkeeper event totals.
+- It does not report pitch metres, distance covered, speed, acceleration or sprint counts. These require valid pitch calibration and suitable temporal coverage.
+- It does not calculate a validated player performance rating. Tracklet IDs are not player IDs, and incomplete coverage must not be treated as poor performance.
+- It has not been benchmarked on a held-out set of independently annotated, authorized real matches. Synthetic tests are not real-match validation.
+
+## Resume and local data
+
+The browser stores chunk detection output and checkpoint metadata in IndexedDB under the application origin. Resuming requires the same video content and same cadence/chunk settings. If the content fingerprint or processing plan differs, the old checkpoint is not reused. Browser storage quotas vary by device; a quota error stops the job rather than silently discarding data. Clearing site data may delete local analysis records.
+
+## Automated test coverage
+
+The CI workflow checks browser script syntax and runs deterministic tests for:
+- 90-minute processing-plan chunk/sample counts and checkpoint validation.
+- Sequential decode order, source provenance, detection persistence and resume behavior.
+- Presented-frame duplicate suppression using a simulated lower-frame-rate source.
+- Two-stage high/low confidence tracklet association, low-confidence recovery, ball exclusion from person tracks, and fragmentation after long observation gaps.
+
+These tests do not validate model accuracy on real match footage. A release claim requires the separate held-out match benchmark described in VIDEO-VALIDATION-PROTOCOL.md.
