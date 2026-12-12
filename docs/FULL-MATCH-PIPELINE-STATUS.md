@@ -13,7 +13,8 @@ Status: **experimental engineering implementation; not a validated football-anal
 - Associates person detections into provisional anonymous tracklets using high-confidence matching followed by low-confidence recovery. The current browser integration does not supply appearance embeddings, so matching is based on box geometry and motion.
 - Persists each completed chunk's detections and tracking checkpoint in IndexedDB. The checkpoint is bound to the content fingerprint, processing settings and tracker version.
 - Offers pause, resume and cancel controls. A completed chunk is committed before the checkpoint marks it complete. An interrupted chunk is safely reprocessed on resume.
-- Reports scheduled timestamps, unique timestamp samples, duplicate samples skipped, generic person/ball detections and provisional tracklet count.
+- Reports scheduled timestamps, unique timestamp samples, duplicate samples skipped, timestamp-source counts, generic person/ball detections and provisional tracklet count.
+- Exports a JSON tracklet summary with per-tracklet observation coverage, confidence, ambiguity, normalized screen-space path/displacement and screen-space speed. The report explicitly marks physical distance/speed unavailable and states the validation limitations.
 
 ## What it does not yet do
 
@@ -21,7 +22,7 @@ Status: **experimental engineering implementation; not a validated football-anal
 - It does not establish roster identity, jersey number, team or playing position automatically.
 - It does not yet detect and compensate robustly for camera cuts, zoom, pan, tilt, rotation or perspective changes.
 - It does not yet produce validated pass, reception, carry, shot, tackle, interception, duel, pressure or goalkeeper event totals.
-- It does not report pitch metres, distance covered, speed, acceleration or sprint counts. These require valid pitch calibration and suitable temporal coverage.
+- It does not report pitch metres, distance covered, calibrated speed, acceleration or sprint counts. The current tracklet motion summaries are uncalibrated screen-space image percentages only. Physical metrics require valid pitch calibration and suitable temporal coverage.
 - It does not calculate a validated player performance rating. Tracklet IDs are not player IDs, and incomplete coverage must not be treated as poor performance.
 - It has not been benchmarked on a held-out set of independently annotated, authorized real matches. Synthetic tests are not real-match validation.
 
