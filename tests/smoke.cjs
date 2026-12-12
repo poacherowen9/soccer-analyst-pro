@@ -1861,6 +1861,10 @@ const fs = require('fs');
   if(!no360Context.includes('No 360 freeze-frame is available')||!(await page.locator('#statsBombResults').innerText()).includes('0 of 1 shots'))throw new Error('StatsBomb match without 360 data did not degrade gracefully');
 
 
+  // Verify workspace hydration across a real document reload, not just storage presence in the current page.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('[data-page="players"]').click();
+  await page.locator('#players').getByText('QA Test Player').waitFor();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('spl-workspace-v1')));
   if (!saved.players.length || !saved.prospects.length || !saved.matches.length || !saved.events.length || !saved.training.length) {
     throw new Error('One or more records did not survive a page reload');
