@@ -227,9 +227,9 @@ const fs = require('fs');
     const ours=positions('4-3-3').map(([x,y],i)=>({id:'home-'+i,team:'home',player_id:'home-'+i,jersey:i===0?'GK':String(i),x:x/100,y:y/100}));
     const opp=positions('4-4-2').map(([x,y],i)=>({id:'away-'+i,team:'away',player_id:'away-'+i,jersey:i===0?'GK':String(i),x:x/100,y:(100-y)/100}));
     const rows=[];
-    [0,5].forEach((timestamp,index)=>{
+    [0,5,10,15].forEach((timestamp,index)=>{
       rows.push(...ours.map(p=>({...p,timestamp})),...opp.map(p=>({...p,timestamp})));
-      const ball=index===0?positions('4-3-3')[0]:[50,100-positions('4-4-2')[0][1]];
+      const ball=index<2?positions('4-3-3')[0]:[50,100-positions('4-4-2')[0][1]];
       rows.push({timestamp,player_id:'ball',team:'ball',x:ball[0]/100,y:ball[1]/100,isBall:true});
     });
     const originalFrames=db.trackingFrames;
@@ -240,7 +240,7 @@ const fs = require('fs');
     analyzeTrackingData();
     return result;
   });
-  if(!estimatedShapeQa.includes('Estimated in possession')||!estimatedShapeQa.includes('Estimated out of possession')||!estimatedShapeQa.includes('4-3-3')||!estimatedShapeQa.includes('4-4-2')||!estimatedShapeQa.includes('Tracking data coverage')||!estimatedShapeQa.includes('SHARE OF VALID PHASE SAMPLES')||!estimatedShapeQa.includes('2/2')||!estimatedShapeQa.includes('Ball positions: 2/2 frames')) throw new Error('Tracking formation analysis or data-coverage diagnostics were incomplete: '+estimatedShapeQa);
+  if(!estimatedShapeQa.includes('Estimated in possession')||!estimatedShapeQa.includes('Estimated out of possession')||!estimatedShapeQa.includes('4-3-3')||!estimatedShapeQa.includes('4-4-2')||!estimatedShapeQa.includes('Tracking data coverage')||!estimatedShapeQa.includes('SHARE OF VALID PHASE SAMPLES')||!estimatedShapeQa.includes('2/2')||!estimatedShapeQa.includes('Ball positions: 4/4 frames')) throw new Error('Tracking formation analysis or data-coverage diagnostics were incomplete: '+estimatedShapeQa);
   await page.locator('#analyzeTracking').click();
   const trackingReport = await page.locator('#trackingAnalysis').innerText();
   if (!trackingReport.includes('Tracking movement analysis') || !trackingReport.includes('Our team') || !trackingReport.includes('p1') || !trackingReport.toLowerCase().includes('mean nearest teammate distance (m)')) {
