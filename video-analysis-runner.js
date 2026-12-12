@@ -221,9 +221,11 @@
     if (trackingEngine && (typeof trackingEngine.createState !== 'function' || typeof trackingEngine.updateState !== 'function' || typeof trackingEngine.finalize !== 'function')) throw new TypeError('A compatible streaming tracking engine is required.');
     if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error('Wait until video metadata has loaded before processing.');
     if (Math.abs(video.duration - plan.durationSeconds) > 0.25) throw new Error('The loaded video duration does not match the processing plan.');
+    const declaredSourceFrameRate = Number(options.sourceFrameRate ?? video.frameRate);
+    const sourceFrameRate = Number.isFinite(declaredSourceFrameRate) && declaredSourceFrameRate > 0 ? declaredSourceFrameRate : 24;
 
     const videoSha256 = await sha256File(file, cryptoProvider, 4 * 1024 * 1024, signal);
-    const processingSignature = await sha256Text(stableStringify({ runnerVersion, modelVersion, runtimeVersion, trackingEngineVersion: trackingEngine?.version ?? null, trackingOptions, inferenceSettings }), cryptoProvider);
+    const processingSignature = await sha256Text(stableStringify({ runnerVersion, modelVersion, runtimeVersion, trackingEngineVersion: trackingEngine?.version ?? null, trackingOptions, inferenceSettings, sourceFrameRate }), cryptoProvider);
     const effectivePlan = { ...plan, basePlanKey: plan.planKey, planKey: plan.planKey + ':' + processingSignature };
     const checkpointKey = 'checkpoint:' + videoSha256 + ':' + effectivePlan.planKey;
     let checkpoint = await store.get(checkpointKey);
@@ -272,7 +274,7 @@
           await waitWhilePaused();
           throwIfAborted(signal);
         }
-        const timing = await seekVideo(video, sample.timestampSeconds, { signal, timeoutMs, sourceFrameRate: options.sourceFrameRate });
+        const timing = await seekVideo(video, sample.timestampSeconds, { signal, timeoutMs, sourceFrameRate });
         if (lastDecodedTimestampSeconds !== null && timing.actualTime < lastDecodedTimestampSeconds - 0.0001) {
           throw new Error('Presented video frame timestamps moved backwards.');
         }
