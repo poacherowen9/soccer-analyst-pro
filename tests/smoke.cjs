@@ -1716,6 +1716,12 @@ const fs = require('fs');
   await page.locator('#exportSkillCornerPhases').click();
   const skillPhaseCsv=fs.readFileSync(await (await skillPhaseCsvPromise).path(),'utf8');
   if(!skillPhaseCsv.includes('medium_block')||!skillPhaseCsv.includes('build_up'))throw new Error('SkillCorner phases CSV export failed');
+  const coachReportDownloadPromise=page.waitForEvent('download');
+  await page.locator('#exportSkillCornerCoachReport').click();
+  const coachReportDownload=await coachReportDownloadPromise;
+  const coachReport=fs.readFileSync(await coachReportDownload.path(),'utf8');
+  if(!coachReport.includes('SKILLCORNER MATCH INTELLIGENCE REPORT')||!coachReport.includes('Melbourne V FC 0-1 Auckland FC')||!coachReport.includes('Z. Machach')||!coachReport.includes('build_up')||!coachReport.includes('DATA INTERPRETATION NOTES'))throw new Error('SkillCorner coach-ready report export failed');
+
   await page.route('https://raw.githubusercontent.com/hudl/open-data/master/data/**',route=>{
     const url=route.request().url();
     if(url.endsWith('/competitions.json'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
