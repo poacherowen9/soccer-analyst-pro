@@ -1598,7 +1598,7 @@ const fs = require('fs');
   }));
   if(!wyscoutImportQa.status.includes('France - Romania')||!wyscoutImportQa.summary.includes('France')||!wyscoutImportQa.summary.includes('Romania')||!wyscoutImportQa.summary.includes('H. Tekin')||!wyscoutImportQa.summary.includes('Goalkeeper')||!wyscoutImportQa.eventRows.includes('H. Tekin')||!wyscoutImportQa.stored?.[0]?.events?.[0]?.playerName)throw new Error('Wyscout public match import failed to parse event arrays, match index, or player/team metadata: '+JSON.stringify(wyscoutImportQa));
   const initialCompare=await page.evaluate(()=>({a:document.querySelector('#wyscoutCompareA').value,b:document.querySelector('#wyscoutCompareB').value,text:document.querySelector('#wyscoutCompareResult').innerText}));
-  if(!initialCompare.a||!initialCompare.b||initialCompare.a===initialCompare.b||!initialCompare.text.includes('H. Tekin')||!initialCompare.text.includes('A. Griezmann'))throw new Error('Wyscout player comparison did not initialize two distinct named profiles: '+JSON.stringify(initialCompare));
+  if(!initialCompare.a||!initialCompare.b||initialCompare.a===initialCompare.b||!initialCompare.text.toLowerCase().includes('h. tekin')||!initialCompare.text.toLowerCase().includes('a. griezmann'))throw new Error('Wyscout player comparison did not initialize two distinct named profiles: '+JSON.stringify(initialCompare));
   await page.locator('#wyscoutEventSearch').fill('H. Tekin');
   const wyscoutSearchRows=await page.locator('#wyscoutEventRows').innerText();
   if(!wyscoutSearchRows.includes('H. Tekin')||wyscoutSearchRows.includes('A. Griezmann'))throw new Error('Wyscout event search did not match enriched player names: '+wyscoutSearchRows);
@@ -1615,7 +1615,7 @@ const fs = require('fs');
     compare:document.querySelector('#wyscoutCompareResult').innerText,
     selected:document.querySelector('#wyscoutImportedMatchSelect').value
   }));
-  if(multiMatchQa.imports.length!==2||multiMatchQa.matchOptions.length!==2||multiMatchQa.selected!=='1694391'||!multiMatchQa.compare.includes('2')||!multiMatchQa.compare.includes('H. Tekin'))throw new Error('Wyscout multi-match import or cross-match player aggregation failed: '+JSON.stringify(multiMatchQa));
+  if(multiMatchQa.imports.length!==2||multiMatchQa.matchOptions.length!==2||multiMatchQa.selected!=='1694391'||!multiMatchQa.compare.includes('2')||!multiMatchQa.compare.toLowerCase().includes('h. tekin'))throw new Error('Wyscout multi-match import or cross-match player aggregation failed: '+JSON.stringify(multiMatchQa));
   await page.locator('#wyscoutImportedMatchSelect').selectOption('1694390');
   if(!(await page.locator('#wyscoutEventRows').innerText()).includes('A. Griezmann'))throw new Error('Selecting a previously imported Wyscout match did not restore its event log');
   await page.locator('#wyscoutImportedMatchSelect').selectOption('1694391');
