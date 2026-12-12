@@ -95,7 +95,7 @@ class FakeVideo extends EventTarget {
     inferFrame: async () => { lowRateInferenceCalls++; return { detections: [] }; }
   });
   assert.equal(lowRateResult.processedSamples, 10);
-  assert.equal(lowRateResult.uniqueDecodedFrames, 4);
+  assert.equal(lowRateResult.uniqueTimestampSamples, 4);
   assert.equal(lowRateResult.duplicateDecodedSamples, 6);
   assert.equal(lowRateInferenceCalls, 4, 'duplicate presented frames must not be inferred twice');
 
