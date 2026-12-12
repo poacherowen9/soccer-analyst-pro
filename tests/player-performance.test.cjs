@@ -9,6 +9,8 @@ assert.equal(Object.values(cb.weights).reduce((a,b)=>a+b,0),1);
 assert.throws(()=>engine.evaluate({role:'striker',ratings:{...ratings,mental:null}}),/all six/i);
 assert.throws(()=>engine.evaluate({role:'unknown',ratings}),/supported playing role/i);
 assert.throws(()=>engine.evaluate({role:'goalkeeper',ratings:{...ratings,technical:11}}),/1 to 10/i);
+assert.throws(()=>engine.evaluate({role:'goalkeeper',ratings:{...ratings,technical:true}}),/1 to 10/i);
+assert.throws(()=>engine.evaluate({role:'goalkeeper',ratings:{...ratings,technical:7.5}}),/1 to 10/i);
 const stats=engine.statSummary({passesCompleted:18,passesAttempted:20,duelsWon:4,duelsAttempted:8,goals:1});
 assert.equal(stats.rates[0].value,90);
 assert.equal(stats.rates[1].value,50);
@@ -23,6 +25,8 @@ assert.throws(()=>engine.validateRecord({...valid,date:'2026-02-31'}),/calendar 
 assert.throws(()=>engine.validateRecord({...valid,evaluation:{rating:10}}),/does not match/i);
 assert.throws(()=>engine.validateRecord({...valid,stats:{passesCompleted:12,passesAttempted:10}}),/cannot exceed/i);
 assert.throws(()=>engine.validateRecord({...valid,stats:{goals:-1}}),/non-negative/i);
+assert.throws(()=>engine.validateRecord({...valid,stats:{goals:true}}),/non-negative/i);
+assert.throws(()=>engine.validateRecord({...valid,stats:{goals:1.5}}),/non-negative/i);
 assert.equal(engine.validateRecord({...valid,stats:{goals:1,passesCompleted:8,passesAttempted:10},evidenceNotes:'Two strong line-breaking passes.'}),true);
 for(const role of Object.keys(engine.ROLE_LABELS)){
   assert.deepEqual(Object.keys(engine.INDICATORS[role]),engine.DOMAINS);
@@ -52,6 +56,8 @@ assert.equal(insufficient.effectiveWeights.attacking,1);
 assert.throws(()=>engine.evaluateIndicators('striker',{}),/at least one/i);
 assert.throws(()=>engine.evaluateIndicators('striker',{unknown:5}),/unknown indicator/i);
 assert.throws(()=>engine.evaluateIndicators('striker',{attacking1:0}),/1 to 10/i);
+assert.throws(()=>engine.evaluateIndicators('striker',{attacking1:'5'}),/1 to 10/i);
+assert.throws(()=>engine.evaluateIndicators('striker',{attacking1:5.5}),/1 to 10/i);
 const indicatorRecord={...valid,role:'centreback',indicators:observations,ratings:partial.ratings,evaluation:partial,indicatorEvidence:{technical1:'12:34 — pass under pressure'}};
 assert.equal(engine.validateRecord(indicatorRecord),true);
 assert.throws(()=>engine.validateRecord({...indicatorRecord,ratings:{...partial.ratings,tactical:0}}),/do not match/i);
