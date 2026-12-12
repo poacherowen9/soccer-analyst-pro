@@ -13,7 +13,7 @@ Status: **experimental engineering implementation; not a validated football-anal
 - Associates person detections into provisional anonymous tracklets using high-confidence matching followed by low-confidence recovery. The current browser integration does not supply appearance embeddings, so matching is based on box geometry and motion.
 - Persists each completed chunk's detections and tracking checkpoint in IndexedDB. The checkpoint is bound to the content fingerprint, processing settings and tracker version.
 - Offers pause, resume and cancel controls. A completed chunk is committed before the checkpoint marks it complete. An interrupted chunk is safely reprocessed on resume.
-- Reports scheduled timestamps, unique presented frames, duplicate samples skipped, generic person/ball detections and provisional tracklet count.
+- Reports scheduled timestamps, unique timestamp samples, duplicate samples skipped, generic person/ball detections and provisional tracklet count.
 
 ## What it does not yet do
 
