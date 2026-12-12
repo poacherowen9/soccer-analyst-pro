@@ -29,13 +29,14 @@ Status: **experimental engineering implementation; not a validated football-anal
 
 ## Resume and local data
 
-The browser stores chunk detection output and checkpoint metadata in IndexedDB under the application origin. Resuming requires the same video content and same cadence/chunk settings. If the content fingerprint or processing plan differs, the old checkpoint is not reused. Browser storage quotas vary by device; a quota error stops the job rather than silently discarding data. Clearing site data may delete local analysis records.
+The browser stores chunk detection output and checkpoint metadata in IndexedDB under the application origin. Coach-reviewed tracklet-to-roster links are stored separately in localStorage and are included in the exported tracklet report. Resuming requires the same video content, cadence/chunk settings, pinned detector revision, runtime, inference settings, tracker version and tracker options. The effective plan key includes a processing signature; if any of these differ, the old checkpoint is not reused. Browser storage quotas vary by device; a quota error stops the job rather than silently discarding data. Clearing site data may delete local analysis records.
 
 ## Automated test coverage
 
 The CI workflow checks browser script syntax and runs deterministic tests for:
 - 90-minute processing-plan chunk/sample counts and checkpoint validation.
-- Sequential decode order, source provenance, detection persistence and resume behavior.
+- Sequential decode order, timestamp provenance, detection persistence, model-version checkpoint isolation and resume behavior.
+- Cancellation during bounded source hashing, pause/resume and cancellation while paused.
 - Presented-frame duplicate suppression using a simulated lower-frame-rate source.
 - Two-stage high/low confidence tracklet association, low-confidence recovery, ball exclusion from person tracks, and fragmentation after long observation gaps.
 
