@@ -10,7 +10,75 @@
     striker:{technical:.16,tactical:.13,attacking:.32,defending:.08,physical:.16,mental:.15}
   };
   const ROLE_LABELS={goalkeeper:'Goalkeeper',centreback:'Centre back',fullback:'Fullback / wingback',midfielder:'Midfielder',winger:'Winger',striker:'Striker'};
+  const INDICATORS={
+    goalkeeper:{
+      technical:['Handling of shots','Distribution technique'],
+      tactical:['Starting position','Distribution decisions'],
+      attacking:['Initiating attacks','Support as a passing option'],
+      defending:['Shot-stopping','Claiming or clearing crosses'],
+      physical:['Movement to cover goal','Recovery after a save'],
+      mental:['Communication with defenders','Composure after a setback']
+    },
+    centreback:{
+      technical:['Passing under pressure','First touch in build-up'],
+      tactical:['Covering defensive space','Positioning in the defensive line'],
+      attacking:['Progressive passing','Threat at attacking set pieces'],
+      defending:['Defending individual duels','Interceptions and clearances'],
+      physical:['Recovery runs','Contesting aerial balls'],
+      mental:['Communication in the defensive line','Composure under pressure']
+    },
+    fullback:{
+      technical:['Receiving under pressure','Passing and crossing technique'],
+      tactical:['Positioning in wide areas','Decisions in transition'],
+      attacking:['Supporting runs','Delivery into attacking areas'],
+      defending:['Defending wide duels','Covering space behind teammates'],
+      physical:['Recovery runs','Repeated support runs'],
+      mental:['Communication with wide teammates','Response after losing possession']
+    },
+    midfielder:{
+      technical:['Receiving and first touch','Passing under pressure'],
+      tactical:['Scanning before receiving','Positioning to support play'],
+      attacking:['Progressive passing','Supporting attacks off the ball'],
+      defending:['Covering passing lanes','Pressing and ball recovery'],
+      physical:['Movement to offer support','Recovery runs'],
+      mental:['Communication with teammates','Composure under pressure']
+    },
+    winger:{
+      technical:['Ball control in wide areas','Passing and crossing technique'],
+      tactical:['Positioning to create width','Decisions when receiving'],
+      attacking:['Attacking individual duels','Runs into scoring or crossing areas'],
+      defending:['Pressing opposition build-up','Tracking opposing wide players'],
+      physical:['Acceleration into space','Repeated attacking and recovery runs'],
+      mental:['Communication with teammates','Response after an unsuccessful action']
+    },
+    striker:{
+      technical:['First touch under pressure','Finishing technique'],
+      tactical:['Movement to create space','Decisions when linking play'],
+      attacking:['Runs behind the defence','Finishing opportunities'],
+      defending:['Pressing opposition defenders','Screening passing lanes'],
+      physical:['Contesting physical duels','Repeated runs into space'],
+      mental:['Communication with teammates','Response after a missed chance']
+    }
+  };
   function clampScore(value){const n=Number(value);if(!Number.isFinite(n)||n<1||n>10)throw new Error('Each performance domain must be a number from 1 to 10.');return n;}
+  function evaluateIndicators(role,observations){
+    if(!WEIGHTS[role])throw new Error('Choose a supported playing role.');
+    if(!observations||typeof observations!=='object'||Array.isArray(observations))throw new Error('Indicator observations must be an object.');
+    const keys=DOMAINS.flatMap(k=>INDICATORS[role][k].map((_,i)=>k+(i+1)));
+    if(Object.keys(observations).some(k=>!keys.includes(k)))throw new Error('Unknown indicator for the selected role.');
+    const ratings={},coverage={observed:0,total:keys.length,domains:{}};
+    DOMAINS.forEach(k=>{
+      const values=INDICATORS[role][k].map((_,i)=>observations[k+(i+1)]).filter(v=>v!==undefined&&v!==null&&v!=='').map(clampScore);
+      coverage.domains[k]={observed:values.length,total:INDICATORS[role][k].length};
+      coverage.observed+=values.length;
+      ratings[k]=values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
+    });
+    if(!coverage.observed)throw new Error('Rate at least one observed indicator before calculating a match rating.');
+    const weights=WEIGHTS[role],available=DOMAINS.filter(k=>ratings[k]!==null),weightTotal=available.reduce((sum,k)=>sum+weights[k],0);
+    const rating=available.reduce((sum,k)=>sum+ratings[k]*weights[k],0)/weightTotal;
+    const ranked=available.map(k=>({key:k,label:LABELS[k],score:ratings[k],weight:weights[k]})).sort((a,b)=>b.score-a.score);
+    return {rating:Number(rating.toFixed(1)),ratings,weights:{...weights},ranked,strengths:ranked.slice(0,Math.min(2,ranked.length)),development:ranked.slice(Math.max(2,ranked.length-2)).reverse(),role,roleLabel:ROLE_LABELS[role],coverage,confidence:'Coverage describes observed indicators, not accuracy or reliability; coach ratings are subjective and not independently verified.'};
+  }
   function evaluate(input){
     if(!input||!WEIGHTS[input.role])throw new Error('Choose a supported playing role.');
     const ratings=input.ratings||{},missing=DOMAINS.filter(k=>ratings[k]===undefined||ratings[k]===null||ratings[k]==='');
@@ -30,7 +98,8 @@
   }
   function validateRecord(record){
     if(!record||record.type!=='spl-player-match-performance'||record.version!==1||typeof record.playerName!=='string'||!record.playerName.trim())throw new Error('Invalid player performance record.');
-    const expected=evaluate({role:record.role,ratings:record.ratings});
+    const expected=record.indicators===undefined?evaluate({role:record.role,ratings:record.ratings}):evaluateIndicators(record.role,record.indicators);
+    if(record.indicators!==undefined&&(!record.ratings||DOMAINS.some(k=>record.ratings[k]!==expected.ratings[k])))throw new Error('Stored domain ratings do not match the indicator observations.');
     if(!record.evaluation||!Number.isFinite(Number(record.evaluation.rating))||Number(record.evaluation.rating)!==expected.rating)throw new Error('Stored match rating does not match the supplied domain ratings.');
     if(typeof record.opponent!=='string'||!record.opponent.trim()||typeof record.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(record.date))throw new Error('Match details are missing or invalid.');
     const parts=record.date.split('-').map(Number),calendarDate=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));
@@ -46,5 +115,5 @@
     if(record.evidenceNotes!==undefined&&(typeof record.evidenceNotes!=='string'||record.evidenceNotes.length>3000))throw new Error('Evidence notes must be text no longer than 3000 characters.');
     return true;
   }
-  return {DOMAINS,LABELS,WEIGHTS,ROLE_LABELS,evaluate,statSummary,validateRecord};
+  return {DOMAINS,LABELS,WEIGHTS,ROLE_LABELS,INDICATORS,evaluate,evaluateIndicators,statSummary,validateRecord};
 });

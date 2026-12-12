@@ -24,4 +24,29 @@ assert.throws(()=>engine.validateRecord({...valid,evaluation:{rating:10}}),/does
 assert.throws(()=>engine.validateRecord({...valid,stats:{passesCompleted:12,passesAttempted:10}}),/cannot exceed/i);
 assert.throws(()=>engine.validateRecord({...valid,stats:{goals:-1}}),/non-negative/i);
 assert.equal(engine.validateRecord({...valid,stats:{goals:1,passesCompleted:8,passesAttempted:10},evidenceNotes:'Two strong line-breaking passes.'}),true);
+for(const role of Object.keys(engine.ROLE_LABELS)){
+  assert.deepEqual(Object.keys(engine.INDICATORS[role]),engine.DOMAINS);
+  const all=Object.fromEntries(engine.DOMAINS.flatMap(k=>engine.INDICATORS[role][k].map((_,i)=>[k+(i+1),8])));
+  const result=engine.evaluateIndicators(role,all);
+  assert.equal(result.rating,8);
+  assert.equal(result.coverage.observed,12);
+  assert.equal(result.coverage.total,12);
+  assert.ok(engine.DOMAINS.every(k=>result.ratings[k]===8));
+  assert.throws(()=>engine.evaluateIndicators(role,{}),/at least one/i);
+}
+const observations={technical1:8,technical2:6,defending1:9,mental1:null};
+const partial=engine.evaluateIndicators('centreback',observations);
+assert.equal(partial.ratings.technical,7);
+assert.equal(partial.ratings.tactical,null);
+assert.equal(partial.rating,8.4);
+assert.deepEqual(partial.coverage.domains.technical,{observed:2,total:2});
+assert.equal(partial.coverage.observed,3);
+assert.equal(engine.evaluateIndicators('striker',{attacking1:5}).rating,5);
+assert.deepEqual(engine.evaluateIndicators('striker',{attacking1:5}).development,[]);
+assert.throws(()=>engine.evaluateIndicators('striker',{attacking1:0}),/1 to 10/i);
+assert.throws(()=>engine.evaluateIndicators('striker',{unknown:5}),/unknown indicator/i);
+const indicatorRecord={...valid,role:'centreback',indicators:observations,ratings:partial.ratings,evaluation:partial};
+assert.equal(engine.validateRecord(indicatorRecord),true);
+assert.throws(()=>engine.validateRecord({...indicatorRecord,ratings:{...partial.ratings,tactical:0}}),/do not match/i);
+assert.throws(()=>engine.validateRecord({...indicatorRecord,evaluation:{rating:10}}),/does not match/i);
 console.log('Player performance engine tests passed.');
