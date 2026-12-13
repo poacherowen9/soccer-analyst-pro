@@ -4,6 +4,10 @@
 
 Keep possession-phase labels in the calibrated full-match formation report traceable to the strength and source of the underlying evidence. A detected ball alone is not proof of possession.
 
+## Formation review readiness
+
+The full-match coach-assisted workflow displays a preflight checklist before enabling formation analysis. It reports whether at least two sampled frames are available, whether person tracklets have coach-entered assignments to either team, and whether a four-corner pitch calibration has been saved. The checklist updates when team labels or pitch calibration change. It is a workflow gate, not a tactical-quality score: passing it does not establish complete tracking, correct player identity, or reliable formation inference.
+
 ## Evidence states
 
 - **Explicit label:** a tracking row supplies a recognized possession team. This is reported separately and takes precedence over proximity inference for that frame.
