@@ -34,6 +34,10 @@ Video frames are not sent to an inference server. There is no paid API key, acco
 
 Before detections enter tracking, the browser now rejects malformed confidence values and bounding boxes, including null or blank coordinates that JavaScript would otherwise coerce to zero. Coordinates must be finite percentages within the frame, and boxes must have positive width and height. Overlapping-tile detections use class-aware non-maximum suppression so a person box cannot suppress a ball box. These checks improve input integrity; they do not improve the underlying model's visual accuracy or replace validation against labelled match footage.
 
+## Provisional player association enhancement
+
+The sequential runner now optionally extracts a compact 12-bin upper-body colour histogram from each person detection in the browser. The anonymous tracker uses histogram similarity as a weak additional association cue alongside screen-space geometry, motion prediction and camera-shift compensation. It records how many matches used appearance evidence versus geometry and motion alone. Descriptors remain anonymous and local; they are not jersey recognition, player re-identification, team classification or tactical-role inference. Lighting, occlusion, similar kits and camera quality can make the cue unreliable.
+
 ## Important limitations
 
 This baseline does **not** yet provide:
