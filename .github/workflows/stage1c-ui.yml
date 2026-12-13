@@ -25,10 +25,12 @@ jobs:
           node --check video-sample-planner.js
           node --check video-anonymous-tracklets.js
           node --check video-anonymous-ball-tracklets.js
+          node --check video-camera-motion.js
           node --check tests/full-match-runner-ui-browser.cjs
           node tests/video-sample-planner.test.cjs
           node tests/video-anonymous-tracklets.test.cjs
           node tests/video-anonymous-ball-tracklets.test.cjs
+          node tests/video-camera-motion.test.cjs
           node tests/video-analysis-runner.test.cjs
       - name: Install pinned Playwright browser dependency
         run: |
