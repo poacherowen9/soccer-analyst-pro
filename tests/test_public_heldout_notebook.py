@@ -15,6 +15,7 @@ class PublicHeldoutNotebookTests(unittest.TestCase):
         self.assertIn("from download_soccertrack_drive_match import download_match", source)
         self.assertIn("128057", source)
         self.assertIn("assets=('raw', 'mot')", source)
+        self.assertIn("half='first'", source)
         self.assertIn("prepare_first_half", source)
         self.assertIn("--mapx", source)
         self.assertIn("--mapy", source)
