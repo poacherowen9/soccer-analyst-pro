@@ -181,7 +181,7 @@ def main():
         encoded = json.dumps(report, indent=2, allow_nan=False)
         if args.out:
             args.out.parent.mkdir(parents=True, exist_ok=True)
-            args.out.write_text(encoded + "\\n", encoding="utf-8")
+            args.out.write_text(encoded + "\n", encoding="utf-8")
         print(encoded)
     except (OSError, ValueError, RuntimeError, KeyError) as error:
         parser.error(str(error))
