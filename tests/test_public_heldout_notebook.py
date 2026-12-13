@@ -1,0 +1,25 @@
+import json
+import unittest
+from pathlib import Path
+
+
+class PublicHeldoutNotebookTests(unittest.TestCase):
+    def test_notebook_is_valid_and_uses_public_no_login_download(self):
+        path = Path(__file__).resolve().parents[1] / "notebooks" / "soccertrack_v2_heldout_117093_colab.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(notebook["nbformat"], 4)
+        self.assertGreaterEqual(len(notebook["cells"]), 6)
+        source = "\n".join(
+            "".join(cell.get("source", [])) for cell in notebook["cells"]
+        )
+        self.assertIn("download_soccertrack_drive_match.py", source)
+        self.assertIn("117093", source)
+        self.assertIn("run_local_detection_baseline.py", source)
+        self.assertIn("evaluate_video_tracking", source)
+        self.assertNotIn("HF_TOKEN", source)
+        self.assertNotIn("huggingface_hub", source)
+        self.assertNotIn("getpass(", source)
+
+
+if __name__ == "__main__":
+    unittest.main()
