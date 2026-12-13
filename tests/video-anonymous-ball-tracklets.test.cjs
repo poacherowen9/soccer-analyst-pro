@@ -170,7 +170,7 @@ assert.equal(cameraBallMatch.detections[0].trackletId, 'B1');
 assert.ok(Math.abs(cameraBallMatch.state.active[0].velocity.x) < 1e-9,
   'accepted camera translation must be removed from ball motion velocity');
 
-assert.equal(tracker.assignment([[0.64, 0.64], [0.64, 0.64]], 0.65).filter(index => index >= 0).length, 1,
+assert.deepEqual(tracker.assignment([[0, 0.64], [0.64, 1e6]], 0.65), [0, -1],
   'ball assignment must prefer one costly match plus one unmatched track over two costly matches');
 
 const reviewSeed = tracker.updateState(tracker.createState(), {
