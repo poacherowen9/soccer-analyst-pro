@@ -236,6 +236,11 @@
         };
         return geometry(predicted, item.raw.box, settings);
       }));
+      const selectedRows = allGeometryRows.map((row, index) => ({ track: candidateTracks[index], geometry: row }))
+        .filter(entry => entry.geometry.some(item => item.plausible));
+      const availableTracks = selectedRows.map(entry => entry.track);
+      const geometryRows = selectedRows.map(entry => entry.geometry);
+      if (!availableTracks.length) return;
       const motionRows = availableTracks.map(track => candidates.map(item => motionConsistency(track, item.raw.box, timestamp)));
       const costs = availableTracks.map((track, row) => candidates.map((item, col) => {
         const g = geometryRows[row][col];
