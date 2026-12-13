@@ -8,9 +8,14 @@
   const pauseButton = byId('pauseFullMatchRunner');
   const cancelButton = byId('cancelFullMatchRunner');
   const clearButton = byId('clearFullMatchRunnerData');
+  const prepareFormationButton = byId('prepareFullMatchFormationReview');
+  const analyzeFormationButton = byId('analyzeFullMatchFormations');
+  const downloadFormationReportButton = byId('downloadFullMatchFormationReport');
+  const formationStatus = byId('fullMatchFormationStatus');
+  const formationAssignments = byId('fullMatchFormationAssignments');
   const status = byId('fullMatchRunnerStatus');
   const results = byId('fullMatchRunnerResults');
-  if (!fileInput || !video || !runButton || !pauseButton || !cancelButton || !clearButton || !status || !results) return;
+  if (!fileInput || !video || !runButton || !pauseButton || !cancelButton || !clearButton || !prepareFormationButton || !analyzeFormationButton || !downloadFormationReportButton || !formationStatus || !formationAssignments || !status || !results) return;
 
   let controller = null;
   let paused = false;
@@ -20,6 +25,10 @@
   let lastResult = null;
   let lastPlan = null;
   let lastVideoObjectUrl = null;
+  let lastAssignmentKey = null;
+  let assignmentSaveChain = Promise.resolve();
+  let formationPrepared = false;
+  let lastFormationAnalysis = null;
 
   function setStatus(message, error = false) {
     status.textContent = message;
@@ -45,6 +54,8 @@
   }
   function refreshAvailability() {
     runButton.disabled = active || modelLoading || !localSourceReady();
+    prepareFormationButton.disabled = active || !lastResult || !localSourceReady() || videoObject !== lastVideoObjectUrl;
+    analyzeFormationButton.disabled = !formationPrepared || !window.splPitchCalibration;
     if (!active && !fileInput.files?.length) {
       setStatus('Choose a local video file first. Embedded and remote video links are not supported by this sequential runner.');
     } else if (!active && fileInput.files?.length && !localSourceReady()) {
@@ -87,7 +98,7 @@
     let store = null;
     try {
       store = await window.SoccerVideoAnalysisRunner.openLocalStore();
-      const blob = await window.SoccerVideoAnalysisRunner.exportRunData(store, lastResult, lastPlan);
+      const blob = await window.SoccerVideoAnalysisRunner.exportRunData(store, lastResult, lastPlan, { teamAssignments: currentTeamAssignments() });
       downloadBlob(blob, 'sequential-video-analysis-detections.json');
       setStatus('Detailed sampled detections and provisional tracklet assignments exported.');
     } catch (error) {
@@ -227,6 +238,262 @@
     results.appendChild(detailedButton);
   }
 
+  function formationAssignmentKey() {
+    return lastResult ? 'formation-assignments:' + lastResult.sourceFingerprint + ':' + lastResult.settingsSignature : null;
+  }
+  function currentTeamAssignments() {
+    return {
+      teams: window.splTrackletTeams || {},
+      roles: window.splTrackletRoles || {},
+      labels: window.splTrackletCustomLabels || {},
+      players: window.splTrackletAssignments || {},
+      teamSources: window.splTrackletTeamSources || {}
+    };
+  }
+  function saveFormationAssignments() {
+    if (!lastResult) return Promise.resolve();
+    const sourceFingerprint = lastResult.sourceFingerprint;
+    const settingsSignature = lastResult.settingsSignature;
+    const key = 'formation-assignments:' + sourceFingerprint + ':' + settingsSignature;
+    const assignments = JSON.parse(JSON.stringify(currentTeamAssignments()));
+    assignmentSaveChain = assignmentSaveChain.catch(() => {}).then(async () => {
+      const store = await window.SoccerVideoAnalysisRunner.openLocalStore();
+      try {
+        await store.put({
+          key,
+          sourceFingerprint,
+          settingsSignature,
+          assignments
+        });
+      } finally { store.close(); }
+    });
+    return assignmentSaveChain;
+  }
+  function invalidateFormationAnalysis() {
+    lastFormationAnalysis = null;
+    window.splFullMatchFormationAnalysis = null;
+    downloadFormationReportButton.disabled = true;
+    analyzeFormationButton.disabled = !formationPrepared || !window.splPitchCalibration;
+  }
+  function renderFormationAssignments() {
+    formationAssignments.replaceChildren();
+    const tracks = (lastResult?.tracklets || []).filter(track => track.observations > 0);
+    const heading = document.createElement('h4');
+    heading.className = 'title';
+    heading.textContent = 'Coach-entered team and role assignments';
+    formationAssignments.appendChild(heading);
+    const note = document.createElement('p');
+    note.className = 'hint';
+    note.textContent = 'Assign every tracklet used in shape analysis to Our team or Opponent. Mark each goalkeeper where possible. These are coach-entered labels, not automatic identity recognition.';
+    formationAssignments.appendChild(note);
+    const list = document.createElement('div');
+    list.className = 'grid';
+    tracks.slice(0, 500).forEach(track => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.style.cssText = 'flex-wrap:wrap;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)';
+      const name = document.createElement('span');
+      name.style.minWidth = '65px';
+      name.textContent = track.id + ' • ' + track.observations + ' samples';
+      const team = document.createElement('select');
+      team.dataset.trackletTeam = track.id;
+      team.style.maxWidth = '145px';
+      [['','Team not assigned'],['ours','Our team'],['opp','Opponent'],['official','Official']].forEach(([value,label]) => {
+        const option = document.createElement('option'); option.value = value; option.textContent = label; team.appendChild(option);
+      });
+      team.value = window.splTrackletTeams[track.id] || '';
+      const role = document.createElement('select');
+      role.dataset.trackletRole = track.id;
+      role.style.maxWidth = '145px';
+      [['','Role not assigned'],['player','Outfield player'],['goalkeeper','Goalkeeper'],['referee','Referee']].forEach(([value,label]) => {
+        const option = document.createElement('option'); option.value = value; option.textContent = label; role.appendChild(option);
+      });
+      role.value = window.splTrackletRoles[track.id] || '';
+      const label = document.createElement('input');
+      label.type = 'text'; label.dataset.trackletCustomLabel = track.id;
+      label.placeholder = 'Optional label'; label.style.maxWidth = '150px';
+      label.value = window.splTrackletCustomLabels[track.id] || '';
+      team.addEventListener('change', () => {
+        invalidateFormationAnalysis();
+        if (team.value) {
+          window.splTrackletTeams[track.id] = team.value;
+          window.splTrackletTeamSources[track.id] = 'coach';
+        } else {
+          delete window.splTrackletTeams[track.id];
+          delete window.splTrackletTeamSources[track.id];
+        }
+        saveFormationAssignments().then(() => {
+          formationStatus.textContent = 'Team assignment saved locally for ' + track.id + '.';
+        }).catch(error => setFormationStatus('Could not save team assignment: ' + (error?.message || error), true));
+      });
+      role.addEventListener('change', () => {
+        invalidateFormationAnalysis();
+        if (role.value) window.splTrackletRoles[track.id] = role.value;
+        else delete window.splTrackletRoles[track.id];
+        saveFormationAssignments().catch(error => setFormationStatus('Could not save role assignment: ' + (error?.message || error), true));
+      });
+      label.addEventListener('change', () => {
+        invalidateFormationAnalysis();
+        if (label.value.trim()) window.splTrackletCustomLabels[track.id] = label.value.trim();
+        else delete window.splTrackletCustomLabels[track.id];
+        saveFormationAssignments().catch(error => setFormationStatus('Could not save custom label: ' + (error?.message || error), true));
+      });
+      row.append(name, team, role, label);
+      list.appendChild(row);
+    });
+    formationAssignments.appendChild(list);
+    if (tracks.length > 500) {
+      const more = document.createElement('p'); more.className = 'hint';
+      more.textContent = 'Showing first 500 of ' + tracks.length + ' tracklets. Only assigned tracklets are included in formation calculations.';
+      formationAssignments.appendChild(more);
+    }
+  }
+  function setFormationStatus(message, error = false) {
+    formationStatus.textContent = message;
+    formationStatus.style.color = error ? 'var(--danger, #b42318)' : '';
+  }
+  async function ensureCalibrationFrameImage(index) {
+    const frame = window.splSampledFrames?.[index];
+    if (!frame) throw new Error('The selected calibration sample is unavailable.');
+    if (frame.image) return frame.image;
+    if (!localSourceReady() || videoObject !== lastVideoObjectUrl) {
+      throw new Error('Reload the original local video before capturing a calibration reference frame.');
+    }
+    video.pause();
+    await window.SoccerVideoAnalysisRunner.seekVideo(video, frame.sec);
+    const captured = await window.SoccerVideoAnalysisRunner.captureVideoFrame(video);
+    frame.image = captured.canvas.toDataURL('image/jpeg', 0.78);
+    frame.width = captured.width;
+    frame.height = captured.height;
+    if (Number(byId('pitchCalibrationFrame')?.value) === index &&
+        typeof window.updatePitchCalibrationPreview === 'function') {
+      window.updatePitchCalibrationPreview();
+    }
+    return frame.image;
+  }
+  async function prepareFormationReview() {
+    if (!lastResult || !lastPlan) throw new Error('Complete sequential analysis before preparing formation review.');
+    if (!localSourceReady() || videoObject !== lastVideoObjectUrl) {
+      throw new Error('Reload the original local video before preparing formation review.');
+    }
+    if (typeof window.populatePitchCalibrationFrames !== 'function') {
+      throw new Error('The existing pitch calibration tools are unavailable.');
+    }
+    await assignmentSaveChain.catch(() => {});
+    let store = null;
+    let data, assignmentRecord;
+    try {
+      store = await window.SoccerVideoAnalysisRunner.openLocalStore();
+      const blob = await window.SoccerVideoAnalysisRunner.exportRunData(store, lastResult, lastPlan);
+      data = JSON.parse(await blob.text());
+      lastAssignmentKey = formationAssignmentKey();
+      assignmentRecord = await store.get(lastAssignmentKey);
+    } finally { if (store) store.close(); }
+    if (!Array.isArray(data.observations) || data.observations.length < 2) {
+      throw new Error('At least two timestamped samples are required for pitch calibration and formation analysis.');
+    }
+    window.splSampledFrames = data.observations.map(observation => {
+      const width = Math.max(1, Number(observation.width) || 1);
+      const height = Math.max(1, Number(observation.height) || 1);
+      const detections = (observation.detections || []).map(detection => ({
+        ...detection,
+        box: {
+          xmin: detection.box.xmin / width * 100,
+          ymin: detection.box.ymin / height * 100,
+          xmax: detection.box.xmax / width * 100,
+          ymax: detection.box.ymax / height * 100
+        }
+      }));
+      return {
+        sec: observation.decodedTimestampUs / 1000000,
+        width, height, image: '',
+        detections,
+        detectionError: observation.sampleStatus !== 'inferred'
+      };
+    });
+    window.splDetectionCameraShifts = data.observations.map(observation => {
+      const shift = observation.cameraShift || {};
+      const accepted = shift.accepted === true && Number.isFinite(shift.dx) && Number.isFinite(shift.dy);
+      return {
+        dxPercent: accepted ? shift.dx * 100 : 0,
+        dyPercent: accepted ? shift.dy * 100 : 0,
+        accepted,
+        confidence: accepted && Number.isFinite(shift.confidence) ? shift.confidence : 0,
+        source: accepted ? 'runner-low-resolution-global-translation' : 'no-accepted-camera-shift'
+      };
+    });
+    const trackMap = new Map((data.metadata.tracklets || []).map(track => [track.id, {
+      ...track, role: 'person', observations: []
+    }]));
+    window.splSampledFrames.forEach((frame, frameIndex) => {
+      frame.detections.forEach(detection => {
+        const track = detection.trackletId ? trackMap.get(detection.trackletId) : null;
+        if (!track) return;
+        track.observations.push({
+          frameIndex,
+          timestampSeconds: frame.sec,
+          confidence: detection.score,
+          boxPercent: detection.box,
+          associationCost: detection.associationCost ?? null,
+          relativeCenterDistance: detection.relativeCenterDistance ?? null,
+          boxScaleRatio: detection.boxScaleRatio ?? null,
+          associationAmbiguous: detection.associationStatus === 'ambiguous_unassigned',
+          role: 'person'
+        });
+      });
+    });
+    window.splDetectionTracks = [...trackMap.values()];
+    const assignments = assignmentRecord?.assignments || {};
+    window.splTrackletTeams = { ...(assignments.teams || {}) };
+    window.splTrackletRoles = { ...(assignments.roles || {}) };
+    window.splTrackletCustomLabels = { ...(assignments.labels || {}) };
+    window.splTrackletAssignments = { ...(assignments.players || {}) };
+    window.splTrackletTeamSources = { ...(assignments.teamSources || {}) };
+    window.splDetectionComplete = true;
+    window.splBallTracklets = data.metadata.ballTracklets || [];
+    window.splBallPassCandidates = [];
+    window.splPitchCalibration = null;
+    window.splPitchCalibrationPoints = [];
+    lastFormationAnalysis = null;
+    downloadFormationReportButton.disabled = true;
+    const referenceIndex = Math.max(0, window.splSampledFrames.findIndex(frame => frame.detections.some(d => d.label === 'person')));
+    await ensureCalibrationFrameImage(referenceIndex);
+    window.populatePitchCalibrationFrames();
+    renderFormationAssignments();
+    formationPrepared = true;
+    analyzeFormationButton.disabled = true;
+    setFormationStatus('Prepared ' + window.splSampledFrames.length + ' sampled frames and ' + window.splDetectionTracks.length +
+      ' anonymous tracklets. Assign teams and goalkeeper roles below, then use the existing four-corner pitch calibration card. Accepted low-resolution global-translation estimates are applied; rotation, zoom, perspective, and residual camera motion are not corrected.');
+    const calibrationCard = byId('pitchCalibrationFrame')?.closest('.card');
+    calibrationCard?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  async function runFormationAnalysis() {
+    if (!formationPrepared) {
+      setFormationStatus('Prepare the full-match formation review first.', true);
+      return;
+    }
+    if (!window.splPitchCalibration) {
+      setFormationStatus('Select four pitch corners and save the calibration in the pitch calibration card first.', true);
+      byId('pitchCalibrationFrame')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    try {
+      await saveFormationAssignments();
+      if (typeof window.splAnalyzeVideoFormations !== 'function') throw new Error('The calibrated formation analyzer is unavailable.');
+      const analysis = window.splAnalyzeVideoFormations();
+      if (analysis?.error) throw new Error(analysis.error);
+      lastFormationAnalysis = analysis;
+      window.splFullMatchFormationAnalysis = analysis;
+      downloadFormationReportButton.disabled = false;
+      setFormationStatus('Formation review complete: ' + analysis.teamShapes.length + ' team/phase shape pattern(s) across ' +
+        analysis.frameCount + ' sampled frames. Possession phases: ' + analysis.confirmedFrames + ' confirmed, ' +
+        analysis.phaseEstimated + ' proximity-estimated, and the remainder unconfirmed. Review player coverage and geometric confidence below.');
+      byId('videoFormationResults')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (error) {
+      setFormationStatus('Formation analysis could not run: ' + (error?.message || error), true);
+    }
+  }
+
   async function run() {
     if (active) return;
     if (!localSourceReady()) {
@@ -249,6 +516,14 @@
     pauseButton.disabled = false;
     cancelButton.disabled = false;
     clearButton.disabled = true;
+    prepareFormationButton.disabled = true;
+    analyzeFormationButton.disabled = true;
+    downloadFormationReportButton.disabled = true;
+    formationPrepared = false;
+    lastFormationAnalysis = null;
+    window.splFullMatchFormationAnalysis = null;
+    formationAssignments.replaceChildren();
+    setFormationStatus('Sequential analysis is running. Formation review will be available when it completes.');
     pauseButton.textContent = 'Pause';
     results.replaceChildren();
     video.pause();
@@ -330,6 +605,8 @@
       lastResult = result;
       lastPlan = plan;
       lastVideoObjectUrl = videoObject;
+      prepareFormationButton.disabled = false;
+      formationStatus.textContent = 'Analysis complete. Prepare coach-assisted team and pitch review when ready.';
       renderResult(result);
       setStatus('Sequential analysis complete. ' + result.processedSamples + ' samples processed; ' +
         result.trackletCount + ' provisional tracklets. Results and checkpoints remain in this browser.');
@@ -357,6 +634,69 @@
   }
 
   runButton.addEventListener('click', run);
+  prepareFormationButton.addEventListener('click', async () => {
+    prepareFormationButton.disabled = true;
+    try { await prepareFormationReview(); }
+    catch (error) { setFormationStatus('Could not prepare formation review: ' + (error?.message || error), true); }
+    finally { prepareFormationButton.disabled = !lastResult || !localSourceReady() || videoObject !== lastVideoObjectUrl; }
+  });
+  analyzeFormationButton.addEventListener('click', runFormationAnalysis);
+  downloadFormationReportButton.addEventListener('click', () => {
+    if (!lastFormationAnalysis || !lastResult || !window.splPitchCalibration) return;
+    const report = {
+      format: 'soccer-performance-lab-coach-assisted-formation-report',
+      version: 1,
+      sourceFingerprint: lastResult.sourceFingerprint,
+      modelVersion: lastResult.modelVersion,
+      runtimeVersion: lastResult.runtimeVersion,
+      sampleIntervalSeconds: lastResult.sampleIntervalSeconds,
+      sampleStartSeconds: lastResult.sampleStartSeconds,
+      sampleEndSeconds: lastResult.sampleEndSeconds,
+      processedSamples: lastResult.processedSamples,
+      trackletCount: lastResult.trackletCount,
+      cameraMotionCompensation: 'low-resolution-global-translation-only-when-accepted',
+      cameraMotionStats: lastResult.cameraMotionStats || null,
+      possessionInterpretation: 'Ball-proximity is heuristic. Phases are confirmed only when repeated proximity meets the analyzer threshold; otherwise they remain unconfirmed.',
+      pitchCalibration: {
+        frameIndex: window.splPitchCalibration.frameIndex,
+        points: window.splPitchCalibration.points,
+        homography: window.splPitchCalibration.homography
+      },
+      teamAssignments: currentTeamAssignments(),
+      analysis: lastFormationAnalysis,
+      limitations: [
+        'Generic person and sports-ball detections are experimental and may miss or misclassify objects.',
+        'Tracklet IDs are anonymous and require coach review; team and goalkeeper labels are manually entered.',
+        'Only low-resolution global translation estimates are applied when accepted; rotation, zoom, perspective, and residual motion are not compensated. Prefer a fixed or mostly fixed camera.',
+        'Possession phase is estimated from ball proximity and may remain unconfirmed.',
+        'Formation is a geometric sample-based review aid, not a definitive tactical verdict.',
+        'No verified passes, shots, tackles, physical distance, speed, or player performance ratings are produced.'
+      ]
+    };
+    downloadBlob(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }), 'full-match-formation-report.json');
+    setFormationStatus('Coach-assisted formation report exported locally.');
+  });
+  const calibrationFrameSelect = byId('pitchCalibrationFrame');
+  calibrationFrameSelect?.addEventListener('change', async () => {
+    if (!formationPrepared) return;
+    try {
+      await ensureCalibrationFrameImage(Number(calibrationFrameSelect.value));
+      if (typeof window.updatePitchCalibrationPreview === 'function') window.updatePitchCalibrationPreview();
+    } catch (error) { setFormationStatus('Could not load calibration frame: ' + (error?.message || error), true); }
+  });
+  byId('savePitchCalibration')?.addEventListener('click', () => {
+    analyzeFormationButton.disabled = !window.splPitchCalibration;
+    lastFormationAnalysis = null;
+    window.splFullMatchFormationAnalysis = null;
+    downloadFormationReportButton.disabled = true;
+    if (window.splPitchCalibration) setFormationStatus('Pitch calibration saved. Assign the teams/roles, then run calibrated formation analysis.');
+  });
+  byId('clearPitchCalibration')?.addEventListener('click', () => {
+    analyzeFormationButton.disabled = true;
+    lastFormationAnalysis = null;
+    window.splFullMatchFormationAnalysis = null;
+    downloadFormationReportButton.disabled = true;
+  });
   pauseButton.addEventListener('click', () => {
     if (!active) return;
     if (paused) resumePausedWork();
@@ -371,11 +711,35 @@
     if (!window.confirm('Delete all locally stored sequential video detections, tracklets and checkpoints from this browser? This does not delete your original video file.')) return;
     clearButton.disabled = true;
     try {
+      await assignmentSaveChain.catch(() => {});
       await window.SoccerVideoAnalysisRunner.clearLocalStore();
       results.replaceChildren();
       lastResult = null;
       lastPlan = null;
       lastVideoObjectUrl = null;
+      lastAssignmentKey = null;
+      lastFormationAnalysis = null;
+      window.splFullMatchFormationAnalysis = null;
+      downloadFormationReportButton.disabled = true;
+      formationPrepared = false;
+      prepareFormationButton.disabled = true;
+      analyzeFormationButton.disabled = true;
+      formationAssignments.replaceChildren();
+      window.splSampledFrames = [];
+      window.splDetectionCameraShifts = [];
+      window.splDetectionTracks = [];
+      window.splTrackletTeams = {};
+      window.splTrackletRoles = {};
+      window.splTrackletCustomLabels = {};
+      window.splTrackletAssignments = {};
+      window.splTrackletTeamSources = {};
+      window.splBallTracklets = [];
+      window.splBallPassCandidates = [];
+      window.splPitchCalibration = null;
+      window.splPitchCalibrationPoints = [];
+      window.splDetectionComplete = false;
+      if (typeof window.populatePitchCalibrationFrames === 'function') window.populatePitchCalibrationFrames();
+      setFormationStatus('Local analysis and coach-entered formation assignments have been cleared.');
       setStatus('All local sequential analysis data and checkpoints have been cleared from this browser.');
     } catch (error) {
       setStatus('Could not clear local analysis data: ' + (error?.message || error), true);
