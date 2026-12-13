@@ -96,6 +96,112 @@
       if (store) store.close();
     }
   }
+  async function openTacticalReview() {
+    if (!lastResult || !lastPlan) return;
+    if (!localSourceReady() || videoObject !== lastVideoObjectUrl) {
+      setStatus('Reload the same local video before opening tactical review.', true);
+      return;
+    }
+    let store = null;
+    try {
+      setStatus('Preparing local sampled detections for manual tracklet review and pitch calibration…');
+      store = await window.SoccerVideoAnalysisRunner.openLocalStore();
+      const blob = await window.SoccerVideoAnalysisRunner.exportRunData(store, lastResult, lastPlan);
+      const payload = JSON.parse(await blob.text());
+      const observations = Array.isArray(payload.observations) ? payload.observations : [];
+      const metadata = payload.metadata || {};
+      const frames = observations.map((observation, frameIndex) => {
+        const width = Number(observation.width) || 0, height = Number(observation.height) || 0;
+        const detections = (observation.detections || []).map(detection => {
+          const box = detection.box && width > 0 && height > 0 ? {
+            xmin: detection.box.xmin / width * 100,
+            ymin: detection.box.ymin / height * 100,
+            xmax: detection.box.xmax / width * 100,
+            ymax: detection.box.ymax / height * 100
+          } : null;
+          return {
+            ...detection,
+            box,
+            trackletId: detection.label === 'person' ? detection.trackletId || null : detection.ballTrackletId || null
+          };
+        }).filter(detection => detection.box);
+        return {
+          frameIndex,
+          sec: Number(observation.decodedTimestampUs) / 1000000,
+          width, height,
+          sampleStatus: observation.sampleStatus,
+          detections
+        };
+      });
+      const trackMap = new Map((metadata.tracklets || []).map(track => [track.id, { ...track, role: 'person', observations: [] }]));
+      frames.forEach((frame, frameIndex) => {
+        frame.detections.forEach(detection => {
+          if (detection.label !== 'person' || !detection.trackletId || !trackMap.has(detection.trackletId)) return;
+          trackMap.get(detection.trackletId).observations.push({
+            frameIndex,
+            timestampSeconds: frame.sec,
+            boxPercent: detection.box,
+            confidence: detection.score,
+            role: 'person',
+            associationMethod: detection.associationStatus || 'unknown',
+            associationCost: detection.associationCost ?? null,
+            relativeCenterDistance: detection.relativeCenterDistance ?? null,
+            boxScaleRatio: detection.boxScaleRatio ?? null,
+            associationAmbiguous: detection.associationStatus === 'ambiguous_unassigned'
+          });
+        });
+      });
+      window.splSampledFrames = frames;
+      window.splDetectionTracks = [...trackMap.values()].map(track => {
+        track.observations.sort((a, b) => a.frameIndex - b.frameIndex);
+        const first = track.observations[0], last = track.observations[track.observations.length - 1];
+        return {
+          ...track,
+          firstSec: first?.timestampSeconds ?? track.firstTimestampSeconds,
+          lastSec: last?.timestampSeconds ?? track.lastTimestampSeconds,
+          firstFrameIndex: first?.frameIndex ?? null,
+          lastFrameIndex: last?.frameIndex ?? null,
+          lastBox: last?.boxPercent ?? null,
+          velocity: { x: (track.velocity?.x || 0) * 100, y: (track.velocity?.y || 0) * 100 }
+        };
+      });
+      window.splDetectionCameraShifts = observations.map(observation => {
+        const shift = observation.cameraShift || {};
+        return {
+          dxPercent: shift.accepted ? shift.dx * 100 : 0,
+          dyPercent: shift.accepted ? shift.dy * 100 : 0,
+          confidence: Number(shift.confidence) || 0,
+          accepted: shift.accepted === true,
+          cost: shift.cost ?? null
+        };
+      });
+      window.splTrackletRoles = Object.fromEntries(window.splDetectionTracks.map(track => [track.id, 'person']));
+      window.splTrackletTeams = {};
+      window.splTrackletTeamSources = {};
+      window.splTrackletAssignments = {};
+      window.splTrackletCustomLabels = {};
+      window.splPitchCalibrationPoints = [];
+      window.splPitchCalibration = null;
+      window.splBallTracklets = metadata.ballTracklets || [];
+      window.splDetectionComplete = true;
+      window.splRunnerVideoObjectUrl = lastVideoObjectUrl;
+      window.splRunnerSourceFingerprint = lastResult.sourceFingerprint;
+      if (typeof window.renderTrackletReview !== 'function' || typeof window.populatePitchCalibrationFrames !== 'function') {
+        throw new Error('The manual tracklet review and pitch calibration panels are unavailable on this page.');
+      }
+      window.renderTrackletReview();
+      window.populatePitchCalibrationFrames();
+      const review = document.getElementById('trackletReview');
+      if (review && typeof review.scrollIntoView === 'function') review.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setStatus('Loaded ' + frames.length + ' sampled frames and ' + window.splDetectionTracks.length +
+        ' anonymous person tracklets into manual review. Assign teams/players, then calibrate the pitch before using tactical outputs.');
+    } catch (error) {
+      setStatus('Could not prepare tactical review: ' + (error?.message || error), true);
+    } finally {
+      if (store) store.close();
+    }
+  }
+
   function renderResult(result) {
     results.replaceChildren();
     const rows = [
@@ -225,6 +331,12 @@
     detailedButton.textContent = 'Download detailed sampled detections';
     detailedButton.addEventListener('click', downloadDetailed);
     results.appendChild(detailedButton);
+    const tacticalButton = document.createElement('button');
+    tacticalButton.type = 'button';
+    tacticalButton.className = 'btn';
+    tacticalButton.textContent = 'Open manual tactical review and pitch calibration';
+    tacticalButton.addEventListener('click', openTacticalReview);
+    results.appendChild(tacticalButton);
   }
 
   async function run() {
