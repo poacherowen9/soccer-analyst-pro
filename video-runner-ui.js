@@ -109,7 +109,9 @@
       ['Timestamp-rejected samples', result.timestampRejectedSamples],
       ['Person detections', result.personDetections],
       ['Sports-ball detections', result.ballDetections],
-      ['Anonymous tracklets', result.trackletCount],
+      ['Anonymous person tracklets', result.trackletCount],
+      ['Anonymous ball tracklets', result.ballTrackletCount],
+      ['Ball tracking evidence', result.ballTrackingStatus === 'provisional_anonymous_screen_space_ball_tracklets' ? 'Provisional screen-space only, 1-second sampling' : 'Not attempted: sampling interval too wide'],
       ['Tracklet evidence', 'Provisional screen-space only'],
       ['Roster identity', 'Not established'],
       ['Physical distance / speed', 'Not available']
@@ -162,6 +164,45 @@
         const more = document.createElement('p');
         more.className = 'hint';
         more.textContent = 'Showing first 200 of ' + result.tracklets.length + ' tracklets. The summary JSON export contains all tracklets.';
+        results.appendChild(more);
+      }
+    }
+    if (Array.isArray(result.ballTracklets) && result.ballTracklets.length) {
+      const heading = document.createElement('h4');
+      heading.className = 'title';
+      heading.textContent = 'Provisional anonymous ball tracklets';
+      results.appendChild(heading);
+      const list = document.createElement('ul');
+      result.ballTracklets.slice(0, 100).forEach(track => {
+        const item = document.createElement('li');
+        const summary = document.createElement('span');
+        summary.textContent = track.id + ' • ' + track.observations + ' sampled ball observation(s) • ' +
+          Number(track.durationSeconds || 0).toFixed(1) + ' seconds observed • anonymous only ';
+        const reviewButton = document.createElement('button');
+        reviewButton.type = 'button';
+        reviewButton.className = 'btn';
+        reviewButton.textContent = 'View ball first appearance';
+        reviewButton.addEventListener('click', async () => {
+          if (!localSourceReady() || videoObject !== lastVideoObjectUrl) {
+            setStatus('Reload the original local video file before reviewing this ball tracklet.', true);
+            return;
+          }
+          try {
+            video.pause();
+            const timing = await window.SoccerVideoAnalysisRunner.seekVideo(video, track.firstTimestampSeconds);
+            setStatus('Showing ' + track.id + ' first ball appearance at ' + timing.actualTime.toFixed(3) + ' seconds. Review visually; this ID is not a verified ball path.');
+          } catch (error) {
+            setStatus('Could not seek to ball appearance: ' + (error?.message || error), true);
+          }
+        });
+        item.append(summary, reviewButton);
+        list.appendChild(item);
+      });
+      results.appendChild(list);
+      if (result.ballTracklets.length > 100) {
+        const more = document.createElement('p');
+        more.className = 'hint';
+        more.textContent = 'Showing first 100 of ' + result.ballTracklets.length + ' ball tracklets. The summary JSON export contains all ball tracklets.';
         results.appendChild(more);
       }
     }
@@ -252,7 +293,7 @@
         signal: controller.signal,
         modelVersion: 'onnx-community/rfdetr_nano-ONNX@eae21cee0687a91bcf9fa071605c48d7705d2d91',
         runtimeVersion: '@huggingface/transformers@3.8.1/' + (window.splDetectionDevice || 'wasm'),
-        runnerVersion: 2,
+        runnerVersion: 3,
         inferenceSettings: { threshold: 0.1, percentage: true, device: window.splDetectionDevice || 'wasm' },
         inferFrame: async frame => {
           const image = frame.canvas.toDataURL('image/jpeg', 0.82);
