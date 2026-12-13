@@ -72,6 +72,12 @@
       throw new TypeError('Invalid anonymous ball tracking state or frame');
     }
     const timestamp = input.timestampSeconds;
+    if (input.cameraShift !== undefined && (!input.cameraShift || typeof input.cameraShift !== 'object' || typeof input.cameraShift.accepted !== 'boolean')) {
+      throw new TypeError('Invalid camera motion estimate');
+    }
+    const cameraShift = input.cameraShift?.accepted ? { dx: input.cameraShift.dx, dy: input.cameraShift.dy } : { dx: 0, dy: 0 };
+    if (!Number.isFinite(cameraShift.dx) || !Number.isFinite(cameraShift.dy) ||
+        Math.abs(cameraShift.dx) > 0.25 || Math.abs(cameraShift.dy) > 0.25) throw new RangeError('Invalid normalized camera motion estimate');
     if (timestamp < 0 || (state.lastTimestampSeconds !== null && timestamp <= state.lastTimestampSeconds)) {
       throw new RangeError('Ball sample timestamps must be strictly increasing');
     }
@@ -120,7 +126,7 @@
       const geometry = active.map(track => candidates.map(item => {
         const dt = timestamp - track.lastTimestampSeconds;
         const previous = center(track.lastBox);
-        const predicted = { x: previous.x + track.velocity.x * dt, y: previous.y + track.velocity.y * dt };
+        const predicted = { x: previous.x + track.velocity.x * dt + cameraShift.dx, y: previous.y + track.velocity.y * dt + cameraShift.dy };
         const current = center(item.raw.box);
         const distance = Math.hypot(current.x - predicted.x, current.y - predicted.y);
         const relativeDistance = distance;
@@ -164,7 +170,7 @@
         }
         const previous = center(track.lastBox), next = center(item.raw.box);
         const dt = Math.max(0.001, timestamp - track.lastTimestampSeconds);
-        const measured = { x: (next.x - previous.x) / dt, y: (next.y - previous.y) / dt };
+        const measured = { x: (next.x - previous.x - cameraShift.dx) / dt, y: (next.y - previous.y - cameraShift.dy) / dt };
         track.velocity = { x: track.velocity.x * 0.5 + measured.x * 0.5, y: track.velocity.y * 0.5 + measured.y * 0.5 };
         track.lastBox = { ...item.raw.box };
         track.lastTimestampSeconds = timestamp;
