@@ -105,6 +105,18 @@ class SoccerTrackGsrCsvTests(unittest.TestCase):
         self.assertEqual(row["player_id"], "170959")
         self.assertEqual(row["jersey"], "12")
 
+    def test_legacy_flat_schema_uses_top_level_pitch_foot_point(self):
+        annotation = {
+            "image_id": 0, "track_id": 2, "player_id": "legacy-2",
+            "role": "player", "jersey_number": 8, "team_side": "left",
+            "x": 10.0, "y": -5.0, "bbox_pitch": [9.0, -6.0, 2.0, 2.0],
+        }
+        row = annotation_to_tracking_row(annotation, {})
+        self.assertEqual(row["team"], "home")
+        self.assertEqual(row["player_id"], "legacy-2")
+        self.assertEqual(row["x"], round((-5.0 + 34.0) / 68.0 * 100, 4))
+        self.assertEqual(row["y"], round((10.0 + 52.5) / 105.0 * 100, 4))
+
     def test_exports_ball_as_special_tracking_row(self):
         annotation = {
             "image_id": "3000001", "category_id": 3,
