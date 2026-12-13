@@ -2,7 +2,7 @@
 
 (function (root) {
   const FORMAT = 'soccer-performance-lab-anonymous-tracklets';
-  const VERSION = 3;
+  const VERSION = 4;
   const MAX_TRACKLETS = 50000;
   const MAX_ASSIGNMENT_TRACKS = 100;
 
@@ -48,6 +48,23 @@
       scalePenalty,
       cost: relativeDistance * 0.45 + (1 - overlap) * 0.35 + scalePenalty * 0.2
     };
+  }
+  function validAppearance(value) {
+    return Array.isArray(value) && value.length === 12 &&
+      value.every(item => Number.isFinite(item) && item >= 0 && item <= 1) &&
+      Math.abs(value.reduce((sum, item) => sum + item, 0) - 1) <= 0.001;
+  }
+  function appearanceDistance(a, b) {
+    if (!validAppearance(a) || !validAppearance(b)) return null;
+    const coefficient = a.reduce((sum, value, index) => sum + Math.sqrt(value * b[index]), 0);
+    return Math.sqrt(Math.max(0, 1 - Math.min(1, coefficient)));
+  }
+  function blendAppearance(previous, current) {
+    if (!validAppearance(current)) return validAppearance(previous) ? previous.slice() : null;
+    if (!validAppearance(previous)) return current.slice();
+    const blended = previous.map((value, index) => value * 0.8 + current[index] * 0.2);
+    const total = blended.reduce((sum, value) => sum + value, 0);
+    return total > 0 ? blended.map(value => value / total) : current.slice();
   }
   function motionConsistency(track, detectedBox, timestamp) {
     const velocity = track.velocity || { x: 0, y: 0 };
@@ -143,7 +160,8 @@
           !Number.isFinite(track.firstTimestampSeconds) || !Number.isFinite(track.lastTimestampSeconds) ||
           track.lastTimestampSeconds < track.firstTimestampSeconds ||
           !Number.isSafeInteger(track.observations) || track.observations < 1 ||
-          !track.velocity || !Number.isFinite(track.velocity.x) || !Number.isFinite(track.velocity.y)) {
+          !track.velocity || !Number.isFinite(track.velocity.x) || !Number.isFinite(track.velocity.y) ||
+          (track.appearance !== undefined && track.appearance !== null && !validAppearance(track.appearance))) {
         throw new TypeError('Invalid tracklet record');
       }
       ids.add(track.id);
@@ -174,6 +192,7 @@
           !Number.isFinite(track.firstTimestampSeconds) || !Number.isFinite(track.lastTimestampSeconds) ||
           !track.velocity || !Number.isFinite(track.velocity.x) || !Number.isFinite(track.velocity.y) ||
           !Number.isSafeInteger(track.observations) || track.observations < 1 ||
+          (track.appearance !== undefined && track.appearance !== null && !validAppearance(track.appearance)) ||
           (state.lastTimestampSeconds !== null && track.lastTimestampSeconds > state.lastTimestampSeconds)) {
         throw new TypeError('Invalid active tracklet runtime record');
       }
@@ -217,13 +236,14 @@
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { raw, index, valid: false, reason: 'not_object' };
       const label = String(raw.label || raw.class || '').toLowerCase();
       if (label !== 'person') return { raw: { ...raw }, index, valid: false, reason: 'not_person' };
-      if (!validBox(raw.box) || !Number.isFinite(raw.score) || raw.score < 0 || raw.score > 1) {
+      if (!validBox(raw.box) || !Number.isFinite(raw.score) || raw.score < 0 || raw.score > 1 ||
+          (raw.appearance !== undefined && raw.appearance !== null && !validAppearance(raw.appearance))) {
         return { raw: { ...raw }, index, valid: false, reason: 'invalid_detection' };
       }
       if (raw.score < settings.minConfidence) {
         return { raw: { ...raw, associationStatus: 'low_confidence_unassigned' }, index, valid: false, reason: 'low_confidence' };
       }
-      return { raw: { ...raw, box: { ...raw.box } }, index, valid: true, high: raw.score >= settings.startConfidence, reason: null };
+      return { raw: { ...raw, box: { ...raw.box }, ...(validAppearance(raw.appearance) ? { appearance: raw.appearance.slice() } : {}) }, index, valid: true, high: raw.score >= settings.startConfidence, reason: null };
     });
 
     const expired = state.active.filter(track => timestamp - track.lastTimestampSeconds > settings.maxGapSeconds);
@@ -263,7 +283,8 @@
       const motionRows = availableTracks.map(track => candidates.map(item => motionConsistency(track, item.raw.box, timestamp)));
       const costs = availableTracks.map((track, row) => candidates.map((item, col) => {
         const g = geometryRows[row][col];
-        return g.plausible ? g.cost + motionRows[row][col].penalty : 1e6;
+        const appearancePenalty = appearanceDistance(track.appearance, item.raw.appearance);
+        return g.plausible ? g.cost + motionRows[row][col].penalty + (appearancePenalty === null ? 0 : appearancePenalty * 0.14) : 1e6;
       }));
       const assignment = minimumCostAssignment(costs, settings.unmatchedCost);
       const ambiguousTrackIds = new Set(), ambiguousDetectionIndices = new Set();
@@ -310,6 +331,7 @@
           y: track.velocity.y * 0.55 + measured.y * 0.45
         };
         track.lastBox = { ...item.raw.box };
+        track.appearance = blendAppearance(track.appearance, item.raw.appearance);
         track.lastTimestampSeconds = timestamp;
         track.observations++;
         item.raw.trackletId = track.id;
@@ -339,6 +361,7 @@
           firstBox: { ...item.raw.box },
           lastBox: { ...item.raw.box },
           velocity: { x: 0, y: 0 },
+          ...(validAppearance(item.raw.appearance) ? { appearance: item.raw.appearance.slice() } : {}),
           observations: 1
         });
         item.raw.trackletId = id;
@@ -377,7 +400,7 @@
       performanceRatingAvailable: false
     }));
   }
-  const api = { FORMAT, VERSION, MAX_TRACKLETS, MAX_ASSIGNMENT_TRACKS, createState, restoreState, updateState, finalize, intersectionOverUnion: iou, minimumCostAssignment };
+  const api = { FORMAT, VERSION, MAX_TRACKLETS, MAX_ASSIGNMENT_TRACKS, createState, restoreState, updateState, finalize, intersectionOverUnion: iou, minimumCostAssignment, validAppearance, appearanceDistance };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SoccerVideoAnonymousTracklets = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
