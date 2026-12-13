@@ -18,7 +18,6 @@
   let active = false;
   let lastResult = null;
   let lastPlan = null;
-  let lastFile = null;
   let lastVideoObjectUrl = null;
 
   function setStatus(message, error = false) {
@@ -268,7 +267,6 @@
       });
       lastResult = result;
       lastPlan = plan;
-      lastFile = file;
       lastVideoObjectUrl = videoObject;
       renderResult(result);
       setStatus('Sequential analysis complete. ' + result.processedSamples + ' samples processed; ' +
@@ -313,7 +311,6 @@
       results.replaceChildren();
       lastResult = null;
       lastPlan = null;
-      lastFile = null;
       lastVideoObjectUrl = null;
       setStatus('All local sequential analysis data and checkpoints have been cleared from this browser.');
     } catch (error) {
