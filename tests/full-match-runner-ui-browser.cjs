@@ -109,6 +109,8 @@ const { chromium } = require('playwright');
     assert.match(reportHtml, /Timestamp-rejected samples/);
     assert.match(reportHtml, /Timestamp acceptance tolerance/);
     assert.match(reportHtml, /Tracklet evidence grades/);
+    assert.match(reportHtml, /Tracklets with review flags/);
+    assert.match(reportHtml, /Most common tracklet review flags/);
     assert.match(reportHtml, /limited evidence/);
     assert.match(reportHtml, /review recommended/);
     assert.match(reportHtml, /caption>Sampled video processing metrics/);
