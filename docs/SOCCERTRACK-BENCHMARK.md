@@ -347,7 +347,7 @@ References:
 
 ## Optional GSR-to-tactical-analyzer export
 
-MOT ground truth validates image-space detection and identity association. Separately, the GSR annotations contain pitch-space player positions, stable player IDs, jersey numbers, roles and team-side labels. The new `scripts/export_soccertrack_gsr_csv.py` streams the actual released COCO-style GSR JSON with `ijson` and exports a compact CSV accepted by the website's **tracking-data CSV import**. It uses `bbox_pitch.x_bottom_middle/y_bottom_middle` (not `bbox_image`) and maps the 105m × 68m centre-origin pitch coordinates into the website's portrait pitch coordinate system.
+MOT ground truth validates image-space detection and identity association. Separately, the GSR annotations contain pitch-space player positions, stable player IDs, jersey numbers, roles and team-side labels. The new `scripts/export_soccertrack_gsr_csv.py` streams the actual released COCO-style GSR JSON with `ijson` and exports a compact CSV accepted by the website's **tracking-data CSV import**. It uses `bbox_pitch.x_bottom_middle/y_bottom_middle` (not `bbox_image`) and maps the 105m × 68m centre-origin pitch coordinates into the website's portrait pitch coordinate system as normalized 0..1 values.
 
 Example for one first-half GSR file:
 
@@ -361,7 +361,7 @@ python scripts/export_soccertrack_gsr_csv.py \
   --fps 25 --stride-frames 5 --max-seconds 30 --left-team home
 ```
 
-The output can be imported into the live website's tracking-data analyzer. The exporter omits out-of-pitch positions because the website importer clips normalized coordinates to the pitch boundary. It labels the released GSR `attributes.team=left` (or documented `team_side=left`) as home and right as away by default; use `--left-team away` to swap them so the website treats the desired side as "our team". The UI's attacking-direction selector remains available. Player/goalkeeper positions and ball positions are exported when present; referees and non-pitch annotations are excluded. Possession labels are not invented. If ball annotations are present, the website may produce its separately marked cautious nearest-player estimates.
+The output can be imported into the live website's tracking-data analyzer. The exporter emits normalized 0..1 coordinates so the website importer scales them consistently, and omits out-of-pitch positions because the importer clips normalized coordinates to the pitch boundary. It labels the released GSR `attributes.team=left` (or documented `team_side=left`) as home and right as away by default; use `--left-team away` to swap them so the website treats the desired side as "our team". The UI's attacking-direction selector remains available. Player/goalkeeper positions and ball positions are exported when present; referees and non-pitch annotations are excluded. Possession labels are not invented. If ball annotations are present, the website may produce its separately marked cautious nearest-player estimates.
 
 This is a **tactical-analysis reference export**, not a detector output and not an image-space MOT score. The GSR release has documented schema divergences: COCO object layout, string/prefixed image IDs, nested attributes, and a degenerate left/middle/right pitch triplet. The exporter handles the documented released fields and streams the multi-gigabyte annotation file rather than loading it all into memory. It downloads only the requested half to avoid the second large JSON file.
 
