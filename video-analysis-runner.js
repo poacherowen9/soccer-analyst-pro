@@ -190,7 +190,7 @@
       video, file, plan, inferFrame, store, signal,
       onProgress = () => {}, isPaused = () => false, waitWhilePaused = async () => {},
       captureFrame = captureVideoFrame, canvasFactory, cryptoProvider = root.crypto,
-      modelVersion, runtimeVersion, inferenceSettings = {}, runnerVersion = 1,
+      modelVersion, runtimeVersion, inferenceSettings = {}, trackingOptions = {}, runnerVersion = 1,
       timeoutMs = DEFAULT_TIMEOUT_MS, timestampToleranceUs = 250000
     } = options;
     if (!video || typeof video.addEventListener !== 'function') throw new TypeError('A browser video element is required');
@@ -199,9 +199,11 @@
     if (!file || typeof file.slice !== 'function') throw new TypeError('A local Blob or File is required');
     if (typeof inferFrame !== 'function') throw new TypeError('A local inference adapter is required');
     if (!store || typeof store.get !== 'function' || typeof store.put !== 'function') throw new TypeError('A local checkpoint store is required');
-    if (!modelVersion || typeof modelVersion !== 'string' || !runtimeVersion || typeof runtimeVersion !== 'string') {
+    if (!modelVersion || typeof modelVersion !== 'string' || modelVersion.length > 256 ||
+        !runtimeVersion || typeof runtimeVersion !== 'string' || runtimeVersion.length > 256) {
       throw new TypeError('Pinned modelVersion and runtimeVersion strings are required');
     }
+    if (!Number.isSafeInteger(runnerVersion) || runnerVersion < 1) throw new RangeError('runnerVersion must be a positive integer');
     if (!Number.isFinite(video.duration) || video.duration <= 0 ||
         Math.abs(video.duration - plan.durationUs / 1000000) > 0.25) {
       throw new Error('Loaded video duration does not match the sample plan');
@@ -213,7 +215,7 @@
     throwIfAborted(signal);
 
     const sourceFingerprint = await fingerprint.fingerprintSource(file, { signal });
-    const settings = { runnerVersion, modelVersion, runtimeVersion, inferenceSettings, timestampToleranceUs, plan };
+    const settings = { runnerVersion, modelVersion, runtimeVersion, trackingVersion: tracking.VERSION, trackingOptions, inferenceSettings, timestampToleranceUs, plan };
     const settingsSignature = await sha256Text(stable(settings), cryptoProvider);
     const planSignature = checkpoint.planSignature(plan.checkpointPlan);
     const checkpointKey = 'checkpoint:' + makeKey(sourceFingerprint, settingsSignature, planSignature, 'all');
@@ -399,7 +401,7 @@
           trackingState = tracking.updateState(trackingState, {
             timestampSeconds: observation.decodedTimestampUs / 1000000,
             detections: normalized
-          }).state;
+          }, trackingOptions).state;
         }
       }
     }
