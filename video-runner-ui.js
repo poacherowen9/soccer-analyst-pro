@@ -185,13 +185,13 @@
         escapeReportText(formationShapes.length) +
         ' team/phase shape pattern(s). These are sample-based geometric observations, not a definitive tactical verdict.</p>' +
         '<p>Possession evidence: explicit labels ' + escapeReportText(formation.explicitFrames ?? 0) + ', repeated proximity-estimated phase samples ' + escapeReportText(formation.phaseEstimated ?? 0) + ', isolated estimates ' + escapeReportText(formation.singleEstimateFrames ?? 0) + ', contested samples ' + escapeReportText(formation.contestedFrames ?? 0) + ', and otherwise unconfirmed samples ' + escapeReportText(formation.unconfirmedFrames ?? 0) + '.</p>' +
-        (formationRows ? '<table><caption>Coach-reviewed sample-based formation evidence</caption><thead><tr><th scope="col">Team</th><th scope="col">Possession phase</th><th scope="col">Estimated shape</th><th scope="col">Shape samples / eligible</th><th scope="col">Sample share</th><th scope="col">Geometry confidence</th><th scope="col">Evidence grades</th><th scope="col">Consistent / sustained runs</th></tr></thead><tbody>' + formationRows + '</tbody></table>' : '<p>No valid 11-player shape patterns were recorded.</p>')
+        (formationRows ? '<div class="table-wrap"><table class="formation-table"><caption>Coach-reviewed sample-based formation evidence</caption><thead><tr><th scope="col">Team</th><th scope="col">Possession phase</th><th scope="col">Estimated shape</th><th scope="col">Shape samples / eligible</th><th scope="col">Sample share</th><th scope="col">Geometry confidence</th><th scope="col">Evidence grades</th><th scope="col">Consistent / sustained runs</th></tr></thead><tbody>' + formationRows + '</tbody></table></div>' : '<p>No valid 11-player shape patterns were recorded.</p>')
       : '<h2>Formation review</h2><p>Not completed. Run the coach-assisted formation review and calibrate the pitch to add this section.</p>';
     const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Full-match sampled analysis report</title>' +
       '<style>body{font:16px/1.5 system-ui,sans-serif;max-width:900px;margin:40px auto;padding:0 20px;color:#17212b}' +
       'h1,h2{line-height:1.2}table{border-collapse:collapse;width:100%;margin:20px 0}th,td{text-align:left;padding:10px;border-bottom:1px solid #d8dee5}' +
-      'th{width:42%;background:#f5f7f9}.notice{padding:14px;background:#f5f7f9;border-left:4px solid #64748b}' +
+      'th{background:#f5f7f9}th[scope="row"]{width:42%}.table-wrap{max-width:100%;overflow-x:auto}.formation-table{min-width:760px}.notice{padding:14px;background:#f5f7f9;border-left:4px solid #64748b}' +
       'small{color:#52606d}</style></head><body><h1>Full-match sampled analysis report</h1>' +
       '<p><small>Generated ' + escapeReportText(new Date().toLocaleString()) +
       ' • Browser-local analysis • Experimental sampled evidence</small></p>' +
