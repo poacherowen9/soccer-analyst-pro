@@ -451,7 +451,9 @@ const { chromium } = require('playwright');
     } catch (error) {
       const diagnostics = await page.evaluate(() => ({
         output: document.getElementById('videoFormationResults')?.textContent || '',
-        status: document.getElementById('pitchCalibrationStatus')?.textContent || ''
+        status: document.getElementById('pitchCalibrationStatus')?.textContent || '',
+        formationStatus: document.getElementById('fullMatchFormationStatus')?.textContent || '',
+        buttonDisabled: document.getElementById('analyzeFullMatchFormations')?.disabled
       }));
       throw new Error('Formation analysis did not produce the expected shape: ' + JSON.stringify(diagnostics) + ' | page errors: ' + pageErrors.join(' ; ') + ' | ' + error.message);
     }
