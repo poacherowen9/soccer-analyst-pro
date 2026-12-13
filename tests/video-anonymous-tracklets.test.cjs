@@ -146,6 +146,8 @@ assert.equal(appearanceMatched.detections[0].trackletId, 'T1',
   'shirt appearance should help preserve a track when two players pass close together');
 assert.equal(appearanceMatched.detections[1].trackletId, 'T2',
   'appearance-assisted association should preserve the second nearby track');
+assert.equal(appearanceMatched.state.stats.appearanceAssistedMatches, 2);
+assert.equal(appearanceMatched.detections[0].associationCue, 'geometry_motion_and_upper_body_colour');
 assert.ok(tracker.appearanceDistance(redAppearance, blueAppearance) > 0.9);
 const malformedAppearance = tracker.updateState(tracker.createState(), {
   timestampSeconds: 0,
