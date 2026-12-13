@@ -33,7 +33,7 @@ class SoccerTrackColabNotebookTests(unittest.TestCase):
         self.assertIn("Stopping rather than using an unpaired panorama video.", self.code)
 
     def test_notebook_does_not_upload_dataset_assets_to_repository(self):
-        self.assertIn("Nothing was uploaded to GitHub", self.code)
+        self.assertIn("nothing was uploaded to GitHub", self.code)
         self.assertNotIn("git push", self.code.lower())
 
 
