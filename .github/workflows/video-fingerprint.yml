@@ -1,0 +1,21 @@
+name: Video fingerprint validation
+on:
+  push:
+    branches: [work/stage1b-canonical-fingerprint]
+permissions:
+  contents: read
+jobs:
+  fingerprint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate fingerprint source and tests
+        run: |
+          node --check video-fingerprint.js
+          node --check tests/video-fingerprint.test.cjs
+      - name: Run canonical fingerprint tests
+        run: node tests/video-fingerprint.test.cjs

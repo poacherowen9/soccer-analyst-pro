@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, release/full-match-video-analysis]
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,7 +37,7 @@ jobs:
         run: node tests/player-performance.test.cjs
       - name: Run checkpoint validation tests
         run: node tests/video-checkpoint.test.cjs
-      - name: Run source fingerprint tests
+      - name: Run source fingerprint v2 tests
         run: node tests/video-fingerprint.test.cjs
       - name: Run offline Python evaluator tests
         run: python3 -m unittest discover -s tests -p 'test_evaluate_video_tracking.py'
