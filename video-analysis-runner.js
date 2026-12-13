@@ -102,7 +102,7 @@
     }
     if (typeof video.requestVideoFrameCallback === 'function') {
       const actualTime = await new Promise((resolve, reject) => {
-        let callbackId = null, timer, seeked = false, pendingMediaTime = null;
+        let callbackId = null, callbackPending = false, timer, seeked = false, pendingMediaTime = null;
         const cleanup = () => {
           clearTimeout(timer);
           video.removeEventListener('seeked', onSeeked);
@@ -124,9 +124,12 @@
           }
         };
         const requestFrame = () => {
+          if (callbackPending) return;
+          callbackPending = true;
           try {
             callbackId = video.requestVideoFrameCallback((_now, metadata) => {
               callbackId = null;
+              callbackPending = false;
               const mediaTime = Number(metadata && metadata.mediaTime);
               if (!Number.isFinite(mediaTime) || mediaTime < 0) {
                 requestFrame();
@@ -145,7 +148,8 @@
         if (signal) signal.addEventListener('abort', onAbort, { once: true });
         timer = setTimeout(() => { cleanup(); reject(new Error('Timed out waiting for a presented video frame')); }, timeoutMs);
         requestFrame();
-        video.currentTime = target;
+        try { video.currentTime = target; }
+        catch (error) { cleanup(); reject(error); }
       });
       throwIfAborted(signal);
       return { requestedTime: timestampSeconds, actualTime, timestampSource: 'request-video-frame-callback' };
