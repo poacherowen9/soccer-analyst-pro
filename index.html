@@ -279,6 +279,91 @@ a:hover{color:#2457c9}
 @media(max-width:1050px){.dashboard-launch-grid{grid-template-columns:1fr}.dashboard-launch{padding:13px}.launch-icon{flex-basis:38px;height:38px}}
 @media(max-width:560px){.dashboard-section-label{font-size:8px}.dashboard-launch{gap:10px}.launch-copy small{font-size:9px}}
 
+
+/* SOCCER PERFORMANCE LAB — complete visual system refresh */
+:root{
+ --navy:#101b2d;--blue:#246bce;--green:#1b9a70;--bg:#f3f5f7;--ink:#172333;
+ --muted:#687789;--line:#e1e6eb;--soft:#f7f9fb;--surface:#fff;
+ --accent:#a7e36b;--shadow:0 8px 28px rgba(22,37,56,.055);
+}
+html{scroll-behavior:smooth}
+body{background:#f3f5f7;color:#172333;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.01em}
+.app{grid-template-columns:252px minmax(0,1fr);background:#f3f5f7}
+.side{background:#101b2d;padding:25px 16px 18px;gap:27px;border-right:1px solid #26354a;box-shadow:8px 0 30px rgba(14,27,45,.045)}
+.brand{padding:0 8px 18px;border-bottom:1px solid rgba(255,255,255,.09);gap:12px}
+.logo{width:42px;height:42px;border-radius:12px;background:#a7e36b;color:#142337;font-size:20px;box-shadow:0 5px 16px rgba(167,227,107,.16)}
+.brand b{font-size:11px;letter-spacing:.095em;font-weight:850;line-height:1.45}
+.brand small{font-size:9px;letter-spacing:.1em;color:#91a1b6;margin-top:3px}
+.group{gap:5px}
+.label{padding:4px 11px 7px;color:#75869c;font-size:9px;font-weight:800;letter-spacing:.16em}
+.nav{position:relative;display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border-radius:9px;color:#b6c2d1;font-size:12px;font-weight:620;letter-spacing:0;transition:background .18s,color .18s,transform .18s}
+.nav:hover{background:rgba(255,255,255,.07);color:#fff;transform:translateX(2px)}
+.nav.active{background:#23364d;color:#fff;box-shadow:inset 3px 0 #a7e36b}
+.foot{font-size:9px;line-height:1.65;color:#7f90a6;border-color:rgba(255,255,255,.1);padding:16px 9px 5px;letter-spacing:.035em}
+.main{min-width:0}
+.top{height:72px;padding:0 clamp(20px,3vw,42px);background:rgba(255,255,255,.94);border-bottom:1px solid #e5e9ee;box-shadow:0 3px 14px rgba(20,36,55,.025);backdrop-filter:blur(12px)}
+.top h1{font-size:14px;font-weight:750;letter-spacing:-.025em;color:#243449}
+.status{background:#eef7e8;color:#397a37;border:1px solid #dcebd2;padding:7px 11px;font-size:10px;letter-spacing:.02em}
+.content{max-width:1580px;padding:34px clamp(20px,3vw,44px) 54px}
+.head{align-items:center;margin-bottom:24px}
+.head h2{font-size:27px;line-height:1.15;letter-spacing:-.045em;font-weight:780;color:#142337;margin-bottom:7px}
+.muted{color:#738093}
+.head .muted{font-size:12px}
+.btn{border:1px solid #dce3e9;background:#fff;border-radius:8px;padding:10px 14px;color:#344357;font-size:11px;font-weight:700;box-shadow:0 1px 2px rgba(18,34,52,.025);transition:all .18s}
+.btn:hover{border-color:#aab9c8;background:#f8fafb;transform:translateY(-1px);box-shadow:0 4px 12px rgba(18,34,52,.07)}
+.btn.primary{background:#172b42;border-color:#172b42;color:#fff;box-shadow:0 4px 12px rgba(23,43,66,.13)}
+.btn.primary:hover{background:#24415f;border-color:#24415f}
+.btn.danger{color:#b83e4b}
+.card{background:#fff;border:1px solid #e3e8ed;border-radius:13px;padding:20px;box-shadow:var(--shadow);margin-bottom:15px}
+.card h3,.card .title{font-size:13px;font-weight:760;letter-spacing:-.02em;color:#23344a}
+.grid{gap:15px}
+.grid.stats{gap:13px}
+.stats .card{position:relative;overflow:hidden;min-height:125px;padding:19px 20px}
+.stats .card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:#a7e36b}
+.statlabel{font-size:9px;letter-spacing:.12em;font-weight:800;color:#8390a0}
+.value{font-size:31px;font-weight:780;letter-spacing:-.055em;color:#172b42;margin:7px 0 2px}
+.stats .muted{font-size:10px}
+.empty{color:#8a96a5;font-size:11px;padding:12px 0}
+.field{gap:7px}
+.field label{font-size:9px;letter-spacing:.1em;color:#65758a;font-weight:800}
+input:not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid #dce3e9;border-radius:8px;padding:11px 12px;background:#fff;color:#1c2c40;outline:none;transition:border .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:#6e9bd0!important;box-shadow:0 0 0 3px rgba(65,126,194,.12);outline:none}
+.notice{background:#f0f5fa;border:1px solid #dce6ef;border-left:3px solid #6d9ac7;border-radius:9px;padding:13px 15px;color:#52677d;font-size:11px;line-height:1.65;margin-bottom:16px}
+table{border-collapse:separate;border-spacing:0;border:1px solid #e4e9ee;border-radius:9px;overflow:hidden;background:#fff}
+th{background:#f5f7f9;color:#617186;font-size:9px;letter-spacing:.08em;text-transform:uppercase;font-weight:800}
+th,td{border:0;border-bottom:1px solid #e9edf1;padding:11px 12px}
+tr:last-child td{border-bottom:0}
+td{font-size:11px;color:#344357}
+details.card{padding:15px 18px}
+details summary{font-size:11px;color:#34465b}
+.page#page-home>.head{padding:27px 29px;background:#172b42;border:1px solid #263d56;border-radius:14px;color:#fff;min-height:125px;align-items:center;position:relative;overflow:hidden;box-shadow:0 12px 28px rgba(17,36,58,.12)}
+.page#page-home>.head:after{content:"";position:absolute;width:260px;height:260px;border:1px solid rgba(167,227,107,.16);border-radius:50%;right:9%;top:-170px;box-shadow:0 0 0 28px rgba(167,227,107,.025),0 0 0 58px rgba(167,227,107,.02)}
+.page#page-home>.head h2{color:#fff;font-size:25px}
+.page#page-home>.head .muted{color:#b5c4d4}
+.page#page-home>.head .actions{position:relative;z-index:1}
+.page#page-home>.head .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff}
+.page#page-home>.head .btn.primary{background:#a7e36b;border-color:#a7e36b;color:#172b42}
+.dashboard-launch-grid{gap:13px;margin:0 0 27px}
+.dashboard-launch{background:#fff;border:1px solid #e1e7ec;border-radius:12px;padding:17px 16px;min-height:100px;box-shadow:0 4px 16px rgba(20,37,57,.035);transition:transform .18s,border-color .18s,box-shadow .18s}
+.dashboard-launch:hover{transform:translateY(-3px);border-color:#b7c9d8;box-shadow:0 12px 24px rgba(20,37,57,.08)}
+.launch-icon{background:#edf3fa;color:#2c659f;border-radius:10px;width:40px;height:40px;flex-basis:40px;font-size:16px}
+.launch-icon.green{background:#edf7ef;color:#398354}
+.launch-icon.amber{background:#fbf4e8;color:#a87932}
+.launch-copy b{font-size:12px;color:#203249;font-weight:780}
+.launch-copy small{font-size:10px;line-height:1.5;color:#7c8998}
+.launch-arrow{color:#91a0ae;font-size:16px}
+.dashboard-section-label{margin:0 0 13px;color:#8995a3;font-size:9px;letter-spacing:.15em;font-weight:850}
+.dashboard-section-label span:last-child{color:#9aa5b1}
+.page#page-home .grid.two{margin-top:2px}
+.page#page-home .grid.two>.card{min-height:170px}
+.page#page-home>.card{margin-top:17px}
+.progress,.coverage{background:#edf1f4;border-radius:20px;overflow:hidden}
+.progress span,.coverage span{background:#83bd5d;border-radius:20px}
+.video{border-radius:10px;background:#101b2d}
+@media(max-width:1050px){.app{grid-template-columns:230px minmax(0,1fr)}.content{padding:25px 22px 40px}}
+@media(max-width:850px){.app{grid-template-columns:minmax(0,1fr)}.side{padding:18px 15px;gap:15px}.brand{padding-bottom:13px}.content{padding:20px 17px 36px}.top{height:64px}.page#page-home>.head{padding:22px}.page#page-home>.head h2{font-size:23px}}
+@media(max-width:560px){.content{padding:15px 12px 28px}.top{padding:0 13px}.head{align-items:flex-start;flex-direction:column}.head h2{font-size:23px}.page#page-home>.head{flex-direction:column;align-items:flex-start;gap:14px}.page#page-home>.head .actions{width:100%}.page#page-home>.head .actions .btn{flex:1}.card{padding:15px;border-radius:11px}.stats .card{min-height:110px;padding:15px}.value{font-size:26px}.dashboard-launch{padding:13px;min-height:88px}.status{font-size:9px}}
+
 </style></head><body><div class="app">
 <aside class="side" id="side"><div class="brand"><div class="logo">S</div><div><b>SOCCER PERFORMANCE LAB</b><small>ANALYSIS • DEVELOPMENT • RECRUITING</small></div></div>
 <div class="group"><div class="label">Overview</div><button class="nav active" data-page="home">▦ &nbsp;Dashboard</button></div>
