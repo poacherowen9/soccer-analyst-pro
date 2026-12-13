@@ -82,11 +82,11 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
             root = Path(directory)
             info = root / "seqinfo.ini"
             info.write_text(
-                "[Sequence]\\nframeRate=25\\nseqLength=20\\nimWidth=100\\nimHeight=50\\n",
+                "[Sequence]\nframeRate=25\nseqLength=20\nimWidth=100\nimHeight=50\n",
                 encoding="utf-8",
             )
             gt = root / "gt.txt"
-            gt.write_text("5,1,10,10,10,10,1,1,1\\n", encoding="utf-8")
+            gt.write_text("5,1,10,10,10,10,1,1,1\n", encoding="utf-8")
             result = convert(gt, info, start_frame=5, end_frame=5, stride=1,
                              frame_index_base=0)
             self.assertEqual(result["frames"][0]["sourceFrame"], 5)
@@ -98,13 +98,13 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
             root = Path(directory)
             info = root / "seqinfo.ini"
             info.write_text(
-                "[Sequence]\\nframeRate=25\\nseqLength=5\\nimWidth=100\\nimHeight=50\\n",
+                "[Sequence]\nframeRate=25\nseqLength=5\nimWidth=100\nimHeight=50\n",
                 encoding="utf-8",
             )
             gt = root / "gt.txt"
             gt.write_text(
-                "1,7,10,10,10,20,1,1,1\\n"
-                "1,99,30,10,10,20,0,1,0.2\\n",
+                "1,7,10,10,10,20,1,1,1\n"
+                "1,99,30,10,10,20,0,1,0.2\n",
                 encoding="utf-8",
             )
             result = convert(gt, info, start_frame=1, end_frame=1, stride=1)
