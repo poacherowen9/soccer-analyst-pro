@@ -232,6 +232,14 @@ const { chromium } = require('playwright');
         ]
       });
       const fragmentedFlags = flagsFor(fragmented);
+      const highCost = summarize({
+        id: 'QUALITY-3', role: 'player',
+        observations: [
+          observation(0, 0, 0.7),
+          observation(1, 1, 0.8),
+          observation(2, 2, 0.6)
+        ]
+      });
       const single = summarize({
         id: 'QUALITY-2', role: 'player',
         observations: [observation(0, 12)]
@@ -246,6 +254,11 @@ const { chromium } = require('playwright');
           associationEvidenceCount: fragmented.associationEvidenceCount,
           evidenceGrade: fragmented.evidenceGrade,
           flags: fragmentedFlags
+        },
+        highCost: {
+          evidenceGrade: highCost.evidenceGrade,
+          meanAssociationCost: highCost.meanAssociationCost,
+          flags: flagsFor(highCost)
         },
         single: {
           observationCount: single.observationCount,
@@ -264,6 +277,9 @@ const { chromium } = require('playwright');
     assert.equal(trackingQuality.fragmented.evidenceGrade, 'review recommended');
     assert.ok(trackingQuality.fragmented.flags.includes('long observation gap'));
     assert.ok(trackingQuality.fragmented.flags.includes('low observed continuity (44% of span within 4-second links)'));
+    assert.equal(trackingQuality.highCost.evidenceGrade, 'review recommended', 'high-cost matches must lower the track evidence grade');
+    assert.ok(trackingQuality.highCost.meanAssociationCost > 0.4);
+    assert.ok(trackingQuality.highCost.flags.includes('high mean match cost'));
     assert.equal(trackingQuality.single.observationCount, 1);
     assert.equal(trackingQuality.single.continuityCoverage, null, 'single observations must not be assigned fabricated continuity coverage');
     assert.equal(trackingQuality.single.evidenceGrade, 'limited evidence');
