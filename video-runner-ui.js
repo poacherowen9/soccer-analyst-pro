@@ -112,6 +112,7 @@
       ['Anonymous person tracklets', result.trackletCount],
       ['Anonymous ball tracklets', result.ballTrackletCount],
       ['Ball tracking evidence', result.ballTrackingStatus === 'provisional_anonymous_screen_space_ball_tracklets' ? 'Provisional screen-space only, 1-second sampling' : 'Not attempted: sampling interval too wide'],
+      ['Camera motion compensation', result.cameraMotionStats?.accepted + ' / ' + result.cameraMotionStats?.attempted + ' accepted low-resolution shifts'],
       ['Ambiguous ball associations', result.ballTrackingStats?.ambiguousDetections ?? 0],
       ['Unassigned ball detections', result.ballTrackingStats?.unassignedDetections ?? 0],
       ['Tracklet evidence', 'Provisional screen-space only'],
@@ -295,7 +296,7 @@
         signal: controller.signal,
         modelVersion: 'onnx-community/rfdetr_nano-ONNX@eae21cee0687a91bcf9fa071605c48d7705d2d91',
         runtimeVersion: '@huggingface/transformers@3.8.1/' + (window.splDetectionDevice || 'wasm'),
-        runnerVersion: 3,
+        runnerVersion: 4,
         inferenceSettings: { threshold: 0.1, percentage: true, device: window.splDetectionDevice || 'wasm' },
         inferFrame: async frame => {
           const image = frame.canvas.toDataURL('image/jpeg', 0.82);
