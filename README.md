@@ -153,14 +153,19 @@ The possible-pass review is deliberately conservative. It only suggests a sequen
 
 ## SoccerTrack v2 evaluation data
 
-The project now includes a streaming converter for the released SoccerTrack v2 GSR annotations. The source JSON files can be multi-gigabyte COCO-style objects, so do not open them in a text editor or load them into memory as one JSON object. Install the free `ijson` Python package, download a held-out test match from the official dataset, and convert one half at a time:
+The project includes a streaming converter for the released SoccerTrack v2 GSR annotations. The source JSON files can be multi-gigabyte COCO-style objects, so do not open them in a text editor or load them into memory as one JSON object. Install the free `ijson` Python package, obtain one match-half GSR JSON file from the official dataset, and convert a short validation window:
 
 ```bash
 python -m pip install ijson
-python scripts/convert_soccertrack_gsr.py /path/to/128057_1st.json ./soccertrack-128057-first-half.csv --sample-seconds 5 --left-team ours
+python scripts/export_soccertrack_gsr_csv.py \
+  --input /path/to/128057_1st.json \
+  --out ./soccertrack-128057-first-half.csv \
+  --fps 25 --stride-frames 5 --max-seconds 30 --left-team home
 ```
 
-For benchmark-style evaluation, prefer the published held-out test matches 128057 (M7) and 132831 (M9). The `--left-team` option must be set separately for each half because the dataset's left/right sides describe pitch orientation and may swap at halftime. Import the generated CSV through Video analysis → Provider tracking-data import. The generated coordinates are normalized to the app's 0–1 pitch map. This validates the app's tracking-data analytics against annotated positions; it does **not** validate the computer-vision detector, because the CSV contains ground-truth annotations rather than detector predictions.
+The exporter samples every 5 frames (5 Hz from 25 Hz source data) and defaults to the first 30 seconds. `--left-team` specifies which website side receives source team_side=left; set it separately for each half because left/right can swap at halftime. Import the generated CSV through Video analysis → Provider tracking-data import. Coordinates are normalized to the app's 0–1 pitch map. This validates tracking-data analytics against annotated pitch positions; it does **not** validate the computer-vision detector or image-space tracker.
+
+**Access status:** the public Google Drive mirror used by the held-out MOT notebook did not contain the required MOT annotations for match 128057 when checked on 2026-12-13. The notebook stops rather than substituting GSR image boxes or training labels for held-out MOT ground truth. Use the GSR exporter only when you already have the appropriate GSR file. The canonical Hugging Face route is access-gated; do not share credentials or accept access conditions on the user's behalf.
 
 Dataset attribution: SoccerTrack v2 by Atom Scott, Ikuma Uchida, Kento Kuroda, Yufi Kim, and Keisuke Fujii, licensed CC BY 4.0. Include the dataset link and licence link in any redistributed results or materials, and indicate modifications. Dataset access is through the official [Hugging Face dataset](https://huggingface.co/datasets/atomscott/soccertrack-v2); accept its access conditions before downloading. The full dataset is large, so download only the required held-out match files. Do not add dataset videos or annotations to this public application repository.
 
