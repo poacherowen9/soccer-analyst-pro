@@ -1206,13 +1206,14 @@ const fs = require('fs');
   await draggableMarker.scrollIntoViewIfNeeded();
   const draggedMarkerId = await draggableMarker.getAttribute('data-marker-id');
   const markerBeforeDrag = await draggableMarker.evaluate(el => ({left:el.style.left,top:el.style.top}));
+  await page.evaluate(() => { window.__tacticalDragTrace=[]; for (const type of ['pointerdown','mousedown','pointermove','mousemove','pointerup','mouseup']) document.addEventListener(type, e => { if (e.target.closest?.('#pitch')) window.__tacticalDragTrace.push({type,target:e.target.className?.baseVal||e.target.className||e.target.tagName,pointerType:e.pointerType||null,pointerId:e.pointerId??null,x:e.clientX,y:e.clientY}); }, true); });
   const markerBox = await draggableMarker.boundingBox();
   await page.mouse.move(markerBox.x + markerBox.width/2, markerBox.y + markerBox.height/2);
   await page.mouse.down();
   await page.mouse.move(markerBox.x + markerBox.width/2 + 35, markerBox.y + markerBox.height/2 + 25, {steps:6});
   await page.mouse.up();
   const markerAfterDrag = await page.locator('#pitch .marker[data-marker-id="'+draggedMarkerId+'"]').evaluate(el => ({left:el.style.left,top:el.style.top}));
-  if (markerBeforeDrag.left === markerAfterDrag.left && markerBeforeDrag.top === markerAfterDrag.top) throw new Error('Tactical player marker did not move after a drag interaction');
+  if (markerBeforeDrag.left === markerAfterDrag.left && markerBeforeDrag.top === markerAfterDrag.top) { const trace=await page.evaluate(()=>window.__tacticalDragTrace||[]); throw new Error('Tactical player marker did not move after a drag interaction. Event trace: '+JSON.stringify(trace)); }
   const markerTouchAction=await page.locator('#pitch .marker').first().evaluate(el=>getComputedStyle(el).touchAction);
   if(markerTouchAction!=='none')throw new Error('Tactical player markers must disable browser touch gestures while dragging on mobile');
   const drawPitchBox=await page.locator('#pitch').boundingBox();
