@@ -1,6 +1,6 @@
 # Soccer Performance Lab: evidence-led analysis engine plan
 
-Last reviewed: 2026-12-11
+Last reviewed: 2026-12-13
 
 This document records the public research used to guide the next analysis-engine layer. It is an implementation plan, not a claim that these models or integrations are already deployed.
 
@@ -8,7 +8,7 @@ This document records the public research used to guide the next analysis-engine
 
 | Source | What it contributes | Best use in this project | Constraints / caveats |
 |---|---|---|---|
-| SoccerNet Player Tracking 2023 | Annotated player, referee and ball tracklets; benchmark video and tracking labels | Primary benchmark for detection, identity continuity and tracking evaluation | Some video assets are gated and require Hugging Face access approval and acceptance of the dataset NDA. Respect each dataset's terms. |
+| SoccerNet Player Tracking 2023 | Annotated player, referee and ball tracklets; benchmark video and tracking labels | Strong research reference for evaluation design; not currently an accessible benchmark source for this project | Official SoccerNet documentation describes protected raw video as NDA-gated and research/non-commercial. Excluded under the user's no-NDA requirement. Do not use unofficial mirrors as a workaround; revisit only if the rights holder publishes compatible access and licence terms. |
 | SoccerNet Re-ID 2023 | Player correspondences across clips | Evaluate re-identification after occlusion or camera cuts | Re-identification labels do not by themselves provide a complete match-wide roster identity. |
 | SoccerNet Calibration 2023 | Pitch-line / camera calibration annotations | Train and validate pitch landmark detection and pitch projection | Broadcast camera geometry changes; calibration should carry confidence and validity windows. |
 | Metrica Sports sample data | Three anonymized matches with synchronized tracking and event data; normalized coordinates and a 105m x 68m pitch | First end-to-end tactical analytics fixture: synchronize events, positions, team shapes and player movement | Public sample data is small. Attribute the source in any public use and preserve its data terms. |
@@ -20,6 +20,8 @@ Official and project references:
 - SoccerNet project and dataset index: https://github.com/SoccerNet/SoccerNet
 - Metrica sample tracking and event data: https://github.com/metrica-sports/sample-data
 - StatsBomb Open Data: https://github.com/statsbomb/open-data
+
+**Current benchmark access decision (2026-12-13):** SoccerNet-Tracking is excluded because its protected video access requires an NDA. The SoccerTrack v2 public Drive mirror was missing the held-out MOT labels in the user's actual run; the Hugging Face file gate is not being pursued. MUVY remains a supplementary detection stress test without persistent identity labels, and IDSSE Sportec remains a pitch-space reference without video. No real-video MOT accuracy result is currently available.
 
 ## 2. Cross-referenced computer-vision pipeline
 
