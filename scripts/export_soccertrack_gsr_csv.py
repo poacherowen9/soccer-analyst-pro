@@ -110,6 +110,8 @@ def annotation_to_tracking_row(annotation, categories, fps=25.0, stride_frames=5
 def _is_legacy_array(path):
     with Path(path).open("rb") as source:
         first = source.read(1)
+        while first and first in b" \\t\\r\\n":
+            first = source.read(1)
     return first == b"["
 
 
