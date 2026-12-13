@@ -25,6 +25,8 @@ const compact = Array.from({ length: 5 }, (_, i) => frame(i + 10, {
 }));
 const result = summarizeTacticalPatterns([...wide, ...compact]);
 const ours = result.teams.find(team => team.team === 'ours');
+assert.equal(ours.teamLabel, 'Our team');
+assert.equal(result.teams.find(team => team.team === 'opp').teamLabel, 'Opponent');
 assert.equal(ours.phases.in.sampleCount, 5);
 assert.equal(ours.phases.in.explicitSamples, 5);
 assert.equal(ours.phases.in.cues.find(cue => cue.id === 'wide_attacking_shape').status, 'repeated_cue');
