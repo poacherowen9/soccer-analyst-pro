@@ -67,8 +67,11 @@
   function renderResult(result) {
     results.replaceChildren();
     const rows = [
+      ['Sample interval', result.sampleIntervalSeconds + ' seconds'],
+      ['Sample window', result.sampleStartSeconds + 's to ' + result.sampleEndSeconds + 's'],
       ['Processed samples', result.processedSamples + ' / ' + result.expectedSamples],
       ['Inference coverage', Math.round(result.inferenceCoverage * 100) + '%'],
+      ['Timestamp sources', Object.entries(result.timestampSourceCounts || {}).map(([source, count]) => source + ': ' + count).join(' • ') || 'Not available'],
       ['Unique decoded timestamps', result.uniqueTimestampSamples],
       ['Duplicate frames skipped', result.duplicateDecodedSamples],
       ['Timestamp-rejected samples', result.timestampRejectedSamples],
