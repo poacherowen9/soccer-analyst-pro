@@ -30,6 +30,10 @@ Sources:
 
 Video frames are not sent to an inference server. There is no paid API key, account, cloud inference endpoint or subscription. Model and runtime downloads require an internet connection on first use.
 
+## Detection input validation
+
+Before detections enter tracking, the browser now rejects malformed confidence values and bounding boxes, including null or blank coordinates that JavaScript would otherwise coerce to zero. Coordinates must be finite percentages within the frame, and boxes must have positive width and height. Overlapping-tile detections use class-aware non-maximum suppression so a person box cannot suppress a ball box. These checks improve input integrity; they do not improve the underlying model's visual accuracy or replace validation against labelled match footage.
+
 ## Important limitations
 
 This baseline does **not** yet provide:
