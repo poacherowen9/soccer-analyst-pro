@@ -228,6 +228,17 @@ function baseOptions(overrides = {}) {
   assert.equal(coarseResult.inferredSamples, 1);
   assert.equal(coarseCalls, 1, 'out-of-tolerance and duplicate timestamps must not be inferred');
 
+  const wideBallSampling = baseOptions();
+  const wideBallPlan = planner.createPlan({ durationSeconds: 2, targetFps: 0.5, chunkSeconds: 5 });
+  const wideBallResult = await runner.runVideoAnalysis({
+    ...wideBallSampling.options, plan: wideBallPlan, store: memoryStore()
+  });
+  assert.equal(wideBallResult.ballTrackingStatus, 'not_attempted_sampling_interval_too_wide');
+  assert.equal(wideBallResult.ballTrackletCount, 0);
+  const wideBallChunk = [...wideBallSampling.store.records.values()].find(record => Number.isInteger(record.chunkIndex));
+  assert.equal(wideBallChunk.observations[0].detections[1].ballAssociationStatus, 'insufficient_temporal_resolution',
+    'the runner must not imply a ball path when sample cadence is too sparse');
+
   const capped = baseOptions({
     inferFrame: async () => ({ detections: Array.from({ length: 501 }, () => ({
       label: 'person', score: 0.5, box: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 }
