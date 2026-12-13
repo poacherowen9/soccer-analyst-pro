@@ -216,6 +216,21 @@
         runtimeVersion: '@huggingface/transformers@3.8.1/' + (window.splDetectionDevice || 'wasm'),
         runnerVersion: 2,
         inferenceSettings: { threshold: 0.1, percentage: true, device: window.splDetectionDevice || 'wasm' },
+        inferFrame: async frame => {
+          const image = frame.canvas.toDataURL('image/jpeg', 0.82);
+          const raw = await pipe(image, { threshold: 0.1, percentage: true });
+          const detections = (Array.isArray(raw) ? raw : []).map(normalize).filter(Boolean).map(detection => ({
+            label: detection.label,
+            score: detection.score,
+            box: {
+              xmin: detection.box.xmin / 100 * frame.width,
+              ymin: detection.box.ymin / 100 * frame.height,
+              xmax: detection.box.xmax / 100 * frame.width,
+              ymax: detection.box.ymax / 100 * frame.height
+            }
+          }));
+          return { detections };
+        },
         trackingOptions: { maxGapSeconds: 4.05, minConfidence: 0.3, ambiguityMargin: 0.08 },
         onProgress(progress) {
           if (progress.status === 'paused') {
