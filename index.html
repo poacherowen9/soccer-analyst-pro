@@ -1235,7 +1235,7 @@ function analyzeVideoFormations(){
  })).sort((a,b)=>a.team.localeCompare(b.team)||a.phase.localeCompare(b.phase)||b.count-a.count);
  const teamTimelines=teams.map(team=>{
   const stable=summarizeStableFormationRuns(timelines[team]),stableFrameIndices=new Set(stable.runs.flatMap(run=>run.frameIndices||[]));
-  return{team,teamLabel:labels[team],samples:timelines[team].map(sample=>({...sample,temporalEvidenceStatus:stableFrameIndices.has(sample.frameIndex)?'consistent sampled run':sample.formation?'snapshot only':'formation not established'}))};
+  return{team,teamLabel:labels[team],samples:timelines[team].map(sample=>({...sample,team,temporalEvidenceStatus:stableFrameIndices.has(sample.frameIndex)?'consistent sampled run':sample.formation?'snapshot only':'formation not established'}))};
  });
  const timelineRows=teamTimelines.flatMap(team=>team.samples).sort((a,b)=>a.timestamp-b.timestamp||a.team.localeCompare(b.team)).map(sample=>
   '<tr><td>'+sample.timestamp.toFixed(2)+'s</td><td>'+labels[sample.team]+'</td><td>'+esc(sample.phase)+'</td><td>'+esc(sample.formation||'Not established')+'</td><td>'+esc(sample.confidence)+'</td><td>'+esc(sample.temporalEvidenceStatus)+'</td></tr>'
