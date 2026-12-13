@@ -111,6 +111,8 @@ const { chromium } = require('playwright');
     assert.match(reportHtml, /Tracklet evidence grades/);
     assert.match(reportHtml, /Tracklets with review flags/);
     assert.match(reportHtml, /Most common tracklet review flags/);
+    assert.match(reportHtml, /Source content fingerprint \(SHA-256\)/);
+    assert.match(reportHtml, /Processing settings signature \(SHA-256\)/);
     assert.match(reportHtml, /limited evidence/);
     assert.match(reportHtml, /review recommended/);
     assert.match(reportHtml, /caption>Sampled video processing metrics/);
