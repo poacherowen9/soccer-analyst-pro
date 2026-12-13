@@ -122,6 +122,22 @@ function baseOptions(overrides = {}) {
     error => error.name === 'AbortError'
   );
 
+  const hungController = new AbortController();
+  let inferenceStarted;
+  const inferenceStartedPromise = new Promise(resolve => { inferenceStarted = resolve; });
+  const hungInference = baseOptions({
+    signal: hungController.signal,
+    inferFrame: () => {
+      inferenceStarted();
+      return new Promise(() => {});
+    }
+  });
+  const hungRun = runner.runVideoAnalysis(hungInference.options);
+  await inferenceStartedPromise;
+  hungController.abort();
+  await assert.rejects(hungRun, error => error.name === 'AbortError',
+    'cancellation must release the runner even if inference never settles');
+
   const remoteSource = baseOptions();
   remoteSource.video.currentSrc = 'https://example.com/video.mp4';
   await assert.rejects(runner.runVideoAnalysis(remoteSource.options), /Blob URL/);
