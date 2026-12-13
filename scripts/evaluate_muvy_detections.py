@@ -50,12 +50,18 @@ def load_muvy_reference(info_path, detections_path, stride=1):
             if not stripped or stripped.lower().startswith("frame_id"):
                 continue
             parts = stripped.split()
-            if len(parts) != 8:
-                raise ValueError(f"detections_info row {line_number} must have 8 whitespace-separated fields")
+            # The source format writes the two-word class "sports ball"
+            # without quoting, so those rows contain nine tokens.
+            if len(parts) == 9 and parts[2:4] == ["sports", "ball"]:
+                class_name, confidence_index, box_start = "sports ball", 4, 5
+            elif len(parts) == 8:
+                class_name, confidence_index, box_start = parts[2], 3, 4
+            else:
+                raise ValueError(f"detections_info row {line_number} has an unsupported field layout")
             try:
                 frame_id = int(parts[0])
-                confidence = float(parts[3])
-                x1, y1, x2, y2 = (float(value) for value in parts[4:8])
+                confidence = float(parts[confidence_index])
+                x1, y1, x2, y2 = (float(value) for value in parts[box_start:box_start + 4])
             except ValueError as error:
                 raise ValueError(f"invalid numeric value in detections_info row {line_number}") from error
             if not all(math.isfinite(value) for value in (confidence, x1, y1, x2, y2)):
@@ -64,7 +70,7 @@ def load_muvy_reference(info_path, detections_path, stride=1):
                 raise ValueError(f"frame_id out of range in detections_info row {line_number}")
             if frame_id not in sampled:
                 continue
-            class_name = parts[2].strip().lower()
+            class_name = class_name.strip().lower()
             if class_name in PERSON_CLASSES:
                 label = "person"
             elif class_name in BALL_CLASSES:
