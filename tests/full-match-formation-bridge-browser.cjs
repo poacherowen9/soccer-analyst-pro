@@ -123,6 +123,38 @@ const { chromium } = require('playwright');
     assert.deepEqual(phaseCases.map(x => x.team), [
       'ours', 'ours', 'opp', 'opp', '', 'ours', 'ours', 'opp', 'ours', 'ours', ''
     ]);
+
+    const ballTracking = await page.evaluate(() => {
+      const build = window.splBuildBallTracklets;
+      const summarize = window.splSummarizeBallTrackMovement;
+      if (typeof build !== 'function' || typeof summarize !== 'function') {
+        throw new Error('Ball tracking helpers are not exposed for deterministic tests');
+      }
+      const box = (x, y = 50) => ({ xmin: x - 1, ymin: y - 1, xmax: x + 1, ymax: y + 1 });
+      const frames = [
+        { sec: 0, detections: [{ label: 'sports ball', score: 0.9, box: box(10) }] },
+        { sec: 1, detections: [{ label: 'sports ball', score: 0.9, box: box(13) }] },
+        { sec: 7, detections: [{ label: 'sports ball', score: 0.9, box: box(16) }] }
+      ];
+      const tracks = build(frames);
+      return {
+        tracks: tracks.map(track => ({
+          id: track.id,
+          samples: track.observations.length,
+          reviewFlags: track.reviewFlags,
+          movement: summarize(track)
+        })),
+        frameTrackIds: frames.map(frame => frame.detections[0].ballTrackId)
+      };
+    });
+    assert.equal(ballTracking.tracks.length, 2, 'a ball observation after the maximum association gap must start a new track');
+    assert.deepEqual(ballTracking.tracks.map(track => track.samples), [2, 1]);
+    assert.deepEqual(ballTracking.frameTrackIds, ['B1', 'B1', 'B2']);
+    assert.ok(ballTracking.tracks[0].reviewFlags.includes('single observation only') === false);
+    assert.ok(ballTracking.tracks[1].reviewFlags.includes('single observation only'));
+    assert.equal(ballTracking.tracks[0].movement.segmentCount, 1);
+    assert.equal(ballTracking.tracks[0].movement.maxObservationGapSeconds, 1);
+    assert.equal(ballTracking.tracks[0].movement.screenSpaceOnly, true);
     await page.evaluate(() => {
       const camera = window.SoccerVideoCameraMotion;
       camera.estimateShift = () => ({ format: camera.FORMAT, version: camera.VERSION, attempted: true, accepted: true, dx: 0.01, dy: 0, confidence: 0.95, cost: 0.1, reason: 'synthetic-test-shift' });
