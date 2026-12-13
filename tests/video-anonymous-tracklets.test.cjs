@@ -1,0 +1,57 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const tracker = require('../video-anonymous-tracklets.js');
+const box = (x, y = 0.2, w = 0.1, h = 0.3) => ({ xmin: x, ymin: y, xmax: x + w, ymax: y + h });
+
+let state = tracker.createState();
+let result = tracker.updateState(state, {
+  timestampSeconds: 0,
+  detections: [
+    { label: 'person', score: 0.95, box: box(0.1) },
+    { label: 'sports ball', score: 0.99, box: box(0.5) },
+    { label: 'person', score: 2, box: box(0.7) }
+  ]
+});
+state = result.state;
+assert.equal(result.activeTrackletCount, 1);
+assert.equal(result.detections[0].trackletId, 'T1');
+assert.equal(result.detections[1].trackletId, undefined, 'non-person objects must not become player tracklets');
+assert.equal(result.detections[2].trackletId, undefined, 'invalid scores must not be tracked');
+assert.equal(state.stats.malformedDetections, 1);
+
+result = tracker.updateState(state, {
+  timestampSeconds: 0.5,
+  detections: [{ label: 'person', score: 0.9, box: box(0.105) }]
+});
+state = result.state;
+assert.equal(result.detections[0].trackletId, 'T1');
+assert.equal(state.active[0].observations, 2);
+
+const restored = tracker.restoreState(JSON.parse(JSON.stringify(state)));
+result = tracker.updateState(restored, {
+  timestampSeconds: 4,
+  detections: [{ label: 'person', score: 0.9, box: box(0.8) }]
+});
+state = result.state;
+assert.equal(result.expiredTrackletCount, 1);
+assert.equal(result.detections[0].trackletId, 'T2', 'long gaps must not imply identity continuity');
+const final = tracker.finalize(state);
+assert.equal(final.length, 2);
+assert.ok(final.every(track => track.identityStatus === 'unassigned_tracklet'));
+assert.ok(final.every(track => track.physicalDistanceAvailable === false));
+
+const ambiguous = tracker.updateState(tracker.createState(), {
+  timestampSeconds: 0,
+  detections: [
+    { label: 'person', score: 0.9, box: box(0.2) },
+    { label: 'person', score: 0.9, box: box(0.205) }
+  ]
+});
+assert.ok(ambiguous.detections.some(item => item.associationStatus === 'ambiguous_unassigned'));
+
+assert.throws(() => tracker.updateState(state, { timestampSeconds: 4, detections: [] }), /strictly increasing/);
+assert.throws(() => tracker.restoreState({ ...state, nextId: 0 }), /Invalid anonymous/);
+assert.throws(() => tracker.updateState(tracker.createState(), { timestampSeconds: 0, detections: [] }, { maxGapSeconds: -1 }), /maxGapSeconds/);
+
+console.log('Anonymous tracklet tests passed.');
