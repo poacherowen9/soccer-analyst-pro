@@ -100,6 +100,24 @@ const { chromium } = require('playwright');
     await page.locator('#cancelFullMatchRunner').click();
     await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Cancelled.'), null, { timeout: 10000 });
     await page.waitForFunction(() => !document.getElementById('runFullMatchRunner')?.disabled);
+    await page.evaluate(() => {
+      window.splDetectionPipeline = null;
+      window.loadDetectionModel = () => new Promise(resolve => {
+        window.finishSyntheticModelLoad = () => {
+          window.splDetectionPipeline = async () => [];
+          resolve();
+        };
+      });
+    });
+    await page.locator('#runnerSampleInterval').selectOption('1');
+    await page.locator('#runFullMatchRunner').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Loading the pinned free RF-DETR Nano'));
+    await page.locator('#cancelFullMatchRunner').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('model initialization cannot be interrupted'));
+    assert.equal(await page.locator('#runFullMatchRunner').isDisabled(), true,
+      'a second model initialization must not start while the original model load is still pending');
+    await page.evaluate(() => window.finishSyntheticModelLoad());
+    await page.waitForFunction(() => !document.getElementById('runFullMatchRunner')?.disabled);
     page.once('dialog', dialog => dialog.accept());
     await page.locator('#clearFullMatchRunnerData').click();
     await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('have been cleared'));
