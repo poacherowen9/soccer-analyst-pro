@@ -9,6 +9,14 @@ from export_soccertrack_gsr_csv import (
 
 
 class SoccerTrackGsrCsvTests(unittest.TestCase):
+    def test_detects_legacy_array_after_leading_whitespace(self):
+        from export_soccertrack_gsr_csv import _is_legacy_array
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "legacy.json"
+            path.write_text("  \\n [\\n]", encoding="utf-8")
+            self.assertTrue(_is_legacy_array(path))
+
     def test_actual_string_image_ids_use_trailing_one_based_frame(self):
         self.assertEqual(image_id_to_frame_index("3000001"), 0)
         self.assertEqual(image_id_to_frame_index("3000006"), 5)
