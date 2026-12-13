@@ -128,6 +128,13 @@
     video.pause();
 
     let store = null;
+    const lockedControls = ['file', 'url', 'loadUrl', 'capture', 'saveEvent', 'sampleFrames'].map(byId).filter(Boolean);
+    const previousControlStates = lockedControls.map(control => control.disabled);
+    const previousVideoControls = video.controls;
+    const previousPointerEvents = video.style.pointerEvents;
+    lockedControls.forEach(control => { control.disabled = true; });
+    video.controls = false;
+    video.style.pointerEvents = 'none';
     try {
       if (!window.SoccerVideoAnalysisRunner || !window.SoccerVideoSamplePlanner) {
         throw new Error('The sequential video processing modules did not load.');
@@ -191,6 +198,9 @@
       pauseButton.disabled = true;
       cancelButton.disabled = true;
       runButton.disabled = !localSourceReady();
+      lockedControls.forEach((control, index) => { control.disabled = previousControlStates[index]; });
+      video.controls = previousVideoControls;
+      video.style.pointerEvents = previousPointerEvents;
     }
   }
 
