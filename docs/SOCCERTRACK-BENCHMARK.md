@@ -372,6 +372,27 @@ This is a **tactical-analysis reference export**, not a detector output and not 
 
 
 
+
+
+## Open IDSSE/Sportec tracking-data reference
+
+The IDSSE Sportec dataset provides seven complete 2022/23 Bundesliga matches of optical player-and-ball tracking plus synchronized event data. Its published dataset licence is CC BY 4.0. It does not include video, so it is **not** a detector/MOT benchmark and must not be used to claim visual detection or identity-tracking accuracy. It is suitable as an independent pitch-space reference for checking the website's formation, spacing, positional-occupancy and possession-handling logic against known player coordinates. The paper itself describes the data as complementary and notes the absence of video.
+
+Kloppy's official Sportec loader exposes the seven matches and supports selecting a sample rate and metric coordinate system. The new `scripts/export_idsse_tracking_csv.py` uses that loader, maps the metric pitch axes into the website's normalized portrait-pitch coordinates, preserves provider player IDs, jersey numbers and home/away sides, and writes explicit possession only when the frame marks the ball as alive and identifies an owning team. It also writes a provenance sidecar. No video, player identity inference, or event-to-video synchronization is fabricated.
+
+Example:
+
+```bash
+pip install kloppy
+python scripts/export_idsse_tracking_csv.py \\
+  --match-id J03WMX --sample-rate 5 \\
+  --out data/idsse-J03WMX-tracking.csv
+```
+
+Use `--start-seconds 0 --end-seconds 120` for a two-minute sample. Import the resulting CSV through the existing tracking-data importer. Compare only pitch-space outputs that the dataset actually supplies; the source's official event logs may support a separate event-analysis adapter later, but this exporter does not import events.
+
+Source: https://huggingface.co/datasets/pysport/idsse-data and Bassek et al. (2025), https://doi.org/10.1038/s41597-025-04505-y. Kloppy loading and coordinate/export documentation: https://kloppy.pysport.org/user-guide/loading-data/sportec/ and https://kloppy.pysport.org/user-guide/exporting-data/dataframes/.
+
 ## MOT data access status (2026-12-13)
 
 A fresh check of the canonical Hugging Face dataset page confirms that it contains a `mot/` folder with curated bounding-box annotations and paired clips, and that match `128057` is an official test-split match. However, the Hugging Face file browser is gated: it explicitly requires a user to log in and agree to share Hugging Face account information before files can be accessed. This project will not bypass that gate, request credentials, or ask the user to accept terms they have not approved. The public Google Drive mirror remains incomplete for `mot/128057_1st`, as verified by the user's Colab run.
