@@ -47,3 +47,17 @@ assert.throws(() => validation.suppressDuplicates([], -0.1), /IoU threshold/);
 assert.throws(() => validation.suppressDuplicates([], 1.1), /IoU threshold/);
 
 console.log('Detection validation tests passed.');
+
+const clippedDuplicate = { ...validPerson, score: 0.8, box: { xmin: 10.4, ymin: 15.2, xmax: 19.6, ymax: 54.8 } };
+const tiledOverlap = validation.suppressDuplicates([validPerson, clippedDuplicate]);
+assert.equal(tiledOverlap.length, 1, 'near-contained same-class boxes from overlapping tiles should collapse to the higher-confidence detection');
+const adjacentPlayer = { ...validPerson, score: 0.88, box: { xmin: 18.5, ymin: 15, xmax: 28.5, ymax: 55 } };
+assert.equal(validation.suppressDuplicates([validPerson, adjacentPlayer]).length, 2,
+  'adjacent players must remain separate when their boxes overlap but their centres are distinct');
+const malformedNms = [
+  validPerson,
+  { ...validPerson, score: 0.99, box: { xmin: -1, ymin: 0, xmax: 10, ymax: 10 } },
+  { ...validPerson, score: 0.98, box: { xmin: 5, ymin: 5, xmax: 5, ymax: 10 } }
+];
+assert.deepEqual(validation.suppressDuplicates(malformedNms), [validPerson],
+  'NMS must independently reject malformed boxes even when called without prior normalization');
