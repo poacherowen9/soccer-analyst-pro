@@ -27,6 +27,9 @@ jobs:
           node --check video-phase-comparison.js
           node --check tests/video-phase-comparison.test.cjs
           node tests/video-phase-comparison.test.cjs
+          node --check video-tactical-patterns.js
+          node --check tests/video-tactical-patterns.test.cjs
+          node tests/video-tactical-patterns.test.cjs
           node --check video-formation-stability.js
           node --check tests/video-formation-stability.test.cjs
           node tests/video-formation-stability.test.cjs
