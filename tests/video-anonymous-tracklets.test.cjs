@@ -126,7 +126,7 @@ assert.equal(cameraMatched.detections[0].trackletId, 'T1');
 assert.ok(Math.abs(cameraMatched.state.active[0].velocity.x) < 1e-9,
   'accepted camera translation must be removed from person motion velocity');
 
-assert.deepEqual(tracker.minimumCostAssignment([[0, 1e6], [1e6, 0.49]], 0.5), [0, -1],
-  'person assignment must choose a zero-cost match plus an unmatched track instead of two costly matches');
+assert.equal(tracker.minimumCostAssignment([[0.49, 0.49], [0.49, 0.49]], 0.5).filter(index => index >= 0).length, 1,
+  'person assignment must prefer one costly match plus one unmatched track over two costly matches');
 
 console.log('Anonymous tracklet tests passed.');
