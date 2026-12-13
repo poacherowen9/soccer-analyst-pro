@@ -107,6 +107,252 @@
       if (store) store.close();
     }
   }
+  function escapeReportText(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+  }
+  window.splEscapeReportText = escapeReportText;
+  function downloadCoachOverview(result) {
+    const camera = result.cameraMotionStats || {};
+    const ball = result.ballTrackingStats || {};
+    const trackletGradeCounts = { consistent: 0, reviewRecommended: 0, limited: 0, unclassified: 0 };
+    const trackletFlagCounts = new Map();
+    let trackletsWithReviewFlags = 0;
+    if (Array.isArray(result.tracklets) && typeof window.splTrackletQualitySummary === 'function') {
+      result.tracklets.forEach(track => {
+        try {
+          const quality = window.splTrackletQualitySummary(track);
+          const grade = quality?.evidenceGrade;
+          if (grade === 'consistent sampled detections') trackletGradeCounts.consistent++;
+          else if (grade === 'review recommended') trackletGradeCounts.reviewRecommended++;
+          else if (grade === 'limited evidence') trackletGradeCounts.limited++;
+          else trackletGradeCounts.unclassified++;
+          const flags = typeof window.splTrackletReviewFlags === 'function' ? window.splTrackletReviewFlags(quality) : [];
+          if (flags.length) trackletsWithReviewFlags++;
+          flags.forEach(flag => trackletFlagCounts.set(flag, (trackletFlagCounts.get(flag) || 0) + 1));
+        } catch (error) {
+          trackletGradeCounts.unclassified++;
+        }
+      });
+    } else {
+      trackletGradeCounts.unclassified = Array.isArray(result.tracklets) ? result.tracklets.length : 0;
+    }
+    const trackletEvidenceSummary = Array.isArray(result.tracklets)
+      ? 'Consistent: ' + trackletGradeCounts.consistent + '; review recommended: ' + trackletGradeCounts.reviewRecommended +
+        '; limited evidence: ' + trackletGradeCounts.limited + '; unclassified: ' + trackletGradeCounts.unclassified
+      : 'Not available';
+    const commonTrackletFlags = [...trackletFlagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
+    const trackletFlagSummary = commonTrackletFlags.length
+      ? commonTrackletFlags.map(([flag, count]) => flag + ' (' + count + ')').join('; ')
+      : 'No review flags recorded';
+    const rows = [
+      ['Video sample window', (result.sampleStartSeconds ?? 0) + 's to ' + (result.sampleEndSeconds ?? 0) + 's'],
+      ['Sampling interval', (result.sampleIntervalSeconds ?? 'Not recorded') + ' seconds'],
+      ['Processed samples', (result.processedSamples ?? 0) + ' / ' + (result.expectedSamples ?? 0)],
+      ['Timestamp sources', Object.entries(result.timestampSourceCounts || {}).map(([source, count]) => source + ': ' + count).join(' • ') || 'Not recorded'],
+      ['Unique decoded timestamps', result.uniqueTimestampSamples ?? 'Not recorded'],
+      ['Duplicate frames skipped', result.duplicateDecodedSamples ?? 'Not recorded'],
+      ['Timestamp-rejected samples', result.timestampRejectedSamples ?? 'Not recorded'],
+      ['Timestamp acceptance tolerance', Number.isFinite(result.timestampToleranceUs) ? (result.timestampToleranceUs / 1000).toFixed(1) + ' ms' : 'Not recorded'],
+      ['Inference coverage', Number.isFinite(result.inferenceCoverage) ? Math.round(result.inferenceCoverage * 100) + '%' : 'Not available'],
+      ['Person detections', result.personDetections ?? 0],
+      ['Sports-ball detections', result.ballDetections ?? 0],
+      ['Anonymous person tracklets', result.trackletCount ?? (result.tracklets || []).length],
+      ['Appearance-assisted person matches', result.trackingStats?.appearanceAssistedMatches ?? 0],
+      ['Geometry-only person matches', result.trackingStats?.geometryOnlyMatches ?? 0],
+      ['Tracklet evidence grades', trackletEvidenceSummary],
+      ['Tracklets with review flags', trackletsWithReviewFlags],
+      ['Most common tracklet review flags', trackletFlagSummary],
+      ['Anonymous ball tracklets', result.ballTrackletCount ?? (result.ballTracklets || []).length],
+      ['Accepted camera-shift estimates', (camera.accepted ?? 0) + ' / ' + (camera.attempted ?? 0)],
+      ['Ambiguous ball associations', ball.ambiguousDetections ?? 'Not recorded'],
+      ['Unassigned ball detections', ball.unassignedDetections ?? 'Not recorded'],
+      ['Source content fingerprint (SHA-256)', /^[a-f0-9]{64}$/.test(result.sourceFingerprint || '') ? result.sourceFingerprint : 'Not available'],
+      ['Processing settings signature (SHA-256)', /^[a-f0-9]{64}$/.test(result.settingsSignature || '') ? result.settingsSignature : 'Not available'],
+      ['Model', result.modelVersion || 'Not recorded'],
+      ['Runtime', result.runtimeVersion || 'Not recorded']
+    ];
+    const tableRows = rows.map(([label, value]) =>
+      '<tr><th scope="row">' + escapeReportText(label) + '</th><td>' + escapeReportText(value) + '</td></tr>'
+    ).join('');
+    const qualityNotes = [];
+    const coverage = Number(result.inferenceCoverage);
+    if (Number.isFinite(coverage) && coverage < 0.9) {
+      qualityNotes.push('Inference coverage is below 90%. Interpret all downstream summaries cautiously.');
+    }
+    const cameraAttempts = Number(camera.attempted) || 0;
+    const cameraAccepted = Number(camera.accepted) || 0;
+    if (cameraAttempts > 0 && cameraAccepted / cameraAttempts < 0.5) {
+      qualityNotes.push('Fewer than half of attempted camera-shift estimates were accepted. Camera movement may reduce track continuity.');
+    }
+    if (Number(result.sampleIntervalSeconds) > 1) {
+      qualityNotes.push('Sampling interval exceeds one second. Fast actions and brief player movements may be missed.');
+    }
+    if (Number(result.processedSamples) < Number(result.expectedSamples)) {
+      qualityNotes.push('Not all planned samples were processed. This report covers only the successfully processed samples.');
+    }
+    if (Number(result.timestampRejectedSamples) > 0) {
+      qualityNotes.push('One or more decoded samples were rejected because their timestamps were invalid or non-increasing. Temporal coverage may be incomplete.');
+    }
+    if (Number(result.duplicateDecodedSamples) > 0) {
+      qualityNotes.push('Duplicate decoded frames were skipped to avoid counting the same timestamp more than once.');
+    }
+    if (!(Number(result.trackletCount) > 0)) {
+      qualityNotes.push('No anonymous person tracklets were produced. Player-level review is unavailable for this run.');
+    }
+    const qualitySection = '<h2>Data-quality checks</h2>' +
+      (qualityNotes.length
+        ? '<ul>' + qualityNotes.map(note => '<li>' + escapeReportText(note) + '</li>').join('') + '</ul>'
+        : '<p>No threshold-based processing warnings were triggered.</p>') +
+      '<p>These checks do not establish complete tracking or tactical accuracy.</p>';
+    const formation = lastFormationAnalysis;
+    const formationShapes = Array.isArray(formation?.teamShapes) ? formation.teamShapes : [];
+    const formationRows = formationShapes.map(shape => '<tr><td>' + escapeReportText(shape.teamLabel || shape.team || 'Unlabelled team') +
+      '</td><td>' + escapeReportText(shape.phase || 'Phase not confirmed') +
+      '</td><td>' + escapeReportText(shape.formation || 'Not available') +
+      '</td><td>' + escapeReportText(shape.count ?? 0) + ' / ' + escapeReportText(shape.eligible ?? 0) +
+      '</td><td>' + (shape.share !== null && shape.share !== undefined && Number.isFinite(Number(shape.share)) ? Number(shape.share).toFixed(1) + '%' : 'Not available') +
+      '</td><td>' + escapeReportText(shape.confidence || 'Not recorded') +
+      '</td><td>High ' + escapeReportText(shape.evidence?.High ?? 0) + ', Moderate ' + escapeReportText(shape.evidence?.Moderate ?? 0) + ', Low ' + escapeReportText(shape.evidence?.Low ?? 0) +
+      '</td><td>' + escapeReportText(shape.consistentFrames ?? 0) +
+      '</td><td>' + escapeReportText(shape.consistentRuns ?? 0) + ' / ' + escapeReportText(shape.sustainedRuns ?? 0) +
+      '</td><td>' + (shape.longestSustained !== null && shape.longestSustained !== undefined && Number.isFinite(Number(shape.longestSustained)) ? Number(shape.longestSustained).toFixed(1) + 's' : 'Not available') +
+      '</td><td>' + (shape.largestStableGapSeconds !== null && shape.largestStableGapSeconds !== undefined && Number.isFinite(Number(shape.largestStableGapSeconds)) ? Number(shape.largestStableGapSeconds).toFixed(2) + 's' : 'Not established') +
+      '</td></tr>').join('');
+    const phaseComparisonRows = (formation?.phaseComparison?.teams || []).map(team => {
+      const phaseCell = phase => {
+        const graded = Number(phase.confidenceCounts?.High || 0) +
+          Number(phase.confidenceCounts?.Moderate || 0) + Number(phase.confidenceCounts?.Low || 0);
+        const confidenceCoverage = Number.isFinite(Number(phase.confidenceCoverage))
+          ? (Number(phase.confidenceCoverage) * 100).toFixed(1) + '% confidence-labelled'
+          : 'confidence coverage unavailable';
+        const evidence = Number(phase.sampleCount || 0) + ' samples, ' + graded + ' confidence-labelled, ' +
+          Number(phase.ungradedSamples || 0) + ' ungraded';
+        const shapeLabel = phase.dominantFormation
+          ? escapeReportText(phase.dominantFormation) + ' (' + evidence + ', ' +
+            (Number(phase.dominantShare) * 100).toFixed(1) + '% dominant share, ' + escapeReportText(phase.confidence) + ')'
+          : phase.leadingFormation
+            ? 'No clear dominant shape; leading sample: ' + escapeReportText(phase.leadingFormation) +
+              ' (' + (Number(phase.leadingShare) * 100).toFixed(1) + '% of samples; ' + evidence + ')'
+            : 'Not established (' + evidence + ')';
+        return shapeLabel + ' • ' + confidenceCoverage;
+      };
+      const comparisonLabel = team.comparison === 'different_dominant_shapes' ? 'Different dominant shapes'
+        : team.comparison === 'same_dominant_shape' ? 'Same dominant shape'
+        : team.inPossession.status === 'no_clear_dominant_shape' || team.outOfPossession.status === 'no_clear_dominant_shape'
+          ? 'No clear dominant shape' : 'Insufficient evidence';
+      return '<tr><td>' + escapeReportText(team.teamLabel || team.team) +
+        '</td><td>' + phaseCell(team.inPossession) +
+        '</td><td>Explicit ' + Number(team.inPossession.explicitSamples || 0) + ' · Estimated ' + Number(team.inPossession.estimatedSamples || 0) +
+        '</td><td>' + phaseCell(team.outOfPossession) +
+        '</td><td>Explicit ' + Number(team.outOfPossession.explicitSamples || 0) + ' · Estimated ' + Number(team.outOfPossession.estimatedSamples || 0) +
+        '</td><td>' + comparisonLabel + '</td></tr>';
+    }).join('');
+    const phaseComparisonSection = '<h3>With-ball vs without-ball formation comparison</h3>' +
+      '<p>' + escapeReportText(formation?.phaseComparison?.note || 'No phase-comparison evidence is available.') +
+      ' At least ' + Number(formation?.phaseComparison?.minSamplesPerPhase ?? 3) +
+      ' valid formation samples and a ' +
+      (Number(formation?.phaseComparison?.minDominantShare ?? 0.6) * 100).toFixed(0) +
+      '% leading-shape share are required in each phase.</p>' +
+      (phaseComparisonRows
+        ? '<div class="table-wrap"><table><caption>Dominant sampled shapes by possession phase</caption><thead><tr><th scope="col">Team</th><th scope="col">In possession</th><th scope="col">In-possession evidence</th><th scope="col">Out of possession</th><th scope="col">Out-of-possession evidence</th><th scope="col">Comparison</th></tr></thead><tbody>' + phaseComparisonRows + '</tbody></table></div>'
+        : '<p>No explicit or repeated-estimate phase samples were available for comparison.</p>');
+    const tacticalPatternRows = (formation?.tacticalPatterns?.teams || []).flatMap(team =>
+      ['in', 'out'].flatMap(phase => {
+        const data = team.phases?.[phase];
+        if (!data) return [];
+        return (data.cues || []).map(cue => '<tr><td>' + escapeReportText(team.teamLabel || team.team) +
+          '</td><td>' + (phase === 'in' ? 'In possession' : 'Out of possession') +
+          '</td><td>' + escapeReportText(cue.label) +
+          '</td><td>' + Number(cue.qualifyingSamples || 0) + ' / ' + Number(data.sampleCount || 0) +
+          ' (' + (Number(cue.share || 0) * 100).toFixed(1) + '%)' +
+          '</td><td>' + escapeReportText(String(cue.status || 'not assessed').replace(/_/g, ' ')) +
+          '</td><td>' + escapeReportText(cue.explanation || '') + '</td></tr>');
+      })
+    ).join('');
+    const tacticalPhaseMetricRows = (formation?.tacticalPatterns?.teams || []).flatMap(team =>
+      ['in', 'out'].map(phase => {
+        const data = team.phases?.[phase];
+        const metrics = data?.metrics || {};
+        const metric = value => value === null || value === undefined || !Number.isFinite(Number(value))
+          ? 'Not available' : Number(value).toFixed(1);
+        return '<tr><td>' + escapeReportText(team.teamLabel || team.team) +
+          '</td><td>' + (phase === 'in' ? 'In possession' : 'Out of possession') +
+          '</td><td>' + Number(data?.sampleCount || 0) +
+          '</td><td>' + Number(data?.explicitSamples || 0) + ' / ' + Number(data?.estimatedSamples || 0) +
+          '</td><td>' + metric(metrics.widthMeters) +
+          '</td><td>' + metric(metrics.depthMeters) +
+          '</td><td>' + metric(metrics.spreadMeters) +
+          '</td><td>' + metric(metrics.nearestPlayerToBallMeters) +
+          '</td><td>' + metric(metrics.playersWithin12mOfBall) + '</td></tr>';
+      })
+    ).join('');
+    const tacticalPatternSection = '<h3>Repeated tactical shape cues</h3>' +
+      '<p>' + escapeReportText(formation?.tacticalPatterns?.note || 'No tactical cue evidence is available.') +
+      ' A cue requires at least ' + Number(formation?.tacticalPatterns?.minSamples ?? 3) +
+      ' eligible samples and consistency in ' +
+      (Number(formation?.tacticalPatterns?.consistency ?? 0.6) * 100).toFixed(0) +
+      '% of the phase observations. Distances are approximate pitch metres.</p>' +
+      '<div class="table-wrap"><table><caption>Median team shape and ball-proximity metrics</caption><thead><tr><th scope="col">Team</th><th scope="col">Phase</th><th scope="col">Eligible samples</th><th scope="col">Explicit / estimated</th><th scope="col">Width (m)</th><th scope="col">Depth (m)</th><th scope="col">Spread (m)</th><th scope="col">Nearest player to ball (m)</th><th scope="col">Players within 12m</th></tr></thead><tbody>' + tacticalPhaseMetricRows + '</tbody></table></div>' +
+      (tacticalPatternRows
+        ? '<div class="table-wrap"><table><caption>Geometric cues from calibrated sampled positions</caption><thead><tr><th scope="col">Team</th><th scope="col">Phase</th><th scope="col">Cue</th><th scope="col">Qualifying samples</th><th scope="col">Evidence status</th><th scope="col">Definition</th></tr></thead><tbody>' + tacticalPatternRows + '</tbody></table></div>'
+        : '<p>No eligible phase samples are available for tactical shape cues.</p>');
+    const formationTimelineRows = (formation?.teamTimelines || []).flatMap(team =>
+      (team.samples || []).map(sample => ({ ...sample, teamLabel: team.teamLabel || team.team || 'Unlabelled team' }))
+    ).sort((a, b) => Number(a.timestamp) - Number(b.timestamp) || String(a.teamLabel).localeCompare(String(b.teamLabel)))
+      .map(sample => '<tr><td>' + escapeReportText(Number.isFinite(Number(sample.timestamp)) ? Number(sample.timestamp).toFixed(2) + 's' : 'Not available') +
+        '</td><td>' + escapeReportText(sample.teamLabel) +
+        '</td><td>' + escapeReportText(sample.phase || 'Phase not confirmed') +
+        '</td><td>' + escapeReportText(sample.formation || 'Not established') +
+        '</td><td>' + escapeReportText(sample.confidence || 'Not recorded') +
+        '</td><td>' + escapeReportText(sample.temporalEvidenceStatus || 'Not established') + '</td></tr>').join('');
+    const formationTimelineSection = '<h3>Formation timeline by sample</h3>' +
+      (formationTimelineRows
+        ? '<div class="table-wrap"><table><caption>Timestamped team shape observations</caption><thead><tr><th scope="col">Sample time</th><th scope="col">Team</th><th scope="col">Possession phase</th><th scope="col">Estimated shape</th><th scope="col">Geometry confidence</th><th scope="col">Temporal evidence</th></tr></thead><tbody>' + formationTimelineRows + '</tbody></table></div>'
+        : '<p>No timestamped formation samples were available.</p>');
+    const formationCadenceCaution = formation?.temporalCadence && formation.temporalCadence.compatible === false
+      ? '<p><strong>Sampling cadence caution:</strong> the largest observed sample gap exceeds the stable-run threshold. Formation observations should be treated as isolated snapshots, not persistent team shapes.</p>'
+      : '';
+    const formationTemporalCaution = Number(formation?.frameCount) < 5
+      ? '<p><strong>Temporal evidence caution:</strong> Only ' + escapeReportText(formation.frameCount ?? 0) +
+        ' sampled frames were reviewed. Temporal persistence is not established; even a high geometry confidence grade describes spatial fit, not tactical certainty.</p>'
+      : '';
+    const formationSection = formation
+      ? '<h2>Coach-assisted formation review</h2><p>Reviewed ' +
+        escapeReportText(formation.frameCount ?? 0) + ' sampled frames and identified ' +
+        escapeReportText(formationShapes.length) +
+        ' team/phase shape pattern(s). These are sample-based geometric observations, not a definitive tactical verdict.</p>' +
+        formationTemporalCaution + formationCadenceCaution +
+        '<p>Sampling cadence: largest observed gap ' +
+        (formation.temporalCadence?.maxSampleGapSeconds !== null && formation.temporalCadence?.maxSampleGapSeconds !== undefined
+          ? Number(formation.temporalCadence.maxSampleGapSeconds).toFixed(2) + ' seconds'
+          : 'not available') + '; stable-run gap threshold ' +
+        Number(formation.temporalCadence?.thresholdSeconds ?? 4.05).toFixed(2) +
+        ' seconds. Cadence compatible: ' + (formation.temporalCadence?.compatible ? 'yes' : 'no') +
+        '. A stable run requires at least three same-phase, same-shape samples inside that gap threshold.</p>' +
+        '<p>Possession evidence: explicit labels ' + escapeReportText(formation.explicitFrames ?? 0) + ', repeated proximity-estimated phase samples ' + escapeReportText(formation.phaseEstimated ?? 0) + ', isolated estimates ' + escapeReportText(formation.singleEstimateFrames ?? 0) + ', contested samples ' + escapeReportText(formation.contestedFrames ?? 0) + ', and otherwise unconfirmed samples ' + escapeReportText(formation.unconfirmedFrames ?? 0) + '.</p>' +
+        (formationRows ? '<div class="table-wrap"><table class="formation-table"><caption>Coach-reviewed sample-based formation evidence</caption><thead><tr><th scope="col">Team</th><th scope="col">Possession phase</th><th scope="col">Estimated shape</th><th scope="col">Shape samples / eligible</th><th scope="col">Sample share</th><th scope="col">Geometry confidence</th><th scope="col">Evidence grades</th><th scope="col">Consistent frames</th><th scope="col">Consistent / sustained runs</th><th scope="col">Longest sustained run</th><th scope="col">Largest gap within stable run</th></tr></thead><tbody>' + formationRows + '</tbody></table></div>' : '<p>No valid 11-player shape patterns were recorded.</p>')
+        + phaseComparisonSection
+        + tacticalPatternSection
+        + formationTimelineSection
+      : '<h2>Formation review</h2><p>Not completed. Run the coach-assisted formation review and calibrate the pitch to add this section.</p>';
+    const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Full-match sampled analysis report</title>' +
+      '<style>body{font:16px/1.5 system-ui,sans-serif;max-width:900px;margin:40px auto;padding:0 20px;color:#17212b}' +
+      'h1,h2{line-height:1.2}table{border-collapse:collapse;width:100%;margin:20px 0}th,td{text-align:left;padding:10px;border-bottom:1px solid #d8dee5}' +
+      'th{background:#f5f7f9}th[scope="row"]{width:42%}.table-wrap{max-width:100%;overflow-x:auto}.formation-table{min-width:760px}.notice{padding:14px;background:#f5f7f9;border-left:4px solid #64748b}' +
+      'small{color:#52606d}</style></head><body><h1>Full-match sampled analysis report</h1>' +
+      '<p><small>Generated ' + escapeReportText(new Date().toLocaleString()) +
+      ' • Browser-local analysis • Experimental sampled evidence</small></p>' +
+      '<h2>Match processing overview</h2><table><caption>Sampled video processing metrics</caption><tbody>' + tableRows + '</tbody></table>' + qualitySection + formationSection +
+      '<h2>Interpretation and limitations</h2><div class="notice"><p>This report summarizes sampled detections and provisional anonymous tracklets. It does not establish player identities, complete player tracking, verified ball trajectories, passes, shots, tackles, possession, or physical distance and speed.</p>' +
+      '<p>Camera-motion values are low-resolution global-translation estimates only. Rotation, zoom, perspective, and residual movement may remain. Generic person and sports-ball detectors can miss distant, occluded, or visually ambiguous objects.</p>' +
+      '<p>Upper-body colour histograms are weak association cues that may be affected by lighting, shadows, occlusion, camera quality or similar kits. They do not establish player identity, team membership or tactical role.</p><p>Use tracklet IDs as review references, not player identities. Formation conclusions require coach-entered team/role labels and pitch calibration, and remain sample-based estimates.</p></div>' +
+      '<p>Original video and analysis data remain in the user\'s browser. This exported report contains summary metrics only.</p></body></html>';
+    downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), 'full-match-sampled-analysis-report.html');
+  }
+
   function renderResult(result) {
     results.replaceChildren();
     const rows = [
@@ -236,6 +482,12 @@
     detailedButton.textContent = 'Download detailed sampled detections';
     detailedButton.addEventListener('click', downloadDetailed);
     results.appendChild(detailedButton);
+    const coachReportButton = document.createElement('button');
+    coachReportButton.type = 'button';
+    coachReportButton.className = 'btn';
+    coachReportButton.textContent = 'Download readable match report';
+    coachReportButton.addEventListener('click', () => downloadCoachOverview(result));
+    results.appendChild(coachReportButton);
   }
 
   function formationAssignmentKey() {
@@ -269,11 +521,57 @@
     });
     return assignmentSaveChain;
   }
+  window.splSaveFormationAssignments = saveFormationAssignments;
   function invalidateFormationAnalysis() {
     lastFormationAnalysis = null;
     window.splFullMatchFormationAnalysis = null;
     downloadFormationReportButton.disabled = true;
     analyzeFormationButton.disabled = !formationPrepared || !window.splPitchCalibration;
+  }
+  function formationReadinessSummary(tracks, teams, frameCount, calibrationReady) {
+    const assignedByTeam = {
+      ours: tracks.filter(track => teams[track.id] === 'ours').length,
+      opp: tracks.filter(track => teams[track.id] === 'opp').length
+    };
+    const roles = window.splTrackletRoles || {};
+    const goalkeepers = ['ours', 'opp'].filter(team =>
+      tracks.some(track => teams[track.id] === team && roles[track.id] === 'goalkeeper')
+    ).length;
+    return [
+      { label: 'Sampled frames', detail: tracks.length ? frameCount + ' frames available' : 'No usable person tracklets', ready: frameCount >= 2 },
+      { label: 'Team labels', detail: 'Our team ' + assignedByTeam.ours + ' · Opponent ' + assignedByTeam.opp + ' tracklets assigned', ready: assignedByTeam.ours > 0 && assignedByTeam.opp > 0 },
+      { label: 'Goalkeeper roles', detail: goalkeepers + ' of 2 teams have a coach-labelled goalkeeper', ready: goalkeepers === 2 },
+      { label: 'Pitch calibration', detail: calibrationReady ? 'Four-corner calibration saved' : 'Save four visible pitch corners', ready: calibrationReady }
+    ];
+  }
+  window.splFormationReadinessSummary = formationReadinessSummary;
+  function refreshFormationReadiness() {
+    const panel = byId('fullMatchFormationReadiness');
+    if (!panel || !formationPrepared) return;
+    const tracks = (lastResult?.tracklets || []).filter(track => track.observations > 0);
+    const teams = window.splTrackletTeams || {};
+    const checks = formationReadinessSummary(tracks, teams, window.splSampledFrames.length, !!window.splPitchCalibration);
+    panel.replaceChildren();
+    const heading = document.createElement('h4');
+    heading.className = 'title';
+    heading.textContent = 'Formation review readiness';
+    panel.appendChild(heading);
+    const list = document.createElement('ul');
+    list.style.cssText = 'margin:6px 0 0;padding-left:20px';
+    checks.forEach(check => {
+      const item = document.createElement('li');
+      item.textContent = (check.ready ? 'Ready: ' : 'Needed: ') + check.label + ' · ' + check.detail;
+      item.style.color = check.ready ? 'var(--success, #18794e)' : 'var(--muted, #64748b)';
+      list.appendChild(item);
+    });
+    panel.appendChild(list);
+    const note = document.createElement('p');
+    note.className = 'hint';
+    note.textContent = checks.every(check => check.ready)
+      ? 'Prerequisites are present. The analyzer still needs exactly 11 calibrated player positions and an identifiable goalkeeper for each team in a frame; review coverage before interpreting any shape.'
+      : 'Complete the items above. Team labels are coach-entered and the formation output remains a sample-based geometric review, not an automatic tactical verdict.';
+    panel.appendChild(note);
+    analyzeFormationButton.disabled = !checks.every(check => check.ready);
   }
   function renderFormationAssignments() {
     formationAssignments.replaceChildren();
@@ -284,8 +582,85 @@
     formationAssignments.appendChild(heading);
     const note = document.createElement('p');
     note.className = 'hint';
-    note.textContent = 'Assign every tracklet used in shape analysis to Our team or Opponent. Mark each goalkeeper where possible. These are coach-entered labels, not automatic identity recognition.';
+    note.textContent = 'Assign every tracklet used in shape analysis to Our team or Opponent. Mark each goalkeeper where possible. Shirt-colour groups can suggest team assignments, but you must choose which group is yours and review the suggestions. Coach-entered labels always take priority.';
     formationAssignments.appendChild(note);
+
+    const suggestionPanel = document.createElement('div');
+    suggestionPanel.style.cssText = 'padding:12px;border:1px solid var(--line);border-radius:9px;background:#f8fafc;margin:10px 0';
+    const suggestionTitle = document.createElement('b');
+    suggestionTitle.textContent = 'Experimental shirt-colour team separation';
+    const suggestionHelp = document.createElement('p');
+    suggestionHelp.className = 'hint';
+    suggestionHelp.textContent = 'The browser groups anonymous tracklets by their upper-body colour signatures. It cannot know which group is your team. Review the proposed groups, choose your side, then explicitly apply the suggestions. Ambiguous tracklets remain unassigned.';
+    const suggestionActions = document.createElement('div');
+    suggestionActions.className = 'row';
+    suggestionActions.style.flexWrap = 'wrap';
+    const suggestButton = document.createElement('button');
+    suggestButton.type = 'button';
+    suggestButton.className = 'btn';
+    suggestButton.textContent = 'Suggest two team groups';
+    suggestButton.id = 'suggestAppearanceTeamGroups';
+    suggestButton.disabled = !tracks.some(track => Array.isArray(track.appearance));
+    const ourCluster = document.createElement('select');
+    ourCluster.style.maxWidth = '190px';
+    ourCluster.id = 'teamAppearanceOurCluster';
+    ourCluster.disabled = true;
+    [['A','Group A is our team'],['B','Group B is our team']].forEach(([value,label]) => {
+      const option = document.createElement('option'); option.value = value; option.textContent = label; ourCluster.appendChild(option);
+    });
+    const applyButton = document.createElement('button');
+    applyButton.type = 'button';
+    applyButton.className = 'btn primary';
+    applyButton.textContent = 'Apply reviewed suggestions';
+    applyButton.id = 'applyAppearanceTeamSuggestions';
+    applyButton.disabled = true;
+    const suggestionStatus = document.createElement('p');
+    suggestionStatus.id = 'teamAppearanceSuggestionStatus';
+    suggestionStatus.className = 'hint';
+    suggestionStatus.textContent = 'No team suggestions have been generated.';
+    let pendingSuggestions = null;
+    suggestButton.addEventListener('click', () => {
+      const clustering = window.SoccerVideoTeamClustering;
+      if (!clustering) { suggestionStatus.textContent = 'The local team-grouping module is unavailable.'; return; }
+      const eligible = tracks.filter(track => window.splTrackletTeamSources?.[track.id] !== 'coach');
+      pendingSuggestions = clustering.clusterAppearanceTeams(eligible);
+      if (pendingSuggestions.status !== 'suggestions_available') {
+        ourCluster.disabled = true;
+        applyButton.disabled = true;
+        suggestionStatus.textContent = pendingSuggestions.reason || 'There is not enough reliable shirt-colour evidence to suggest two groups.';
+        return;
+      }
+      ourCluster.disabled = false;
+      applyButton.disabled = false;
+      suggestionStatus.textContent = 'Provisional groups: A ' + pendingSuggestions.clusterCounts.A +
+        ', B ' + pendingSuggestions.clusterCounts.B + '; ambiguous or outlier tracklets left unassigned: ' +
+        pendingSuggestions.ambiguousTrackIds.length + '. Colour separation score: ' +
+        pendingSuggestions.clusterSeparation + '. Choose which group is your team. These are suggestions, not verified team identities.';
+    });
+    applyButton.addEventListener('click', async () => {
+      if (!pendingSuggestions || !window.SoccerVideoTeamClustering) return;
+      try {
+        const applied = window.SoccerVideoTeamClustering.buildTeamAssignments(
+          pendingSuggestions, ourCluster.value, window.splTrackletTeams, window.splTrackletTeamSources
+        );
+        window.splTrackletTeams = applied.teams;
+        window.splTrackletTeamSources = applied.sources;
+        invalidateFormationAnalysis();
+        await saveFormationAssignments();
+        renderFormationAssignments();
+        const status = byId('teamAppearanceSuggestionStatus');
+        if (status) status.textContent = 'Applied ' + applied.applied.length +
+          ' provisional team suggestions. Preserved ' + applied.preservedCoachLabels.length +
+          ' coach-entered labels. Review every assignment before formation analysis.';
+        setFormationStatus('Appearance-based team suggestions saved locally. Coach-entered labels were preserved.');
+      } catch (error) {
+        suggestionStatus.textContent = 'Could not apply team suggestions: ' + (error?.message || error);
+      }
+    });
+    suggestionActions.append(suggestButton, ourCluster, applyButton);
+    suggestionPanel.append(suggestionTitle, suggestionHelp, suggestionActions, suggestionStatus);
+    formationAssignments.appendChild(suggestionPanel);
+
     const list = document.createElement('div');
     list.className = 'grid';
     tracks.slice(0, 500).forEach(track => {
@@ -294,7 +669,7 @@
       row.style.cssText = 'flex-wrap:wrap;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)';
       const name = document.createElement('span');
       name.style.minWidth = '65px';
-      name.textContent = track.id + ' • ' + track.observations + ' samples';
+      name.textContent = track.id + ' • ' + track.observations + ' samples' + (window.splTrackletTeamSources?.[track.id] === 'appearance-suggestion' ? ' • colour suggestion' : '');
       const team = document.createElement('select');
       team.dataset.trackletTeam = track.id;
       team.style.maxWidth = '145px';
@@ -322,6 +697,7 @@
           delete window.splTrackletTeams[track.id];
           delete window.splTrackletTeamSources[track.id];
         }
+        refreshFormationReadiness();
         saveFormationAssignments().then(() => {
           formationStatus.textContent = 'Team assignment saved locally for ' + track.id + '.';
         }).catch(error => setFormationStatus('Could not save team assignment: ' + (error?.message || error), true));
@@ -330,6 +706,7 @@
         invalidateFormationAnalysis();
         if (role.value) window.splTrackletRoles[track.id] = role.value;
         else delete window.splTrackletRoles[track.id];
+        refreshFormationReadiness();
         saveFormationAssignments().catch(error => setFormationStatus('Could not save role assignment: ' + (error?.message || error), true));
       });
       label.addEventListener('change', () => {
@@ -342,11 +719,16 @@
       list.appendChild(row);
     });
     formationAssignments.appendChild(list);
+    const readiness = document.createElement('div');
+    readiness.id = 'fullMatchFormationReadiness';
+    readiness.style.cssText = 'margin-top:14px;padding-top:10px;border-top:1px solid var(--line)';
+    formationAssignments.appendChild(readiness);
     if (tracks.length > 500) {
       const more = document.createElement('p'); more.className = 'hint';
       more.textContent = 'Showing first 500 of ' + tracks.length + ' tracklets. Only assigned tracklets are included in formation calculations.';
       formationAssignments.appendChild(more);
     }
+    refreshFormationReadiness();
   }
   function setFormationStatus(message, error = false) {
     formationStatus.textContent = message;
@@ -440,7 +822,7 @@
     window.populatePitchCalibrationFrames();
     renderFormationAssignments();
     formationPrepared = true;
-    analyzeFormationButton.disabled = true;
+    refreshFormationReadiness();
     setFormationStatus('Prepared ' + window.splSampledFrames.length + ' sampled frames and ' + window.splDetectionTracks.length +
       ' anonymous tracklets. Assign teams and goalkeeper roles below, then use the existing four-corner pitch calibration card. Accepted low-resolution global-translation estimates are applied; rotation, zoom, perspective, and residual camera motion are not corrected.');
     const calibrationCard = byId('pitchCalibrationFrame')?.closest('.card');
@@ -465,8 +847,9 @@
       window.splFullMatchFormationAnalysis = analysis;
       downloadFormationReportButton.disabled = false;
       setFormationStatus('Formation review complete: ' + analysis.teamShapes.length + ' team/phase shape pattern(s) across ' +
-        analysis.frameCount + ' sampled frames. Possession phases: ' + analysis.confirmedFrames + ' confirmed, ' +
-        analysis.phaseEstimated + ' proximity-estimated, and the remainder unconfirmed. Review player coverage and geometric confidence below.');
+        analysis.frameCount + ' sampled frames. Possession evidence: ' + analysis.explicitFrames + ' explicit labels, ' +
+        analysis.phaseEstimated + ' repeated proximity estimates, ' + analysis.singleEstimateFrames + ' isolated estimates not phase-confirmed, ' +
+        analysis.contestedFrames + ' contested samples, and ' + analysis.unconfirmedFrames + ' otherwise unconfirmed. Review player coverage and geometric confidence below.');
       byId('videoFormationResults')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (error) {
       setFormationStatus('Formation analysis could not run: ' + (error?.message || error), true);
@@ -563,7 +946,10 @@
               ymin: detection.box.ymin / 100 * frame.height,
               xmax: detection.box.xmax / 100 * frame.width,
               ymax: detection.box.ymax / 100 * frame.height
-            }
+            },
+            ...(detection.label === 'person' && window.SoccerVideoAppearance
+              ? { appearance: window.SoccerVideoAppearance.extractUpperBodyHistogram(frame.canvas, detection.box) }
+              : {})
           }));
           return { detections };
         },
@@ -645,7 +1031,7 @@
       analysis: lastFormationAnalysis,
       limitations: [
         'Generic person and sports-ball detections are experimental and may miss or misclassify objects.',
-        'Tracklet IDs are anonymous and require coach review; team and goalkeeper labels are manually entered.',
+        'Tracklet IDs are anonymous and require coach review; team labels may be manually entered or suggested from shirt-colour groups, but suggestions require the coach to select which group is ours and review each assignment.',
         'Only low-resolution global translation estimates are applied when accepted; rotation, zoom, perspective, and residual motion are not compensated. Prefer a fixed or mostly fixed camera.',
         'Possession phase is estimated from ball proximity and may remain unconfirmed.',
         'Formation is a geometric sample-based review aid, not a definitive tactical verdict.',
@@ -660,10 +1046,12 @@
     lastFormationAnalysis = null;
     window.splFullMatchFormationAnalysis = null;
     downloadFormationReportButton.disabled = true;
-    if (window.splPitchCalibration) setFormationStatus('Pitch calibration saved. Assign the teams/roles, then run calibrated formation analysis.');
+    refreshFormationReadiness();
+    if (window.splPitchCalibration) setFormationStatus('Pitch calibration saved. Review the readiness checklist, then run calibrated formation analysis.');
   });
   byId('clearPitchCalibration')?.addEventListener('click', () => {
     analyzeFormationButton.disabled = true;
+    refreshFormationReadiness();
     lastFormationAnalysis = null;
     window.splFullMatchFormationAnalysis = null;
     downloadFormationReportButton.disabled = true;
@@ -723,7 +1111,36 @@
     controller.abort();
     resumePausedWork();
   });
-  fileInput.addEventListener('change', refreshAvailability);
+  function handleVideoSourceChange() {
+    if (active) return;
+    lastResult = null;
+    lastPlan = null;
+    lastVideoObjectUrl = null;
+    lastAssignmentKey = null;
+    formationPrepared = false;
+    invalidateFormationAnalysis();
+    window.splSampledFrames = [];
+    window.splDetectionCameraShifts = [];
+    window.splDetectionTracks = [];
+    window.splTrackletTeams = {};
+    window.splTrackletRoles = {};
+    window.splTrackletCustomLabels = {};
+    window.splTrackletAssignments = {};
+    window.splTrackletTeamSources = {};
+    window.splBallTracklets = [];
+    window.splBallPassCandidates = [];
+    window.splPitchCalibration = null;
+    window.splPitchCalibrationPoints = [];
+    window.splDetectionComplete = false;
+    results.replaceChildren();
+    formationAssignments.replaceChildren();
+    prepareFormationButton.disabled = true;
+    analyzeFormationButton.disabled = true;
+    setFormationStatus('New local video selected. Previous match review state was cleared; existing local checkpoints remain stored under their original source.');
+    refreshAvailability();
+  }
+
+  fileInput.addEventListener('change', handleVideoSourceChange);
   video.addEventListener('loadedmetadata', refreshAvailability);
   video.addEventListener('loadeddata', refreshAvailability);
   refreshAvailability();

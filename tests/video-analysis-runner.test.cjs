@@ -6,6 +6,19 @@ assert.ok(globalThis.crypto?.subtle, 'Node runtime must expose Web Crypto');
 const planner = require('../video-sample-planner.js');
 const runner = require('../video-analysis-runner.js');
 
+const validAppearance = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const appearanceValidation = runner.validateInference({ detections: [{
+  label: 'person', score: 0.9, box: { xmin: 1, ymin: 1, xmax: 20, ymax: 30 }, appearance: validAppearance
+}] }, 100, 100);
+assert.deepEqual(appearanceValidation.detections[0].appearance, validAppearance);
+const noAppearance = runner.validateInference({ detections: [{
+  label: 'person', score: 0.9, box: { xmin: 1, ymin: 1, xmax: 20, ymax: 30 }, appearance: null
+}] }, 100, 100);
+assert.equal(noAppearance.detections[0].appearance, undefined, 'unavailable appearance data must not invalidate a valid detection');
+assert.throws(() => runner.validateInference({ detections: [{
+  label: 'person', score: 0.9, box: { xmin: 1, ymin: 1, xmax: 20, ymax: 30 }, appearance: [1, 0]
+}] }, 100, 100), /appearance descriptor/);
+
 class FakeVideo extends EventTarget {
   constructor(duration) {
     super();
@@ -66,7 +79,8 @@ function baseOptions(overrides = {}) {
         inferenceCalls++;
         return { detections: [{
           label: 'person', score: 0.9,
-          box: { xmin: 10, ymin: 10, xmax: 30, ymax: 80 }
+          box: { xmin: 10, ymin: 10, xmax: 30, ymax: 80 },
+          appearance: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         }, {
           label: 'sports ball', score: 0.9,
           box: { xmin: 60, ymin: 50, xmax: 64, ymax: 55 }
@@ -103,6 +117,8 @@ function baseOptions(overrides = {}) {
   const storedChunk = [...setup.store.records.values()].find(record => Number.isInteger(record.chunkIndex));
   assert.equal(storedChunk.observations[0].detections[0].trackletId, 'T1');
   assert.equal(storedChunk.observations[0].detections[0].associationStatus, 'new_anonymous_tracklet');
+  assert.equal(storedChunk.observations[0].detections[0].appearance.length, 12,
+    'player appearance evidence must survive local chunk storage and tracking replay');
   assert.equal(storedChunk.observations[1].detections[0].trackletId, 'T1');
   assert.equal(storedChunk.observations[1].detections[0].associationStatus, 'provisional_match');
   assert.equal(storedChunk.observations[0].detections[1].ballTrackletId, 'B1');
@@ -125,6 +141,20 @@ function baseOptions(overrides = {}) {
   });
   assert.notEqual(changedModel.settingsSignature, first.settingsSignature);
   assert.equal(setup.inferenceCalls, 4, 'a changed model must not reuse old detections');
+
+  const changedSourceFile = new Blob([new Uint8Array(128 * 1024).fill(23)], { type: 'video/mp4' });
+  const changedSourceVideo = new FakeVideo(2);
+  const changedSource = await runner.runVideoAnalysis({
+    ...setup.options,
+    file: changedSourceFile,
+    video: changedSourceVideo
+  });
+  assert.notEqual(changedSource.sourceFingerprint, first.sourceFingerprint,
+    'different video bytes must produce a different source fingerprint');
+  assert.equal(changedSource.settingsSignature, first.settingsSignature,
+    'the source-isolation test must keep detector and processing settings identical');
+  assert.equal(setup.inferenceCalls, 6,
+    'a different video must trigger fresh inference even when model and settings match');
 
   const abort = new AbortController();
   abort.abort();

@@ -243,7 +243,18 @@
           (box.xmin < 0 || box.ymin < 0 || box.xmax > frameWidth || box.ymax > frameHeight)) {
         throw new RangeError('Detector box lies outside the source frame dimensions');
       }
-      return { label: detection.label, score: detection.score, box: { xmin: box.xmin, ymin: box.ymin, xmax: box.xmax, ymax: box.ymax } };
+      let appearance;
+      if (detection.appearance !== undefined && detection.appearance !== null) {
+        const descriptor = detection.appearance;
+        if (!Array.isArray(descriptor) || descriptor.length !== 12 ||
+            descriptor.some(item => !Number.isFinite(item) || item < 0 || item > 1) ||
+            Math.abs(descriptor.reduce((sum, item) => sum + item, 0) - 1) > 0.001) {
+          throw new TypeError('Detector returned an invalid player appearance descriptor');
+        }
+        if (detection.label === 'person') appearance = descriptor.slice();
+      }
+      return { label: detection.label, score: detection.score, box: { xmin: box.xmin, ymin: box.ymin, xmax: box.xmax, ymax: box.ymax },
+        ...(appearance ? { appearance } : {}) };
     });
     return { detections };
   }
@@ -572,7 +583,7 @@
               };
               return;
             }
-            normalized.push({ label: detection.label, score: detection.score, box });
+            normalized.push({ label: detection.label, score: detection.score, box, ...(Array.isArray(detection.appearance) ? { appearance: detection.appearance } : {}) });
             sourceIndices.push(detectionIndex);
           });
           const update = tracking.updateState(trackingState, {

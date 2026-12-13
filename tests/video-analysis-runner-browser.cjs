@@ -49,6 +49,52 @@ const { chromium } = require('playwright');
       const first = await SoccerVideoAnalysisRunner.runVideoAnalysis(options);
       const firstCalls = calls;
       const second = await SoccerVideoAnalysisRunner.runVideoAnalysis(options);
+
+      const resumeFile = new Blob([new Uint8Array(96 * 1024).fill(17)], { type: 'video/mp4' });
+      const resumeUrl = URL.createObjectURL(resumeFile);
+      const resumeVideo = new FakeVideo(10, resumeUrl);
+      const resumePlan = SoccerVideoSamplePlanner.createPlan({ durationSeconds: 10, targetFps: 1, chunkSeconds: 5 });
+      if (resumePlan.chunkCount !== 2) throw new Error('Resume scenario should contain two independently checkpointed chunks');
+      let resumeCalls = 0;
+      let pauseAfterFirstChunk = false;
+      const interruptedController = new AbortController();
+      const resumeOptions = {
+        video: resumeVideo, file: resumeFile, plan: resumePlan, store,
+        signal: interruptedController.signal,
+        modelVersion: 'browser-test-model@resume-1',
+        runtimeVersion: 'browser-test-runtime@resume-1',
+        inferenceSettings: { scoreThreshold: 0.5 },
+        captureFrame: async () => ({ width: 640, height: 360, canvas: null }),
+        inferFrame: async () => {
+          resumeCalls++;
+          return { detections: [{
+            label: 'person', score: 0.9,
+            box: { xmin: 12, ymin: 12, xmax: 42, ymax: 102 }
+          }] };
+        },
+        isPaused: () => pauseAfterFirstChunk,
+        waitWhilePaused: () => new Promise(() => {}),
+        onProgress: progress => {
+          if (progress.status === 'running' && progress.completedSamples === 5) pauseAfterFirstChunk = true;
+          if (progress.status === 'paused' && progress.completedSamples === 5) interruptedController.abort();
+        }
+      };
+      let interrupted = false;
+      try {
+        await SoccerVideoAnalysisRunner.runVideoAnalysis(resumeOptions);
+      } catch (error) {
+        interrupted = error?.name === 'AbortError';
+      }
+      const callsBeforeResume = resumeCalls;
+      const resumedProgress = [];
+      const resumed = await SoccerVideoAnalysisRunner.runVideoAnalysis({
+        ...resumeOptions,
+        signal: new AbortController().signal,
+        isPaused: () => false,
+        waitWhilePaused: async () => {},
+        onProgress: progress => resumedProgress.push(progress)
+      });
+      URL.revokeObjectURL(resumeUrl);
       store.close();
       URL.revokeObjectURL(objectUrl);
       return {
@@ -58,7 +104,15 @@ const { chromium } = require('playwright');
         tracklets: first.trackletCount,
         firstCalls,
         totalCalls: calls,
-        identityStatus: first.identityStatus
+        identityStatus: first.identityStatus,
+        resume: {
+          interrupted,
+          callsBeforeResume,
+          callsAfterResume: resumeCalls,
+          status: resumed.status,
+          processedSamples: resumed.processedSamples,
+          initialResumeProgress: resumedProgress[0]?.completedSamples
+        }
       };
     });
     assert.equal(result.firstStatus, 'complete');
@@ -68,7 +122,16 @@ const { chromium } = require('playwright');
     assert.equal(result.firstCalls, 2);
     assert.equal(result.totalCalls, 2, 'IndexedDB resume must not rerun completed inference');
     assert.equal(result.identityStatus, 'not_established');
-    console.log('Browser IndexedDB/local Blob runner test passed.');
+
+    assert.equal(result.resume.interrupted, true, 'the first run should stop after its first completed chunk is checkpointed');
+    assert.equal(result.resume.callsBeforeResume, 5, 'only the first chunk should be inferred before interruption');
+    assert.equal(result.resume.status, 'complete');
+    assert.equal(result.resume.processedSamples, 10);
+    assert.equal(result.resume.callsAfterResume, 10, 'resuming must infer only the remaining chunk, not repeat completed inference');
+    assert.equal(result.resume.initialResumeProgress, 5,
+      'resume progress should begin at the saved five-sample checkpoint');
+    console.log('Browser IndexedDB/local Blob runner test passed, including interrupted checkpoint resume without repeated inference.');
+
   } finally {
     await browser.close();
   }
