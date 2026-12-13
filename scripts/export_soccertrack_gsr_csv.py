@@ -87,14 +87,18 @@ def annotation_to_tracking_row(annotation, categories, fps=25.0, stride_frames=5
     team = {"left": left_team, "right": right_team}.get(team_side)
     if not team:
         return None
-    player_id = attrs.get("player_id", annotation.get("player_id"))
-    if player_id is None or str(player_id).strip() == "":
-        track_id = annotation.get("track_id", annotation.get("id"))
-        if track_id is None:
-            return None
-        player_id = f"track-{track_id}"
     jersey = attrs.get("jersey", attrs.get("jersey_number",
                          annotation.get("jersey_number", "")))
+    player_id = attrs.get("player_id", annotation.get("player_id"))
+    if player_id is None or str(player_id).strip() == "":
+        track_id = annotation.get("track_id")
+        if track_id is not None:
+            player_id = f"track-{track_id}"
+        elif jersey is not None and str(jersey).strip() != "":
+            player_id = f"{team_side}-jersey-{jersey}"
+        else:
+            # COCO annotation id is unique per frame, not a persistent player ID.
+            return None
     return {
         "timestamp": f"{timestamp:.3f}", "player_id": str(player_id),
         "team": team, "x": coordinates[0], "y": coordinates[1],
