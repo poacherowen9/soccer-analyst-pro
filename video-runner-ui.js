@@ -486,8 +486,9 @@
       window.splFullMatchFormationAnalysis = analysis;
       downloadFormationReportButton.disabled = false;
       setFormationStatus('Formation review complete: ' + analysis.teamShapes.length + ' team/phase shape pattern(s) across ' +
-        analysis.frameCount + ' sampled frames. Possession phases: ' + analysis.confirmedFrames + ' confirmed, ' +
-        analysis.phaseEstimated + ' proximity-estimated, and the remainder unconfirmed. Review player coverage and geometric confidence below.');
+        analysis.frameCount + ' sampled frames. Possession evidence: ' + analysis.explicitFrames + ' explicit labels, ' +
+        analysis.phaseEstimated + ' repeated proximity estimates, ' + analysis.singleEstimateFrames + ' isolated estimates not phase-confirmed, ' +
+        analysis.contestedFrames + ' contested samples, and ' + analysis.unconfirmedFrames + ' otherwise unconfirmed. Review player coverage and geometric confidence below.');
       byId('videoFormationResults')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (error) {
       setFormationStatus('Formation analysis could not run: ' + (error?.message || error), true);
