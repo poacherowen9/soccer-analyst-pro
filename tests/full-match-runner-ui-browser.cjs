@@ -177,8 +177,6 @@ const { chromium } = require('playwright');
         ready: summarize(tracks, { p1: 'ours', p2: 'opp' }, 4, true)
       };
     });
-    assert.equal(readiness.missing.every(item => !item.ready), false,
-      'sampled frames should be recognized as a satisfied prerequisite even when labels/calibration are missing');
     assert.equal(readiness.missing[0].ready, true);
     assert.equal(readiness.missing[1].ready, false);
     assert.equal(readiness.missing[2].ready, false);
