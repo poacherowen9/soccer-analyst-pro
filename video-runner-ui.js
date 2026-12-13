@@ -7,9 +7,10 @@
   const runButton = byId('runFullMatchRunner');
   const pauseButton = byId('pauseFullMatchRunner');
   const cancelButton = byId('cancelFullMatchRunner');
+  const clearButton = byId('clearFullMatchRunnerData');
   const status = byId('fullMatchRunnerStatus');
   const results = byId('fullMatchRunnerResults');
-  if (!fileInput || !video || !runButton || !pauseButton || !cancelButton || !status || !results) return;
+  if (!fileInput || !video || !runButton || !pauseButton || !cancelButton || !clearButton || !status || !results) return;
 
   let controller = null;
   let paused = false;
@@ -123,6 +124,7 @@
     runButton.disabled = true;
     pauseButton.disabled = false;
     cancelButton.disabled = false;
+    clearButton.disabled = true;
     pauseButton.textContent = 'Pause';
     results.replaceChildren();
     video.pause();
@@ -197,6 +199,7 @@
       controller = null;
       pauseButton.disabled = true;
       cancelButton.disabled = true;
+      clearButton.disabled = false;
       runButton.disabled = !localSourceReady();
       lockedControls.forEach((control, index) => { control.disabled = previousControlStates[index]; });
       video.controls = previousVideoControls;
@@ -212,6 +215,21 @@
       paused = true;
       pauseButton.textContent = 'Resume';
       setStatus('Pause requested. The current inference/sample will finish before the runner pauses.');
+    }
+  });
+  clearButton.addEventListener('click', async () => {
+    if (active) return;
+    if (!window.confirm('Delete all locally stored sequential video detections, tracklets and checkpoints from this browser? This does not delete your original video file.')) return;
+    clearButton.disabled = true;
+    try {
+      await window.SoccerVideoAnalysisRunner.clearLocalStore();
+      results.replaceChildren();
+      lastResult = null;
+      setStatus('All local sequential analysis data and checkpoints have been cleared from this browser.');
+    } catch (error) {
+      setStatus('Could not clear local analysis data: ' + (error?.message || error), true);
+    } finally {
+      clearButton.disabled = false;
     }
   });
   cancelButton.addEventListener('click', () => {
