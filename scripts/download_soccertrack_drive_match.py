@@ -9,7 +9,7 @@ import argparse
 from pathlib import Path, PurePosixPath
 
 DRIVE_FOLDER_URL = "https://drive.google.com/drive/folders/1N2Qx2qkFgRtpbHitl2Vh6sLVYGgqkWwn?usp=sharing"
-ASSET_DIRS = {"video": "videos", "mot": "mot", "gsr": "gsr", "bas": "bas"}
+ASSET_DIRS = {"video": "videos", "raw": "raw", "mot": "mot", "gsr": "gsr", "bas": "bas"}
 
 
 def belongs_to_match(relative_path, match_id, assets):
@@ -61,7 +61,13 @@ def download_match(match_id, output, assets=("video", "mot", "gsr", "bas"),
                                 if directory.casefold() in normalized_parts)
         print(f"{'Would download' if dry_run else 'Selected'}: {item.path}")
 
-    required = {"video", "mot"}
+    required = {"mot"}
+    if "raw" in assets:
+        required.add("raw")
+    elif "video" in assets:
+        required.add("video")
+    else:
+        raise ValueError("select either raw or video assets together with mot")
     missing = required - categories_found
     if missing:
         found_text = ", ".join(sorted(categories_found)) if categories_found else "none"
@@ -102,10 +108,10 @@ def download_match(match_id, output, assets=("video", "mot", "gsr", "bas"),
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--match", default="128057", help="MOT test match ID (default: 128057; alternate: 132831)")
+    parser.add_argument("--match", default="128057", help="Validated MOT test match ID (default: 128057)")
     parser.add_argument("--out", type=Path, default=Path("data/soccertrack-v2"))
     parser.add_argument("--assets", nargs="+", choices=tuple(ASSET_DIRS), 
-                        default=("video", "mot", "gsr", "bas"))
+                        default=("raw", "mot"))
     parser.add_argument("--folder-url", default=DRIVE_FOLDER_URL)
     parser.add_argument("--dry-run", action="store_true", help="List selected files without downloading")
     args = parser.parse_args()
