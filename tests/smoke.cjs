@@ -806,6 +806,15 @@ const fs = require('fs');
   if(JSON.stringify(optimalAssignment)!=='[1,0]') throw new Error('Tracklet matcher did not find the globally lower-cost one-to-one assignment: '+JSON.stringify(optimalAssignment));
   const unmatchedAssignment=await page.evaluate(()=>minimumCostTrackAssignment([[.01,.49],[.49,1e6]],.5));
   if(JSON.stringify(unmatchedAssignment)!=='[0,-1]') throw new Error('Tracklet matcher forced a weak match instead of leaving the ambiguous track unmatched: '+JSON.stringify(unmatchedAssignment));
+  const invalidAssignmentQa=await page.evaluate(()=>{
+    const errors=[];
+    for(const [costs,unmatched] of [[null,.5],[[null],.5],[[],NaN],[[.1],[.2,.3]]]){
+      try{minimumCostTrackAssignment(costs,unmatched);errors.push('accepted invalid matrix')}
+      catch(error){errors.push(error.message)}
+    }
+    return errors;
+  });
+  if(invalidAssignmentQa.some(message=>message==='accepted invalid matrix'))throw new Error('Tracklet matcher accepted an invalid cost matrix: '+JSON.stringify(invalidAssignmentQa));
   const cameraMotionQa=await page.evaluate(async()=>{
     const base=document.createElement('canvas');base.width=100;base.height=60;const ctx=base.getContext('2d');
     ctx.fillStyle='#444444';ctx.fillRect(0,0,100,60);let seed=12345;
