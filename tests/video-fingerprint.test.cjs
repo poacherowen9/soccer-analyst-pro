@@ -96,6 +96,13 @@ function reference(bytes) {
   for (const signal of ['abort', {}, { aborted: false }, { aborted: 'no', addEventListener() {}, removeEventListener() {} }]) {
     await assert.rejects(fingerprintSource(new Blob(['x']), { signal }), /signal/);
   }
+  let signalChecks = 0;
+  const malformedSignal = {
+    get aborted() { return ++signalChecks === 1 ? false : undefined; },
+    addEventListener() {},
+    removeEventListener() {}
+  };
+  await assert.rejects(fingerprintSource(new Blob(['x']), { signal: malformedSignal }), /Invalid abort signal/);
   const alreadyAborted = new AbortController();
   alreadyAborted.abort();
   await assert.rejects(fingerprintSource(new Blob(['x']), { signal: alreadyAborted.signal }), { name: 'AbortError' });

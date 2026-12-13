@@ -8,7 +8,10 @@
   const VERSION = 2;
 
   function checkAbort(signal) {
-    if (signal && signal.aborted) {
+    if (!signal) return;
+    const aborted = signal.aborted;
+    if (typeof aborted !== 'boolean') throw new TypeError('Invalid abort signal');
+    if (aborted) {
       const error = new Error('Source fingerprinting cancelled');
       error.name = 'AbortError';
       throw error;
