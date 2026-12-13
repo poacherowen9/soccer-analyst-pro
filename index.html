@@ -710,6 +710,166 @@ canvas{max-width:100%}
  color:inherit;
 }
 
+
+
+/* Video analysis + match reporting: unified dark coaching workspace */
+#page-video .head,
+#page-matches .head{
+ background:
+  radial-gradient(circle at 88% 12%,rgba(116,166,199,.18),transparent 34%),
+  linear-gradient(118deg,#14263a,#101b2b 72%,#172d40)!important;
+ border:1px solid #30465c!important;
+ border-radius:15px!important;
+ padding:22px 24px!important;
+ margin-bottom:16px!important;
+ box-shadow:0 14px 32px rgba(0,0,0,.2)!important;
+}
+#page-video .head h2,
+#page-matches .head h2{color:#f2f6fb!important;letter-spacing:-.55px}
+#page-video .head .muted,
+#page-matches .head .muted{color:#a9bbcd!important}
+#page-video>.card,
+#page-video .grid>.card,
+#page-matches>.card,
+#page-matches .grid>.card,
+#page-video .card .card,
+#page-matches .card .card{
+ background:linear-gradient(150deg,#17283b,#121f30)!important;
+ color:#e8eef6!important;
+ border:1px solid #344a61!important;
+ border-radius:13px!important;
+ box-shadow:0 8px 22px rgba(0,0,0,.13)!important;
+}
+#page-video .card h3,#page-video .card h4,
+#page-matches .card h3,#page-matches .card h4,
+#page-video .title,#page-matches .title{
+ color:#f0f5fb!important;
+}
+#page-video .muted,#page-video .hint,
+#page-matches .muted,#page-matches .hint{
+ color:#aebed0!important;
+}
+#page-video .notice,#page-matches .notice{
+ background:linear-gradient(135deg,#1b3044,#17283a)!important;
+ color:#d7e3ef!important;
+ border:1px solid #3a536b!important;
+ border-left:3px solid #a7e36b!important;
+ border-radius:10px!important;
+}
+#page-video details.card>summary{
+ color:#e6eef7!important;
+ padding:2px 0 8px;
+}
+#page-video .field label,#page-matches .field label{
+ color:#c5d2df!important;
+ font-weight:700;
+}
+#page-video input:not([type=checkbox]):not([type=radio]),
+#page-video select,#page-video textarea,
+#page-matches input:not([type=checkbox]):not([type=radio]),
+#page-matches select,#page-matches textarea{
+ background:#0b1725!important;
+ color:#edf3fa!important;
+ border:1px solid #3a5068!important;
+ border-radius:8px!important;
+ color-scheme:dark;
+}
+#page-video input::placeholder,#page-video textarea::placeholder,
+#page-matches input::placeholder,#page-matches textarea::placeholder{
+ color:#8296ab!important;opacity:1;
+}
+#page-video input:focus,#page-video select:focus,#page-video textarea:focus,
+#page-matches input:focus,#page-matches select:focus,#page-matches textarea:focus{
+ outline:0!important;border-color:#a7e36b!important;
+ box-shadow:0 0 0 3px rgba(167,227,107,.13)!important;
+}
+#page-video option,#page-matches option{
+ background:#101d2c!important;color:#edf3fa!important;
+}
+#page-video .btn:not(.primary),#page-matches .btn:not(.primary){
+ background:#20344a!important;color:#e8eef6!important;
+ border:1px solid #40566d!important;
+}
+#page-video .btn:not(.primary):hover,#page-matches .btn:not(.primary):hover{
+ background:#29445e!important;border-color:#66819b!important;
+}
+#page-video .btn.primary,#page-matches .btn.primary{
+ background:linear-gradient(135deg,#c0f77b,#91d955)!important;
+ border-color:#a8e66a!important;color:#102033!important;
+ box-shadow:0 5px 14px rgba(130,190,75,.16)!important;
+}
+#page-video .video{
+ display:block;width:100%;max-width:100%;min-height:180px;
+ background:#050a11!important;border:1px solid #3a5068!important;
+ border-radius:11px!important;box-shadow:0 10px 25px rgba(0,0,0,.25);
+}
+#page-video #openExternalVideo{
+ margin-top:8px;text-decoration:none;
+}
+#page-video #videoStatus,#page-video #frameSamplingPlan,
+#page-video #frameSampleStatus,#page-video #detectionStatus,
+#page-video #videoPipelineStatus,#page-video #ballTraceStatus{
+ display:block;padding:9px 11px;margin-top:8px;
+ background:#101e2e;border:1px solid #30465c;border-radius:8px;
+ color:#b9c9d8!important;
+}
+#page-video #frameSampleGallery,
+#page-video #detectionResults{
+ gap:10px;
+}
+#page-video #frameSampleGallery img,
+#page-video #detectionResults img,
+#page-video #frameSampleGallery canvas,
+#page-video #detectionResults canvas{
+ max-width:100%;height:auto;border:1px solid #3a5068;
+ border-radius:9px;background:#09121e;
+}
+#page-video #ballTrackReview,#page-video #ballPassReview,
+#page-video #trackletReview,#page-video #trackingAnalysis{
+ background:#101e2e!important;color:#e8eef6!important;
+ border:1px solid #344a61!important;border-radius:11px!important;
+}
+#page-video table,#page-matches table{
+ background:#111f30!important;color:#dce6f0!important;
+ border-color:#344a61!important;
+}
+#page-video th,#page-matches th{
+ background:#20344a!important;color:#eaf1f8!important;
+ border-color:#40566d!important;
+}
+#page-video td,#page-matches td{
+ background:#142438!important;color:#d4dfeb!important;
+ border-color:#344a61!important;
+}
+#page-video .empty,#page-matches .empty,
+#page-matches #report,#page-matches #coachPackOutput{
+ background:#101e2e!important;color:#aebed0!important;
+ border:1px dashed #40566d!important;border-radius:10px!important;
+ padding:13px!important;
+}
+#page-matches #report h1,#page-matches #report h2,
+#page-matches #report h3,#page-matches #coachPackOutput h1,
+#page-matches #coachPackOutput h2,#page-matches #coachPackOutput h3{
+ color:#f0f5fb!important;
+}
+#page-matches #report p,#page-matches #report li,
+#page-matches #coachPackOutput p,#page-matches #coachPackOutput li{
+ color:#c0cedc!important;
+}
+#page-matches #report .card,#page-matches #coachPackOutput .card,
+#page-matches #report .panel,#page-matches #coachPackOutput .panel{
+ background:#17283b!important;color:#e8eef6!important;
+ border-color:#344a61!important;
+}
+#page-video hr,#page-matches hr{border-color:#30465c!important}
+@media(max-width:700px){
+ #page-video .head,#page-matches .head{padding:17px!important}
+ #page-video .row,#page-matches .row{flex-wrap:wrap}
+ #page-video .row>.grow{min-width:100%}
+ #page-video .video{min-height:145px}
+ #page-matches .form-grid{grid-template-columns:minmax(0,1fr)}
+}
+
 </style></head><body><div class="app">
 <aside class="side" id="side"><div class="brand"><div class="logo">S</div><div><b>SOCCER PERFORMANCE LAB</b><small>ANALYSIS • DEVELOPMENT • RECRUITING</small></div></div>
 <div class="group"><div class="label">Overview</div><button class="nav active" data-page="home">▦ &nbsp;Dashboard</button></div>
