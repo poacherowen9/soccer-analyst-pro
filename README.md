@@ -86,7 +86,7 @@ For a free, open pitch-space reference dataset, the IDSSE Sportec exporter can d
 ```bash
 pip install kloppy
 python scripts/export_idsse_tracking_csv.py \\
-  --match-id J03WMX --sample-rate 5 \\
+  --match-id J03WMX --target-fps 5 \\
   --out data/idsse-J03WMX-tracking.csv
 ```
 
