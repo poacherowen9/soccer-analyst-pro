@@ -43,5 +43,8 @@ assert.throws(() => planner.getChunk(plan, -1), /chunk index/);
 assert.throws(() => planner.getChunk(plan, 2), /chunk index/);
 assert.throws(() => planner.remainingChunks(plan, 3), /completedCount/);
 assert.throws(() => planner.assertPlan({ ...plan, chunkCount: 99 }), /inconsistent/);
+assert.throws(() => planner.assertPlan({ ...plan, startTimeUs: 0 }), /timing fields/);
+assert.throws(() => planner.assertPlan({ ...plan, targetFps: 4 }), /timing fields/);
+assert.throws(() => planner.assertPlan({ ...plan, checkpointPlan: { ...plan.checkpointPlan, extra: true } }), /inconsistent/);
 
 console.log('Video sample planner tests passed.');
