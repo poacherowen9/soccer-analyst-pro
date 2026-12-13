@@ -134,7 +134,8 @@ def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600,
         for person in detected_people:
             objects.append({"label": "person", "trackletId": person["trackletId"],
                             "boxPercent": person["boxPercent"], "confidence": person["confidence"]})
-        predictions.append({"timestampSeconds": float(frame_info["timestampSeconds"]),
+        predictions.append({"sourceFrame": source_frame,
+                            "timestampSeconds": float(frame_info["timestampSeconds"]),
                             "detections": objects})
         print(f"Frame {source_frame}: {len(detected_people)} people, "
               f"{sum(o['label'] == 'sports ball' for o in objects)} balls")
@@ -143,7 +144,9 @@ def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600,
               "model": "torchvision Faster R-CNN MobileNetV3 Large 320 FPN (COCO)",
               "modelScope": "generic COCO person/sports-ball baseline; not soccer-specialist",
               "tracker": ("motion-predictive global association; experimental provisional IDs" if tracker == "motion" else "greedy IoU/centre-distance association; provisional IDs"),
-              "device": device, "confidenceThreshold": confidence, "frames": predictions}
+              "device": device, "confidenceThreshold": confidence,
+              "calibration": "SoccerTrack v2 fisheye remap" if mapx is not None else None,
+              "frames": predictions}
     Path(output_path).write_text(json.dumps(output, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(f"Wrote {len(predictions)} prediction frames to {output_path} using {device}")
 
@@ -157,12 +160,18 @@ def main():
     parser.add_argument("--max-side", type=int, default=1600)
     parser.add_argument("--tracker", choices=("greedy", "motion"), default="greedy", help="motion is experimental; compare against the greedy baseline")
     parser.add_argument("--max-age", type=int, default=2, help="frames to retain unmatched motion tracks")
+    parser.add_argument("--mapx", type=Path, help="Optional SoccerTrack v2 fisheye remap mapx.npy")
+    parser.add_argument("--mapy", type=Path, help="Optional SoccerTrack v2 fisheye remap mapy.npy")
     args = parser.parse_args()
     if not 0 < args.confidence < 1 or args.max_side < 320:
         parser.error("confidence must be between 0 and 1 and max-side at least 320")
     if args.max_age < 0:
         parser.error("max-age must be non-negative")
-    run(args.video, args.reference, args.out, args.confidence, args.max_side, args.tracker, args.max_age)
+    try:
+        run(args.video, args.reference, args.out, args.confidence, args.max_side,
+            args.tracker, args.max_age, args.mapx, args.mapy)
+    except (OSError, ValueError, RuntimeError) as error:
+        parser.error(str(error))
 
 
 if __name__ == "__main__":
