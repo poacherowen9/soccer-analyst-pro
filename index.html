@@ -447,20 +447,47 @@ function renderTrackingFrames(){
  $('trackingSummary').textContent=frames.length?frames.length+' coordinate frames stored locally; '+explicit+' explicit possession labels, '+confirmed+' repeated proximity estimates accepted for phase analysis, '+unconfirmed+' isolated proximity estimates left unconfirmed and '+contested+' contested near-ball frames left unlabelled. A proximity phase requires the same team to be nearest in at least two consecutive samples no more than 10 seconds apart. Select a frame and send it to the tactical board.':'No tracking frames imported yet.';
 }
 function parseMetricaTrackingCsv(text,sampleInterval=5){
- const rows=parseCSV(String(text).replace(/^\uFEFF/,''));if(rows.length<4)throw new Error('Metrica raw tracking CSV needs three header rows and at least one data row.');
- if(!Number.isFinite(Number(sampleInterval))||Number(sampleInterval)<=0)throw new Error('Metrica sample interval must be a positive number of seconds.');
+ const rows=parseCSV(String(text).replace(/^\\uFEFF/,''));
+ if(rows.length<4)throw new Error('Metrica raw tracking CSV needs three header rows and at least one data row.');
+ const interval=Number(sampleInterval);
+ if(sampleInterval==null||String(sampleInterval).trim()===''||!Number.isFinite(interval)||interval<=0)throw new Error('Metrica sample interval must be a positive number of seconds.');
  const teamRow=rows[0],headers=rows[2],team=teamRow.slice(3).find(v=>String(v||'').trim())||'';
  if(!/home|away/i.test(team))throw new Error('Could not identify Home or Away from the Metrica CSV header. Select the original RawTrackingData Home and Away files.');
- const playerCols=[];let ballCol=-1;for(let c=3;c<headers.length;c++){if(/^Player/i.test(String(headers[c]||'').trim()))playerCols.push({col:c,id:String(headers[c]).replace(/^Player/i,'').trim()});else if(/^Ball$/i.test(String(headers[c]||'').trim()))ballCol=c}
+ const playerCols=[];let ballCol=-1;
+ for(let c=3;c<headers.length;c++){if(/^Player/i.test(String(headers[c]||'').trim()))playerCols.push({col:c,id:String(headers[c]).replace(/^Player/i,'').trim()});else if(/^Ball$/i.test(String(headers[c]||'').trim()))ballCol=c}
  if(!playerCols.length||ballCol<0)throw new Error('Metrica CSV headers must include Player columns and Ball coordinates.');
  const coordinate=value=>String(value??'').trim()===''?NaN:Number(value);
- const minByPeriod=new Map(),maxByPeriod=new Map();for(let i=3;i<rows.length;i++){const r=rows[i],p=Number(r[0]),t=Number(r[2]);if(Number.isFinite(p)&&Number.isFinite(t)){minByPeriod.set(p,Math.min(minByPeriod.has(p)?minByPeriod.get(p):Infinity,t));maxByPeriod.set(p,Math.max(maxByPeriod.has(p)?maxByPeriod.get(p): -Infinity,t))}}
- const offsets=new Map();let previousEnd=0;[...maxByPeriod.keys()].sort((a,b)=>a-b).forEach(p=>{const offset=minByPeriod.get(p)<=previousEnd?previousEnd:0;offsets.set(p,offset);previousEnd=Math.max(previousEnd,offset+maxByPeriod.get(p))});
- const output=[];let lastBucket=null;for(let i=3;i<rows.length;i++){const r=rows[i],period=Number(r[0]),time=Number(r[2]);if(!Number.isFinite(period)||!Number.isFinite(time))continue;const periodOffset=offsets.get(period)||0,timestamp=periodOffset+time,bucket=periodOffset>0?period+':'+Math.floor(time/Number(sampleInterval)):Math.floor(timestamp/Number(sampleInterval));if(bucket===lastBucket)continue;lastBucket=bucket;
-  playerCols.forEach(p=>{const x=coordinate(r[p.col]),y=coordinate(r[p.col+1]);if(Number.isFinite(x)&&Number.isFinite(y))output.push({timestamp,player_id:p.id,team,x,y,jersey:p.id})});
-  const bx=coordinate(r[ballCol]),by=coordinate(r[ballCol+1]);if(Number.isFinite(bx)&&Number.isFinite(by))output.push({timestamp,player_id:'ball',team:'ball',x:bx,y:by,isBall:true});
- }return output;
+ const minByPeriod=new Map(),maxByPeriod=new Map();
+ for(let i=3;i<rows.length;i++){
+  const r=rows[i],periodValue=r[0],timeValue=r[2],period=Number(periodValue),time=Number(timeValue);
+  if(periodValue==null||String(periodValue).trim()===''||timeValue==null||String(timeValue).trim()===''||!Number.isInteger(period)||period<1||!Number.isFinite(time)||time<0)continue;
+  minByPeriod.set(period,Math.min(minByPeriod.has(period)?minByPeriod.get(period):Infinity,time));
+  maxByPeriod.set(period,Math.max(maxByPeriod.has(period)?maxByPeriod.get(period):-Infinity,time));
+ }
+ const offsets=new Map();let previousEnd=0;
+ [...maxByPeriod.keys()].sort((a,b)=>a-b).forEach(period=>{
+  const offset=minByPeriod.get(period)<=previousEnd?previousEnd:0;
+  offsets.set(period,offset);previousEnd=Math.max(previousEnd,offset+maxByPeriod.get(period));
+ });
+ const sampled=new Map();
+ for(let i=3;i<rows.length;i++){
+  const r=rows[i],periodValue=r[0],timeValue=r[2],period=Number(periodValue),time=Number(timeValue);
+  if(periodValue==null||String(periodValue).trim()===''||timeValue==null||String(timeValue).trim()===''||!Number.isInteger(period)||period<1||!Number.isFinite(time)||time<0)continue;
+  const periodOffset=offsets.get(period);if(!Number.isFinite(periodOffset))continue;
+  const timestamp=periodOffset+time,bucket=period+':'+Math.floor(time/interval),existing=sampled.get(bucket);
+  if(existing&&existing.time<=time)continue;
+  const players=[];
+  playerCols.forEach(p=>{
+   const x=coordinate(r[p.col]),y=coordinate(r[p.col+1]);
+   if(Number.isFinite(x)&&Number.isFinite(y))players.push({timestamp,player_id:p.id,team,x,y,jersey:p.id});
+  });
+  const bx=coordinate(r[ballCol]),by=coordinate(r[ballCol+1]);
+  if(Number.isFinite(bx)&&Number.isFinite(by))players.push({timestamp,player_id:'ball',team:'ball',x:bx,y:by,isBall:true});
+  sampled.set(bucket,{time,timestamp,players});
+ }
+ return [...sampled.values()].sort((a,b)=>a.timestamp-b.timestamp||a.time-b.time).flatMap(sample=>sample.players);
 }
+window.splParseMetricaTrackingCsv=parseMetricaTrackingCsv;
 function trackingSide(value){const tokens=String(value??'').trim().toLowerCase().replace(/[_-]+/g,' ').split(/\s+/).filter(Boolean),ours=tokens.some(token=>['our','ours','home','1','a'].includes(token)),opponent=tokens.some(token=>['opp','opponent','opposition','away','2','b'].includes(token));return ours===opponent?'':ours?'ours':'opp'}
 function estimateBallProximityPossession(frame,maxDistanceMeters=3,minSeparationMeters=.75){
  if(!frame?.ball||typeof frame.ball.x!=='number'||typeof frame.ball.y!=='number'||!Number.isFinite(frame.ball.x)||!Number.isFinite(frame.ball.y)||!Array.isArray(frame.players))return{status:'no-ball'};
