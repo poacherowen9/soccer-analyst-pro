@@ -206,6 +206,31 @@ const { chromium } = require('playwright');
     assert.equal(associationCases.impossible, false, 'large unexplained movement must fail geometric gating');
     assert.equal(associationCases.scaleMismatch, false, 'extreme box-size changes must fail geometric gating');
 
+    const mergeTimelineChecks = await page.evaluate(() => {
+      const validate = window.splValidateTrackletMergeTimeline;
+      const obs = times => times.map((timestampSeconds, frameIndex) => ({ timestampSeconds, frameIndex }));
+      return {
+        valid: validate(obs([0, 1, 3]), obs([5, 7])),
+        tooLargeGap: validate(obs([0, 1]), obs([14])),
+        overlap: validate(obs([0, 4, 8]), obs([7, 9])),
+        duplicateEarlier: validate(obs([0, 1, 1]), obs([3])),
+        unorderedEarlier: validate(obs([0, 2, 1]), obs([3])),
+        invalidTimestamp: validate(obs([0, NaN]), obs([3])),
+        missingTimestamp: validate([{ timestampSeconds: 0 }, { frameIndex: 1 }], obs([3])),
+        duplicateLater: validate(obs([0, 1]), obs([3, 3]))
+      };
+    });
+    assert.equal(mergeTimelineChecks.valid.ok, true);
+    assert.equal(mergeTimelineChecks.valid.gapSeconds, 2);
+    assert.equal(mergeTimelineChecks.tooLargeGap.ok, false);
+    assert.equal(mergeTimelineChecks.overlap.ok, false);
+    assert.equal(mergeTimelineChecks.duplicateEarlier.ok, false);
+    assert.match(mergeTimelineChecks.duplicateEarlier.reason, /strictly increasing/);
+    assert.equal(mergeTimelineChecks.unorderedEarlier.ok, false);
+    assert.equal(mergeTimelineChecks.invalidTimestamp.ok, false);
+    assert.equal(mergeTimelineChecks.missingTimestamp.ok, false);
+    assert.equal(mergeTimelineChecks.duplicateLater.ok, false);
+
     const trackingQuality = await page.evaluate(() => {
       const summarize = window.splTrackletQualitySummary;
       const flagsFor = window.splTrackletReviewFlags;
