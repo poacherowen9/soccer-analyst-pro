@@ -36,6 +36,8 @@ const { chromium } = require('playwright');
     const buffer = Buffer.from(encoded, 'base64');
 
     const page = await browser.newPage();
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
     await page.addInitScript(() => {
       window.splDetectionDevice = 'wasm';
       window.splDetectionPipeline = async () => [{
@@ -65,8 +67,9 @@ const { chromium } = require('playwright');
     }, null, { timeout: 30000 });
     await page.locator('#runnerSampleInterval').selectOption('1');
     await page.locator('#runFullMatchRunner').click();
-    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Sequential analysis complete'), null, { timeout: 60000 });
+    await page.waitForFunction(() => /Sequential analysis complete|Sequential analysis stopped|Cancelled\./.test(document.getElementById('fullMatchRunnerStatus')?.textContent || ''), null, { timeout: 60000 });
     const status = await page.locator('#fullMatchRunnerStatus').textContent();
+    if (!status.includes('Sequential analysis complete')) throw new Error('Runner UI did not complete: ' + status + ' | page errors: ' + pageErrors.join(' ; '));
     const summary = await page.locator('#fullMatchRunnerResults').innerText();
     assert.match(status, /2 samples processed/);
     assert.match(summary, /Sample interval/);
