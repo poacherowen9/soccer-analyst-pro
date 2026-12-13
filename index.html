@@ -475,12 +475,15 @@ function estimateBallProximityPossession(frame,maxDistanceMeters=3,minSeparation
 window.splEstimateBallProximityPossession=estimateBallProximityPossession;
 function applyPossessionPhaseConfidence(frames,maxGapSeconds=10){
  let run=[];
+ const gapLimit=Number.isFinite(Number(maxGapSeconds))&&Number(maxGapSeconds)>0?Number(maxGapSeconds):10;
  const confirm=()=>{if(run.length>=2)run.forEach(frame=>{frame.possessionPhaseTeam=frame.possessionTeam;frame.possessionPhaseStatus='repeated-proximity-estimate'});run=[]};
  (Array.isArray(frames)?frames:[]).forEach(frame=>{
   if(frame.possessionSource==='explicit'&&(frame.possessionTeam==='ours'||frame.possessionTeam==='opp')){confirm();frame.possessionPhaseTeam=frame.possessionTeam;frame.possessionPhaseStatus='explicit';return}
   if(frame.possessionSource==='ball-proximity-estimate'&&(frame.possessionTeam==='ours'||frame.possessionTeam==='opp')){
-   const last=run[run.length-1],gap=last?Number(frame.timestamp)-Number(last.timestamp):0;
-   if(last&&(last.possessionTeam!==frame.possessionTeam||gap<=0||gap>maxGapSeconds))confirm();
+   const timestamp=Number(frame.timestamp);
+   if(!Number.isFinite(timestamp)||timestamp<0){confirm();frame.possessionPhaseTeam='';frame.possessionPhaseStatus='unknown';return}
+   const last=run[run.length-1],gap=last?timestamp-Number(last.timestamp):0;
+   if(last&&(last.possessionTeam!==frame.possessionTeam||!Number.isFinite(gap)||gap<=0||gap>gapLimit))confirm();
    run.push(frame);frame.possessionPhaseTeam='';frame.possessionPhaseStatus='single-sample-estimate';return;
   }
   confirm();frame.possessionPhaseTeam='';frame.possessionPhaseStatus=frame.possessionEstimateStatus==='contested-near-ball'?'contested':'unknown';
