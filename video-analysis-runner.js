@@ -281,7 +281,8 @@
       ballTrackingStats: result.ballTrackingStats,
       ballTracklets: result.ballTracklets,
       cameraMotionStatus: result.cameraMotionStatus,
-      cameraMotionStats: result.cameraMotionStats
+      cameraMotionStats: result.cameraMotionStats,
+      teamAssignments: options.teamAssignments || null
     };
     const parts = ['{"format":"soccer-performance-lab-sampled-video-analysis","version":1,"metadata":', JSON.stringify(metadata), ',"observations":['];
     let bytes = new TextEncoder().encode(parts.join('')).length;
