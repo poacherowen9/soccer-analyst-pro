@@ -5,7 +5,9 @@ const { createHash, webcrypto } = require('node:crypto');
 const { File } = require('node:buffer');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { fingerprintSource, CHUNK_BYTES, MAX_SOURCE_BYTES } = require('../video-fingerprint.js');
+const { fingerprintSource, CHUNK_BYTES: IMPLEMENTED_CHUNK_BYTES, MAX_SOURCE_BYTES } = require('../video-fingerprint.js');
+const CHUNK_BYTES = 1024 * 1024;
+assert.equal(IMPLEMENTED_CHUNK_BYTES, CHUNK_BYTES, 'the public chunk size is part of the v2 format');
 
 const CHUNK_DOMAIN = Buffer.from('soccer-performance-lab:source-fingerprint:chunk:v2:');
 const ROOT_DOMAIN = 'soccer-performance-lab:source-fingerprint:manifest:v2:';
@@ -87,6 +89,7 @@ function reference(bytes) {
     await assert.rejects(fingerprintSource(invalid), /Blob or File/);
   }
   await assert.rejects(fingerprintSource(new Blob(['x']), null), /options/);
+  await assert.rejects(fingerprintSource(new Blob(['x']), { unexpected: true }), /Unknown fingerprint option/);
   await assert.rejects(fingerprintSource(new Blob(['x']), { signal: 'abort' }), /signal/);
   const alreadyAborted = new AbortController();
   alreadyAborted.abort();
