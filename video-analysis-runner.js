@@ -244,7 +244,7 @@
         throw new RangeError('Detector box lies outside the source frame dimensions');
       }
       let appearance;
-      if (detection.appearance !== undefined) {
+      if (detection.appearance !== undefined && detection.appearance !== null) {
         const descriptor = detection.appearance;
         if (!Array.isArray(descriptor) || descriptor.length !== 12 ||
             descriptor.some(item => !Number.isFinite(item) || item < 0 || item > 1) ||
