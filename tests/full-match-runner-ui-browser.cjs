@@ -47,6 +47,7 @@ const { chromium } = require('playwright');
       }];
     });
     await page.goto('http://127.0.0.1:4175/index.html');
+    await page.locator('[data-page="video"]').click();
     const externalRequests = [];
     page.on('request', request => {
       const url = request.url();
