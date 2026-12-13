@@ -782,7 +782,10 @@
               ymin: detection.box.ymin / 100 * frame.height,
               xmax: detection.box.xmax / 100 * frame.width,
               ymax: detection.box.ymax / 100 * frame.height
-            }
+            },
+            ...(detection.label === 'person' && window.SoccerVideoAppearance
+              ? { appearance: window.SoccerVideoAppearance.extractUpperBodyHistogram(frame.canvas, detection.box) }
+              : {})
           }));
           return { detections };
         },
