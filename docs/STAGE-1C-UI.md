@@ -13,11 +13,12 @@
 - Sampled person and sports-ball detections from the pinned generic COCO model.
 - Timestamp provenance and explicit rejection of duplicate or out-of-tolerance samples.
 - Provisional anonymous screen-space person tracklets using global one-to-one assignment, short-term motion prediction, confidence tiers, and abstention when competing associations are too close. Low-confidence detections may recover an existing track but cannot start a new one.
-- Per-sample detections with provisional tracklet assignment status persisted in local chunks.
+- Provisional anonymous screen-space ball tracklets only at a 1-second sampling interval. Ball associations use a short gap window, one-to-one assignment and bounded active tracks. Wider sampling intervals explicitly abstain because they cannot support a defensible ball path.
+- Per-sample person and ball detections with their separate provisional tracklet assignment statuses persisted in integrity-checked local chunks.
 - A summary of processed coverage, detections, timestamp rejections and tracklets.
 
 ## What it does not produce
-It does not compensate for camera movement in the full-match runner, and does not verify player identities, jersey numbers, team membership, passes, shots, tackles, possession, in/out-of-possession formations, physical distances/speeds, or player ratings. It does not yet populate the existing tactical formation workflow with full-match detections. Coach review and separate validated components are required.
+It does not compensate for camera movement in the full-match runner, and does not verify player identities, jersey numbers, team membership, passes, shots, tackles, possession, in/out-of-possession formations, physical distances/speeds, or player ratings. Ball tracklets are short-gap screen-space hypotheses, not a continuous verified ball trajectory. It does not yet populate the existing tactical formation workflow with full-match detections. Coach review and separate validated components are required.
 
 ## Privacy and storage
 The selected video must be loaded into the video element through the browser's local `blob:` URL. The runner fingerprints the selected File/Blob locally, processes frames in the browser, and stores derived chunks/checkpoints in IndexedDB. The detector adapter is local inference; no user frame, detection, tracklet, checkpoint or report is uploaded. Model/runtime downloads are the only expected external transfers. Browser storage quota failures are surfaced. The clear-data button deletes the entire sequential-analysis IndexedDB database for this browser. Detailed export is capped at 64 MiB, including metadata, and fails visibly rather than attempting an unbounded export. IndexedDB storage is browser-managed best-effort storage: quota and eviction behavior varies by browser and device, and the app does not promise permanent retention. Keep your original video and export important results.
