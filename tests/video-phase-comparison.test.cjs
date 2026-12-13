@@ -73,5 +73,22 @@ assert.equal(result.teams[2].comparison, 'insufficient_evidence');
 assert.equal(result.teams[2].outOfPossession.status, 'insufficient_samples');
 assert.equal(comparison.phaseKind('Phase not confirmed'), null);
 assert.throws(() => comparison.compareFormationsByPossession([], { minSamplesPerPhase: 0 }), /minSamplesPerPhase/);
+assert.throws(() => comparison.compareFormationsByPossession([], { minDominantShare: 0.5 }), /minDominantShare/);
+const split = comparison.compareFormationsByPossession([{
+  team: 'split',
+  samples: [
+    ...samples('In possession', '4-3-3', 2),
+    ...samples('In possession', '4-2-3-1', 2),
+    ...samples('Out of possession', '4-4-2', 3)
+  ]
+}]).teams[0];
+assert.equal(split.inPossession.leadingFormation, '4-2-3-1',
+  'ties use a stable alphabetical leader for diagnostics only');
+assert.equal(split.inPossession.dominantFormation, null,
+  'a 50/50 split must not be reported as a dominant formation');
+assert.equal(split.inPossession.status, 'no_clear_dominant_shape');
+assert.equal(split.comparison, 'insufficient_evidence',
+  'in/out comparison must not claim a shape change when one phase has no clear dominant shape');
+assert.equal(split.outOfPossession.dominantFormation, '4-4-2');
 
 console.log('In/out-of-possession formation comparison tests passed.');
