@@ -478,7 +478,7 @@
           } else {
             cameraShift = { format: cameraMotion.FORMAT, version: cameraMotion.VERSION, attempted: false, accepted: false, dx: 0, dy: 0, confidence: 0, cost: null, reason: currentCameraEdge ? 'initial_reference_frame' : 'edge_extraction_unavailable' };
           }
-          if (currentCameraEdge) previousCameraEdge = currentCameraEdge;
+          previousCameraEdge = currentCameraEdge || null;
           const inference = validateInference(await waitWithAbort(inferFrame(frame, {
             sampleIndex: sample.sampleIndex, chunkIndex,
             requestedTimestampUs: sample.timestampUs,
