@@ -17,6 +17,7 @@
 - Per-sample person and ball detections, camera-shift estimates, and separate provisional tracklet assignment statuses persisted in integrity-checked local chunks.
 - A 48×27 edge-magnitude descriptor from the latest processed sample is retained per completed chunk so camera-motion estimation can resume without storing source frames.
 - A summary of processed coverage, detections, timestamp rejections and tracklets.
+- A bridge into the existing manual tracklet review and pitch-calibration panels. It converts sampled pixel boxes to the review panel's percentage coordinates, carries accepted camera-shift estimates across, and previews selected timestamps from the same local video. Coaches can manually assign teams/players and calibrate the pitch before using coordinate-based tactical tools.
 
 ## What it does not produce
 It does not perform full camera-motion compensation: the low-resolution global translation estimate does not model zoom, rotation, perspective changes, parallax or rolling shutter, and rejected estimates are treated as zero shift. It does not verify player identities, jersey numbers, team membership, passes, shots, tackles, possession, in/out-of-possession formations, physical distances/speeds, or player ratings. Person and ball tracklets remain short-gap screen-space hypotheses, not verified identities or continuous trajectories. It does not yet populate the existing tactical formation workflow with full-match detections. Coach review and separate validated components are required.
