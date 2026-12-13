@@ -178,6 +178,20 @@ python scripts/evaluate_muvy_detections.py \
 
 The inference script reads extracted frames directly, so the MP4 does not need to be opened for this detection-only test. It downloads the standard torchvision COCO weights on first run and performs inference locally. It does not assign or evaluate persistent identities.
 
+For the SoccerTrack held-out MOT test, the user's locally trained YOLO checkpoint can also be evaluated without uploading it:
+
+```bash
+pip install ultralytics
+python scripts/run_ultralytics_detection_baseline.py \
+  --weights /path/to/player_detector_v1/weights/best.pt \
+  --video /path/to/117093.mp4 \
+  --reference /path/to/117093_reference.json \
+  --out /path/to/117093_yolo_predictions.json \
+  --confidence 0.25 --imgsz 1280 --tracker motion --max-age 2
+```
+
+The runner maps YOLO class names such as `player`, `goalkeeper`, `referee`, and `sports ball` to the evaluator's person/ball labels, and records a SHA-256 digest of the local checkpoint. Unmapped classes are omitted. A player-only checkpoint cannot produce ball detections; its ball metrics will correctly reflect that limitation.
+
 The evaluator checks frame timing and reports detection-only person-like (person playing/player + goalkeeper + referee) and ball precision/recall/F1:
 
 ```bash
