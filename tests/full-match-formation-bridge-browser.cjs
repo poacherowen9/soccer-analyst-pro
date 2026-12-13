@@ -423,6 +423,8 @@ const { chromium } = require('playwright');
     assert.match(readableHtml, /Estimated in possession/);
     assert.match(readableHtml, /Geometry confidence/);
     assert.match(readableHtml, /Evidence grades/);
+    assert.match(readableHtml, /Consistent frames/);
+    assert.match(readableHtml, /Longest sustained run/);
     assert.match(readableHtml, /Possession evidence: explicit labels 0/);
     assert.match(readableHtml, /repeated proximity-estimated phase samples 2/);
     assert.match(readableHtml, /do not establish complete tracking or tactical accuracy/i);
