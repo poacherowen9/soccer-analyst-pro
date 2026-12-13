@@ -482,8 +482,9 @@ function applyPossessionPhaseConfidence(frames,maxGapSeconds=10){
   if(frame.possessionSource==='ball-proximity-estimate'&&(frame.possessionTeam==='ours'||frame.possessionTeam==='opp')){
    const timestamp=frame.timestamp;
    if(typeof timestamp!=='number'||!Number.isFinite(timestamp)||timestamp<0){confirm();frame.possessionPhaseTeam='';frame.possessionPhaseStatus='unknown';return}
-   const last=run[run.length-1],gap=last?timestamp-Number(last.timestamp):0;
-   if(last&&(last.possessionTeam!==frame.possessionTeam||!Number.isFinite(gap)||gap<=0||gap>gapLimit))confirm();
+   const last=run[run.length-1],gap=last?timestamp-last.timestamp:0;
+   if(last&&(!Number.isFinite(gap)||gap<=0)){confirm();frame.possessionPhaseTeam='';frame.possessionPhaseStatus='unknown';return}
+   if(last&&(last.possessionTeam!==frame.possessionTeam||gap>gapLimit))confirm();
    run.push(frame);frame.possessionPhaseTeam='';frame.possessionPhaseStatus='single-sample-estimate';return;
   }
   confirm();frame.possessionPhaseTeam='';frame.possessionPhaseStatus=frame.possessionEstimateStatus==='contested-near-ball'?'contested':'unknown';
