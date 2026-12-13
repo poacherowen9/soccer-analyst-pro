@@ -10,7 +10,6 @@ const CHUNK_BYTES = 1024 * 1024;
 assert.equal(IMPLEMENTED_CHUNK_BYTES, CHUNK_BYTES, 'the public chunk size is part of the v2 format');
 
 const CHUNK_DOMAIN = Buffer.from('soccer-performance-lab:source-fingerprint:chunk:v2:');
-const ROOT_DOMAIN = 'soccer-performance-lab:source-fingerprint:manifest:v2:';
 
 function sha256(bytes) {
   return createHash('sha256').update(bytes).digest();
@@ -23,7 +22,7 @@ function reference(bytes) {
   for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++) {
     const chunk = bytes.subarray(chunkIndex * CHUNK_BYTES, Math.min((chunkIndex + 1) * CHUNK_BYTES, bytes.length));
     const header = Buffer.from(JSON.stringify({
-      algorithm: 'SHA-256',
+      algorithm: 'soccer-performance-lab:source-fingerprint:sha256',
       chunkIndex,
       chunkLength: chunk.length,
       version: 2
@@ -32,7 +31,7 @@ function reference(bytes) {
     finalChunkLength = chunk.length;
   }
   const manifest = {
-    algorithm: 'SHA-256',
+    algorithm: 'soccer-performance-lab:source-fingerprint:sha256',
     chunkCount,
     chunkSize: CHUNK_BYTES,
     chunks: chunkDigests,
@@ -40,7 +39,7 @@ function reference(bytes) {
     totalBytes: bytes.length,
     version: 2
   };
-  return sha256(Buffer.from(ROOT_DOMAIN + JSON.stringify(manifest), 'utf8')).toString('hex');
+  return sha256(Buffer.from(JSON.stringify(manifest), 'utf8')).toString('hex');
 }
 
 (async () => {
@@ -88,35 +87,41 @@ function reference(bytes) {
   for (const invalid of [null, {}, 'video.mp4', new Uint8Array(1), { size: 1, slice() {} }]) {
     await assert.rejects(fingerprintSource(invalid), /Blob or File/);
   }
-  await assert.rejects(fingerprintSource(new Blob(['x']), null), /options/);
-  await assert.rejects(fingerprintSource(new Blob(['x']), { unexpected: true }), /Unknown fingerprint option/);
-  await assert.rejects(fingerprintSource(new Blob(['x']), { signal: 'abort' }), /signal/);
+  for (const options of [null, [], 'options']) {
+    await assert.rejects(fingerprintSource(new Blob(['x']), options), /options/);
+  }
+  for (const options of [{ unexpected: true }, { chunkSize: 1 }, { [Symbol('unknown')]: true }]) {
+    await assert.rejects(fingerprintSource(new Blob(['x']), options), /Unknown fingerprint option/);
+  }
+  for (const signal of ['abort', {}, { aborted: false }, { aborted: 'no', addEventListener() {}, removeEventListener() {} }]) {
+    await assert.rejects(fingerprintSource(new Blob(['x']), { signal }), /signal/);
+  }
   const alreadyAborted = new AbortController();
   alreadyAborted.abort();
   await assert.rejects(fingerprintSource(new Blob(['x']), { signal: alreadyAborted.signal }), { name: 'AbortError' });
 
-  const afterReadSignal = { aborted: false };
+  const afterRead = new AbortController();
   Blob.prototype.arrayBuffer = function () {
     return originalArrayBuffer.call(this).then(buffer => {
-      afterReadSignal.aborted = true;
+      afterRead.abort();
       return buffer;
     });
   };
   try {
     await assert.rejects(
-      fingerprintSource(new Blob(['read']), { signal: afterReadSignal }),
+      fingerprintSource(new Blob(['read']), { signal: afterRead.signal }),
       { name: 'AbortError' }
     );
   } finally {
     Blob.prototype.arrayBuffer = originalArrayBuffer;
   }
 
-  const afterDigestSignal = { aborted: false };
+  const afterDigest = new AbortController();
   const abortingCrypto = {
     subtle: {
       async digest(algorithm, input) {
         const result = await webcrypto.subtle.digest(algorithm, input);
-        afterDigestSignal.aborted = true;
+        afterDigest.abort();
         return result;
       }
     }
@@ -129,9 +134,31 @@ function reference(bytes) {
   });
   vm.runInContext(fs.readFileSync(require.resolve('../video-fingerprint.js'), 'utf8'), digestContext);
   await assert.rejects(
-    digestContext.module.exports.fingerprintSource(new Blob(['digest']), { signal: afterDigestSignal }),
+    digestContext.module.exports.fingerprintSource(new Blob(['digest']), { signal: afterDigest.signal }),
     { name: 'AbortError' }
   );
+
+  for (const abortAt of [3, 5, 6]) {
+    let checks = 0;
+    const signal = {
+      get aborted() { return ++checks >= abortAt; },
+      addEventListener() {},
+      removeEventListener() {}
+    };
+    await assert.rejects(fingerprintSource(new Blob(['x']), { signal }), { name: 'AbortError' });
+    assert.equal(checks, abortAt);
+  }
+  const afterRoot = new AbortController();
+  const rootContext = vm.createContext({
+    Blob, TextEncoder,
+    crypto: { subtle: { async digest(algorithm, input) {
+      const result = await webcrypto.subtle.digest(algorithm, input);
+      afterRoot.abort();
+      return result;
+    } } }
+  });
+  vm.runInContext(fs.readFileSync(require.resolve('../video-fingerprint.js'), 'utf8'), rootContext);
+  await assert.rejects(rootContext.SoccerVideoFingerprint.fingerprintSource(new Blob([]), { signal: afterRoot.signal }), { name: 'AbortError' });
 
   const source = fs.readFileSync(require.resolve('../video-fingerprint.js'), 'utf8');
   class OversizedBlob {
@@ -145,6 +172,16 @@ function reference(bytes) {
     oversizedContext.SoccerVideoFingerprint.fingerprintSource(new OversizedBlob()),
     /size limit/
   );
+  for (const size of [-1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    class InvalidBlob {
+      get size() { return size; }
+      slice() { throw new Error('invalid source must not be read'); }
+      arrayBuffer() { throw new Error('invalid source must not be read'); }
+    }
+    const context = vm.createContext({ Blob: InvalidBlob, TextEncoder, crypto: webcrypto });
+    vm.runInContext(source, context);
+    await assert.rejects(context.SoccerVideoFingerprint.fingerprintSource(new InvalidBlob()), /size limit/);
+  }
 
   const offline = { Blob, TextEncoder, crypto: webcrypto };
   for (const name of ['fetch', 'XMLHttpRequest', 'indexedDB', 'localStorage', 'sessionStorage']) {
@@ -171,6 +208,13 @@ function reference(bytes) {
     noBlob.SoccerVideoFingerprint.fingerprintSource(null),
     /Blob slice and arrayBuffer APIs/
   );
+  class LegacyBlob {
+    get size() { return 1; }
+    slice() {}
+  }
+  const legacy = vm.createContext({ Blob: LegacyBlob });
+  vm.runInContext(source, legacy);
+  await assert.rejects(legacy.SoccerVideoFingerprint.fingerprintSource(new LegacyBlob()), /Blob slice and arrayBuffer APIs/);
 
   console.log('Source fingerprint v2 tests passed.');
 })().catch(error => {

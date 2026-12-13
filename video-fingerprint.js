@@ -4,8 +4,7 @@
   const CHUNK_BYTES = 1024 * 1024;
   const MAX_SOURCE_BYTES = 64 * 1024 * 1024 * 1024;
   const CHUNK_DOMAIN = 'soccer-performance-lab:source-fingerprint:chunk:v2:';
-  const ROOT_DOMAIN = 'soccer-performance-lab:source-fingerprint:manifest:v2:';
-  const ALGORITHM = 'SHA-256';
+  const ALGORITHM = 'soccer-performance-lab:source-fingerprint:sha256';
   const VERSION = 2;
 
   function checkAbort(signal) {
@@ -31,11 +30,12 @@
     if (!options || typeof options !== 'object' || Array.isArray(options)) {
       throw new TypeError('Invalid options');
     }
-    if (Object.keys(options).some(key => key !== 'signal')) {
+    if (Reflect.ownKeys(options).some(key => key !== 'signal')) {
       throw new TypeError('Unknown fingerprint option');
     }
     const signal = options.signal;
-    if (signal != null && (typeof signal !== 'object' || typeof signal.aborted !== 'boolean')) {
+    if (signal != null && (typeof signal !== 'object' || typeof signal.aborted !== 'boolean' ||
+        typeof signal.addEventListener !== 'function' || typeof signal.removeEventListener !== 'function')) {
       throw new TypeError('Invalid abort signal');
     }
     checkAbort(signal);
@@ -69,7 +69,7 @@
 
     async function digest(input) {
       checkAbort(signal);
-      const result = await subtle.digest(ALGORITHM, input);
+      const result = await subtle.digest('SHA-256', input);
       checkAbort(signal);
       if (!result || result.byteLength !== 32) {
         throw new Error('Web Crypto returned an invalid SHA-256 digest');
@@ -117,7 +117,7 @@
       totalBytes,
       version: VERSION
     };
-    const manifestBytes = encoder.encode(ROOT_DOMAIN + JSON.stringify(manifest));
+    const manifestBytes = encoder.encode(JSON.stringify(manifest));
     const rootDigest = await digest(manifestBytes);
     return bytesToHex(rootDigest);
   }
