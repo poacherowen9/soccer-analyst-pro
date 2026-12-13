@@ -563,13 +563,19 @@ function inferTrackingFormation(players,team){
  return {formation:lines.join('-'),lines,keeperLabel:keeper.label,goalkeeperSource,goalkeeperDepthGap:Number(keeperDepthGap.toFixed(1)),confidence,confidenceReasons,minLineSeparation:Number(minLineSeparation.toFixed(1)),maxLineDepthSpread:Number(maxLineDepthSpread.toFixed(1))}
 }
 function summarizeStableFormationRuns(observations){
- const ordered=(observations||[]).filter(o=>Number.isFinite(Number(o.timestamp))&&o.phase).slice().sort((a,b)=>a.timestamp-b.timestamp);
+ const ordered=(observations||[]).filter(o=>Number.isFinite(o.timestamp)&&o.phase).slice().sort((a,b)=>a.timestamp-b.timestamp);
  const runs=[];let current=[];
- ordered.forEach(o=>{if(!o.formation){if(current.length)runs.push(current);current=[];return}const last=current[current.length-1];if(!last||last.phase!==o.phase||last.formation!==o.formation||Number(o.timestamp)-Number(last.timestamp)>30){if(current.length)runs.push(current);current=[o]}else current.push(o)});
+ ordered.forEach(o=>{
+  const last=current[current.length-1];
+  if(!o.formation){if(current.length)runs.push(current);current=[];return}
+  if(!last||last.phase!==o.phase||last.formation!==o.formation||Number(o.timestamp)<=Number(last.timestamp)||Number(o.timestamp)-Number(last.timestamp)>30){if(current.length)runs.push(current);current=[o]}
+  else current.push(o);
+ });
  if(current.length)runs.push(current);
- const stable=runs.filter(run=>run.length>=3),details=stable.map(run=>({phase:run[0].phase,formation:run[0].formation,frames:run.length,start:Number(run[0].timestamp),end:Number(run[run.length-1].timestamp),durationSeconds:Math.max(0,Number(run[run.length-1].timestamp)-Number(run[0].timestamp)),maxSampleGapSeconds:run.slice(1).reduce((max,o,index)=>Math.max(max,Number(o.timestamp)-Number(run[index].timestamp)),0)})),sustained=details.filter(run=>run.durationSeconds>=30);
+ const stable=runs.filter(run=>run.length>=3),details=stable.map(run=>({phase:run[0].phase,formation:run[0].formation,frames:run.length,start:Number(run[0].timestamp),end:Number(run[run.length-1].timestamp),durationSeconds:Number(run[run.length-1].timestamp)-Number(run[0].timestamp),maxSampleGapSeconds:run.slice(1).reduce((max,o,index)=>Math.max(max,Number(o.timestamp)-Number(run[index].timestamp)),0)})),sustained=details.filter(run=>run.durationSeconds>=30);
  return {stableFrames:stable.reduce((n,run)=>n+run.length,0),episodes:stable.length,transientFrames:runs.filter(run=>run.length<3).reduce((n,run)=>n+run.length,0),runs:details,sustainedEpisodes:sustained.length,sustainedFrames:sustained.reduce((n,run)=>n+run.frames,0),sustainedRuns:sustained};
 }
+window.splSummarizeStableFormationRuns=summarizeStableFormationRuns;
 function analyzeTrackingData(){
  const frames=(db.trackingFrames||[]).filter(f=>Number.isFinite(Number(f.timestamp))).slice().sort((a,b)=>a.timestamp-b.timestamp);
  const out=$('trackingAnalysis');if(!out)return;
