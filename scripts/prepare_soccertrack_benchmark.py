@@ -72,6 +72,7 @@ def convert(gt_path, seqinfo_path, start_frame=None, end_frame=None, stride=25,
                 frame = int(float(row[0]))
                 identity = int(float(row[1]))
                 x, y, box_width, box_height = (float(value) for value in row[2:6])
+                confidence = float(row[6])
                 # SoccerTrack v2 uses -1 placeholders in columns 8-10, not a class label.
                 has_class_column = not (len(row) >= 10 and all(float(value) == -1 for value in row[7:10]))
                 class_id = int(float(row[7])) if has_class_column else None
@@ -79,7 +80,7 @@ def convert(gt_path, seqinfo_path, start_frame=None, end_frame=None, stride=25,
                 raise ValueError(f"invalid numeric value in ground-truth row {line_number}") from error
             if frame not in sampled or (class_id is not None and class_id != 1):
                 continue
-            if not all(math.isfinite(value) for value in (x, y, box_width, box_height)):
+            if not all(math.isfinite(value) for value in (confidence, x, y, box_width, box_height)):
                 raise ValueError(f"non-finite box in ground-truth row {line_number}")
             x1 = min(max(x, 0.0), float(width))
             y1 = min(max(y, 0.0), float(height))
@@ -90,6 +91,7 @@ def convert(gt_path, seqinfo_path, start_frame=None, end_frame=None, stride=25,
             objects_by_frame[frame].append({
                 "label": "person",
                 "id": str(identity),
+                "ignore": confidence == 0 and has_class_column,
                 "boxPercent": {
                     "xmin": x1 / width * 100,
                     "ymin": y1 / height * 100,
