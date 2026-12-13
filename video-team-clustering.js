@@ -89,7 +89,24 @@
     };
   }
 
-  const api = Object.freeze({ clusterAppearanceTeams, appearanceDistance: distance, validDescriptor });
+  function buildTeamAssignments(result, ourCluster, existingTeams = {}, existingSources = {}) {
+    if (!result || result.status !== 'suggestions_available' || !['A', 'B'].includes(ourCluster)) {
+      throw new TypeError('A valid appearance grouping and selected home cluster are required');
+    }
+    const teams = { ...existingTeams }, sources = { ...existingSources }, applied = [], preservedCoachLabels = [];
+    result.assignments.forEach(item => {
+      if (sources[item.trackletId] === 'coach') {
+        preservedCoachLabels.push(item.trackletId);
+        return;
+      }
+      teams[item.trackletId] = item.cluster === ourCluster ? 'ours' : 'opp';
+      sources[item.trackletId] = 'appearance-suggestion';
+      applied.push(item.trackletId);
+    });
+    return { teams, sources, applied, preservedCoachLabels };
+  }
+
+  const api = Object.freeze({ clusterAppearanceTeams, buildTeamAssignments, appearanceDistance: distance, validDescriptor });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SoccerVideoTeamClustering = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
