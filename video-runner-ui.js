@@ -655,6 +655,7 @@
     window.populatePitchCalibrationFrames();
     renderFormationAssignments();
     formationPrepared = true;
+    refreshFormationReadiness();
     analyzeFormationButton.disabled = true;
     setFormationStatus('Prepared ' + window.splSampledFrames.length + ' sampled frames and ' + window.splDetectionTracks.length +
       ' anonymous tracklets. Assign teams and goalkeeper roles below, then use the existing four-corner pitch calibration card. Accepted low-resolution global-translation estimates are applied; rotation, zoom, perspective, and residual camera motion are not corrected.');
