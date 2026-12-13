@@ -1,5 +1,6 @@
 name: Stage 1C full-match runner UI tests
 on:
+  workflow_dispatch:
   push:
     branches: [work/stage1d-formation-bridge, work/stage1e-possession-evidence]
   pull_request:
