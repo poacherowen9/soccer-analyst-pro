@@ -12,7 +12,7 @@ class PublicHeldoutNotebookTests(unittest.TestCase):
         source = "\n".join(
             "".join(cell.get("source", [])) for cell in notebook["cells"]
         )
-        self.assertIn("from download_soccertrack_drive_match import download_match", source)
+        self.assertIn("spec_from_file_location('download_soccertrack_drive_match', DOWNLOADER_PATH)", source)
         self.assertIn("128057", source)
         self.assertIn("assets=('raw', 'mot')", source)
         self.assertIn("half='first'", source)
