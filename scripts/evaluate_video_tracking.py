@@ -115,6 +115,49 @@ def ratio(numerator, denominator):
     return numerator / denominator if denominator else None
 
 
+def maximum_weight_assignment(weights):
+    """Return a maximum-weight one-to-one assignment for a rectangular matrix."""
+    rows = len(weights)
+    cols = max((len(row) for row in weights), default=0)
+    if not rows or not cols:
+        return []
+    if any(len(row) != cols for row in weights):
+        raise ValueError("assignment weight matrix must be rectangular")
+    size = max(rows, cols)
+    maximum = max((max(row, default=0) for row in weights), default=0)
+    costs = [[maximum - weights[i][j] if i < rows and j < cols else maximum
+              for j in range(size)] for i in range(size)]
+    u, v, p, way = [0.0] * (size + 1), [0.0] * (size + 1), [0] * (size + 1), [0] * (size + 1)
+    for i in range(1, size + 1):
+        p[0] = i
+        j0, minv, used = 0, [float("inf")] * (size + 1), [False] * (size + 1)
+        while True:
+            used[j0] = True
+            i0, delta, j1 = p[j0], float("inf"), 0
+            for j in range(1, size + 1):
+                if not used[j]:
+                    current = costs[i0 - 1][j - 1] - u[i0] - v[j]
+                    if current < minv[j]:
+                        minv[j], way[j] = current, j0
+                    if minv[j] < delta:
+                        delta, j1 = minv[j], j
+            for j in range(size + 1):
+                if used[j]:
+                    u[p[j]] += delta
+                    v[j] -= delta
+                else:
+                    minv[j] -= delta
+            j0 = j1
+            if not p[j0]:
+                break
+        while j0:
+            j1 = way[j0]
+            p[j0] = p[j1]
+            j0 = j1
+    return [(p[j] - 1, j - 1) for j in range(1, size + 1)
+            if 0 < p[j] <= rows and j <= cols]
+
+
 def evaluate(reference, prediction, threshold):
     if not isinstance(reference, dict) or not isinstance(prediction, dict):
         raise ValueError("reference and prediction must be JSON objects")
@@ -127,12 +170,18 @@ def evaluate(reference, prediction, threshold):
     counts = {label: {"tp": 0, "fp": 0, "fn": 0} for label in ("person", "sports ball")}
     previous, seen, interrupted = {}, set(), set()
     switches, fragments, tracked, matched_people, failed = 0, 0, 0, 0, 0
+    ground_truth_people, predicted_people = 0, 0
+    identity_pair_counts = {}
     for ref, frame in zip(truth, frames):
         if frame["failed"]:
             failed += 1
             previous, seen, interrupted = {}, set(), set()
             continue
         current, present = {}, set()
+        expected_people = [o for o in ref["objects"] if o["label"] == "person"]
+        observed_people = [o for o in frame["objects"] if o["label"] == "person"]
+        ground_truth_people += len(expected_people)
+        predicted_people += len(observed_people)
         for label in counts:
             expected = [o for o in ref["objects"] if o["label"] == label]
             observed = [o for o in frame["objects"] if o["label"] == label]
@@ -149,6 +198,7 @@ def evaluate(reference, prediction, threshold):
                         continue
                     tracked += 1
                     current[gt] = pred
+                    identity_pair_counts[(gt, pred)] = identity_pair_counts.get((gt, pred), 0) + 1
                     if gt in previous and previous[gt] != pred:
                         switches += 1
                     if gt in interrupted:
@@ -159,6 +209,17 @@ def evaluate(reference, prediction, threshold):
     for entry in counts.values():
         entry["precision"] = ratio(entry["tp"], entry["tp"] + entry["fp"])
         entry["recall"] = ratio(entry["tp"], entry["tp"] + entry["fn"])
+
+    gt_ids = sorted({gt for gt, _ in identity_pair_counts})
+    predicted_ids = sorted({pred for _, pred in identity_pair_counts})
+    identity_weights = [[identity_pair_counts.get((gt, pred), 0) for pred in predicted_ids]
+                        for gt in gt_ids]
+    id_true_positives = sum(identity_weights[i][j] for i, j in maximum_weight_assignment(identity_weights))
+    id_false_positives = predicted_people - id_true_positives
+    id_false_negatives = ground_truth_people - id_true_positives
+    id_precision = ratio(id_true_positives, id_true_positives + id_false_positives)
+    id_recall = ratio(id_true_positives, id_true_positives + id_false_negatives)
+    id_f1 = ratio(2 * id_true_positives, 2 * id_true_positives + id_false_positives + id_false_negatives)
 
     shifts = prediction.get("cameraMotionShifts", [])
     if not isinstance(shifts, list):
@@ -193,7 +254,13 @@ def evaluate(reference, prediction, threshold):
         "person_tracking": {"matched_person_detections": matched_people, "matched_with_tracklet_id": tracked,
                             "tracklet_id_coverage": ratio(tracked, matched_people),
                             "identity_switches": switches if tracked else None,
-                            "fragmentations": fragments if tracked else None},
+                            "fragmentations": fragments if tracked else None,
+                            "id_true_positives": id_true_positives,
+                            "id_false_positives": id_false_positives,
+                            "id_false_negatives": id_false_negatives,
+                            "id_precision": id_precision,
+                            "id_recall": id_recall,
+                            "idf1": id_f1},
         "camera_motion": {"reference_transitions": len(referenced), "accepted_with_reference": len(errors),
                           "reference_coverage": ratio(len(errors), len(referenced)),
                           "mean_translation_error_percent": ratio(sum(errors), len(errors)),

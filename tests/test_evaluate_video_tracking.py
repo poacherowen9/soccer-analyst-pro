@@ -57,6 +57,28 @@ class VideoEvaluationTests(unittest.TestCase):
         self.assertEqual(result["camera_motion"]["mean_translation_error_percent"], 5)
         self.assertIsNone(result["detection"]["sports ball"]["precision"])
 
+    def test_idf1_uses_global_one_to_one_identity_assignment(self):
+        reference, prediction = sample()
+        result = evaluator.evaluate(reference, prediction, .5)
+        tracking = result["person_tracking"]
+        self.assertEqual(tracking["id_true_positives"], 5)
+        self.assertEqual(tracking["id_false_positives"], 3)
+        self.assertEqual(tracking["id_false_negatives"], 3)
+        self.assertEqual(tracking["id_precision"], 5 / 8)
+        self.assertEqual(tracking["id_recall"], 5 / 8)
+        self.assertEqual(tracking["idf1"], 10 / 16)
+
+    def test_idf1_is_zero_when_detections_have_no_track_ids(self):
+        reference, prediction = sample()
+        for frame in prediction["frames"]:
+            for item in frame["detections"]:
+                item["trackletId"] = None
+        tracking = evaluator.evaluate(reference, prediction, .5)["person_tracking"]
+        self.assertEqual(tracking["id_true_positives"], 0)
+        self.assertEqual(tracking["id_precision"], 0)
+        self.assertEqual(tracking["id_recall"], 0)
+        self.assertEqual(tracking["idf1"], 0)
+
     def test_inference_failure_breaks_identity_comparison(self):
         reference, prediction = sample()
         prediction["frames"][1]["detectionError"] = "mock failure"
