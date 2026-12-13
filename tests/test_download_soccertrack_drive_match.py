@@ -36,6 +36,14 @@ class SoccerTrackDriveSelectionTests(unittest.TestCase):
             "production/mot/117093/gt/gt.txt", "117092", ("mot",),
         ))
 
+    def test_matches_asset_directories_case_insensitively(self):
+        self.assertTrue(belongs_to_match(
+            "Production/MOT/117093/gt/gt.txt", "117093", ("mot",),
+        ))
+        self.assertTrue(belongs_to_match(
+            "VIDEOS/117093.MP4", "117093", ("video",),
+        ))
+
     def test_does_not_match_another_match_with_similar_prefix(self):
         self.assertFalse(belongs_to_match(
             "videos/1170930.mp4", "117093", ("video",),
