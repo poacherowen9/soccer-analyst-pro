@@ -65,6 +65,29 @@ def trim_first_half(raw_video, padding_info, output_video):
     return output_video
 
 
+def validate_undistorted_keypoints(points, width, height,
+                                   min_width_fraction=0.35,
+                                   min_inside_fraction=0.95):
+    """Reject collapsed or mostly off-canvas calibration maps."""
+    points = [(float(point[0]), float(point[1])) for point in points]
+    if not points or width <= 0 or height <= 0:
+        raise ValueError("calibration keypoints and positive canvas dimensions are required")
+    spread_x = max(point[0] for point in points) - min(point[0] for point in points)
+    inside = sum(0 <= x < width and 0 <= y < height for x, y in points) / len(points)
+    spread_fraction = spread_x / width
+    if spread_fraction < min_width_fraction:
+        raise ValueError(
+            f"undistorted pitch spans only {spread_fraction:.1%} of frame width; "
+            f"minimum is {min_width_fraction:.1%} (possible collapsed calibration)"
+        )
+    if inside < min_inside_fraction:
+        raise ValueError(
+            f"only {inside:.1%} of calibration keypoints are inside the output canvas; "
+            f"minimum is {min_inside_fraction:.1%}"
+        )
+    return {"pitch_width_fraction": spread_fraction, "keypoints_inside": inside}
+
+
 def generate_undistortion_maps(match_id, keypoints_path, video_path, output_dir,
                                max_rms=50.0):
     """Reproduce the released SoccerTrack v2 fisheye remap for valid MOT matches."""
@@ -132,6 +155,10 @@ def generate_undistortion_maps(match_id, keypoints_path, video_path, output_dir,
     new_camera = cv2.fisheye.estimateNewCameraMatrixForUndistortRectify(
         camera, distortion, (width, height), np.eye(3), balance=1,
     )
+    undistorted_keypoints = cv2.fisheye.undistortPoints(
+        image_points, camera, distortion, P=new_camera,
+    ).reshape(-1, 2)
+    geometry = validate_undistorted_keypoints(undistorted_keypoints, width, height)
     mapx, mapy = cv2.fisheye.initUndistortRectifyMap(
         camera, distortion, np.eye(3), new_camera, (width, height), cv2.CV_16SC2,
     )
@@ -148,7 +175,7 @@ def generate_undistortion_maps(match_id, keypoints_path, video_path, output_dir,
     )
     return {
         "mapx": mapx_path, "mapy": mapy_path,
-        "width": width, "height": height, "rms": float(rms),
+        "width": width, "height": height, "rms": float(rms), **geometry,
     }
 
 
