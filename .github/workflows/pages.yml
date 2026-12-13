@@ -31,10 +31,14 @@ jobs:
           node --check player-performance-engine.js
           node --check video-checkpoint.js
           node --check tests/video-checkpoint.test.cjs
+          node --check video-fingerprint.js
+          node --check tests/video-fingerprint.test.cjs
       - name: Run player performance engine tests
         run: node tests/player-performance.test.cjs
       - name: Run checkpoint validation tests
         run: node tests/video-checkpoint.test.cjs
+      - name: Run source fingerprint tests
+        run: node tests/video-fingerprint.test.cjs
       - name: Run offline Python evaluator tests
         run: python3 -m unittest discover -s tests -p 'test_evaluate_video_tracking.py'
       - name: Install pinned browser test dependencies
