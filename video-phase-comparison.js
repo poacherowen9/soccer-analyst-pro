@@ -1,0 +1,78 @@
+'use strict';
+
+(function (root) {
+  function phaseKind(value) {
+    const phase = String(value || '').trim().toLowerCase();
+    if (phase === 'in possession' || phase === 'estimated in possession') return 'in';
+    if (phase === 'out of possession' || phase === 'estimated out of possession') return 'out';
+    return null;
+  }
+  function confidenceGrade(counts, total) {
+    if (!total) return 'Not available';
+    if (counts.High >= total * 0.7) return 'High';
+    if (counts.Moderate >= total * 0.7) return 'Moderate';
+    if (counts.Low >= total * 0.7) return 'Low';
+    return 'Mixed';
+  }
+  function summarizePhase(samples, kind, minSamplesPerPhase) {
+    const relevant = samples.filter(sample => phaseKind(sample.phase) === kind &&
+      typeof sample.formation === 'string' && sample.formation.trim().length > 0);
+    const byFormation = new Map();
+    const confidence = { High: 0, Moderate: 0, Low: 0 };
+    let explicitSamples = 0, estimatedSamples = 0;
+    relevant.forEach(sample => {
+      const formation = sample.formation.trim();
+      byFormation.set(formation, (byFormation.get(formation) || 0) + 1);
+      if (String(sample.phase).toLowerCase().startsWith('estimated ')) estimatedSamples++;
+      else explicitSamples++;
+      if (Object.prototype.hasOwnProperty.call(confidence, sample.confidence)) confidence[sample.confidence]++;
+    });
+    const dominant = [...byFormation.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] || null;
+    const total = relevant.length;
+    return {
+      sampleCount: total,
+      dominantFormation: dominant ? dominant[0] : null,
+      dominantSamples: dominant ? dominant[1] : 0,
+      dominantShare: total && dominant ? dominant[1] / total : 0,
+      confidence: confidenceGrade(confidence, total),
+      confidenceCounts: confidence,
+      explicitSamples,
+      estimatedSamples,
+      enoughEvidence: total >= minSamplesPerPhase,
+      status: total >= minSamplesPerPhase ? 'comparison_ready' : total ? 'insufficient_samples' : 'no_samples'
+    };
+  }
+  function compareFormationsByPossession(teamTimelines, options = {}) {
+    const minSamplesPerPhase = options.minSamplesPerPhase ?? 3;
+    if (!Number.isSafeInteger(minSamplesPerPhase) || minSamplesPerPhase < 1 || minSamplesPerPhase > 1000) {
+      throw new RangeError('minSamplesPerPhase must be an integer between 1 and 1000');
+    }
+    const teams = (Array.isArray(teamTimelines) ? teamTimelines : []).map(team => {
+      const samples = Array.isArray(team?.samples) ? team.samples : [];
+      const inPossession = summarizePhase(samples, 'in', minSamplesPerPhase);
+      const outOfPossession = summarizePhase(samples, 'out', minSamplesPerPhase);
+      const enough = inPossession.enoughEvidence && outOfPossession.enoughEvidence;
+      const comparison = !enough ? 'insufficient_evidence' :
+        inPossession.dominantFormation === outOfPossession.dominantFormation ? 'same_dominant_shape' : 'different_dominant_shapes';
+      return {
+        team: String(team?.team || ''),
+        teamLabel: String(team?.teamLabel || team?.team || 'Unlabelled team'),
+        inPossession,
+        outOfPossession,
+        comparison,
+        comparisonReady: enough
+      };
+    });
+    return {
+      minSamplesPerPhase,
+      teams,
+      comparisonReadyTeams: teams.filter(team => team.comparisonReady).length,
+      insufficientTeams: teams.filter(team => !team.comparisonReady).length,
+      note: 'Only explicit or repeated-estimate possession phases with a valid sampled formation are compared. Estimated phases remain labelled as estimates; phase-not-confirmed samples are excluded.'
+    };
+  }
+
+  const api = Object.freeze({ phaseKind, compareFormationsByPossession });
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.SoccerVideoPhaseComparison = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
