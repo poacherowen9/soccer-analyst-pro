@@ -54,10 +54,17 @@ def annotation_to_tracking_row(annotation, categories, fps=25.0, stride_frames=5
         return None
 
     bbox = annotation.get("bbox_pitch") or {}
-    if not isinstance(bbox, dict):
-        return None
-    x_pitch = bbox.get("x_bottom_middle")
-    y_pitch = bbox.get("y_bottom_middle")
+    if isinstance(bbox, dict):
+        x_pitch = bbox.get("x_bottom_middle", annotation.get("x"))
+        y_pitch = bbox.get("y_bottom_middle", annotation.get("y"))
+    else:
+        # The older documented flat schema stores the foot point at top-level x/y
+        # and bbox_pitch as [left, top, width, height].
+        x_pitch = annotation.get("x")
+        y_pitch = annotation.get("y")
+        if (x_pitch is None or y_pitch is None) and isinstance(bbox, (list, tuple)) and len(bbox) >= 4:
+            x_pitch = float(bbox[0]) + float(bbox[2]) / 2
+            y_pitch = float(bbox[1]) + float(bbox[3])
     if x_pitch is None or y_pitch is None:
         return None
     try:
