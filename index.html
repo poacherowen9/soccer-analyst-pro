@@ -1144,6 +1144,17 @@ function buildCalibratedVideoTrackingData(){
  if(rows.length===1)return{error:'No exportable positions. Assign tracklets to our team or opponent, then try again.'};
  return{rows,skippedTeam,outside,ballRows,playerRows,frameCount:new Set(rows.slice(1).map(row=>row[0])).size};
 }
+function summarizeVideoPossessionEvidence(frames){
+ const rows=Array.isArray(frames)?frames:[];
+ const ballFrames=rows.filter(f=>f.ball&&Number.isFinite(Number(f.ball.x))&&Number.isFinite(Number(f.ball.y))).length;
+ const explicitFrames=rows.filter(f=>f.possessionSource==='explicit'&&(f.possessionTeam==='ours'||f.possessionTeam==='opp')).length;
+ const phaseEstimated=rows.filter(f=>f.possessionSource==='ball-proximity-estimate'&&f.possessionPhaseStatus==='repeated-proximity-estimate').length;
+ const singleEstimateFrames=rows.filter(f=>f.possessionSource==='ball-proximity-estimate'&&f.possessionPhaseStatus==='single-sample-estimate').length;
+ const contestedFrames=rows.filter(f=>f.possessionEstimateStatus==='contested-near-ball'||f.possessionPhaseStatus==='contested').length;
+ const unconfirmedFrames=rows.length-explicitFrames-phaseEstimated-singleEstimateFrames-contestedFrames;
+ return{ballFrames,explicitFrames,phaseEstimated,singleEstimateFrames,contestedFrames,unconfirmedFrames};
+}
+window.splSummarizeVideoPossessionEvidence=summarizeVideoPossessionEvidence;
 function analyzeVideoFormations(){
  const data=buildCalibratedVideoTrackingData(),out=$('videoFormationResults');
  if(data.error){if(out)out.innerHTML='<div class="notice">'+esc(data.error)+'</div>';return{error:data.error}}
@@ -1169,7 +1180,7 @@ function analyzeVideoFormations(){
  })).sort((a,b)=>a.team.localeCompare(b.team)||a.phase.localeCompare(b.phase)||b.count-a.count);
  const coverageRows=teams.map(team=>{const c=coverage[team];return'<tr><td><b>'+labels[team]+'</b></td><td>'+c.withPositions+'/'+frames.length+'</td><td>'+c.exact11+'</td><td>'+c.under11+'</td><td>'+c.over11+'</td><td>'+(c.totalPlayers/frames.length).toFixed(1)+'</td></tr>'}).join('');
  const shapeRows=teamShapes.map(r=>'<tr><td>'+r.teamLabel+'</td><td>'+esc(r.phase)+'</td><td><b>'+esc(r.formation)+'</b></td><td>'+r.count+'/'+r.eligible+'</td><td>'+r.share.toFixed(1)+'%</td><td><b>'+r.confidence+'</b><div class="hint">High '+r.evidence.High+' · Moderate '+r.evidence.Moderate+' · Low '+r.evidence.Low+'</div></td><td>'+r.consistentFrames+'</td><td>'+r.consistentRuns+'</td><td>'+r.sustainedRuns+'<div class="hint">Longest '+r.longestSustained.toFixed(1)+'s</div></td></tr>').join('');
- const ballFrames=frames.filter(f=>f.ball&&Number.isFinite(Number(f.ball.x))&&Number.isFinite(Number(f.ball.y))).length,explicitFrames=frames.filter(f=>f.possessionSource==='explicit'&&(f.possessionTeam==='ours'||f.possessionTeam==='opp')).length,phaseEstimated=frames.filter(f=>f.possessionSource==='ball-proximity-estimate'&&f.possessionPhaseStatus==='repeated-proximity-estimate').length,singleEstimateFrames=frames.filter(f=>f.possessionSource==='ball-proximity-estimate'&&f.possessionPhaseStatus==='single-sample-estimate').length,contestedFrames=frames.filter(f=>f.possessionEstimateStatus==='contested-near-ball').length,confirmedFrames=explicitFrames,unconfirmedFrames=frames.length-explicitFrames-phaseEstimated;
+ const evidenceSummary=summarizeVideoPossessionEvidence(frames),{ballFrames,explicitFrames,phaseEstimated,singleEstimateFrames,contestedFrames,unconfirmedFrames}=evidenceSummary,confirmedFrames=explicitFrames;
  const noShapes='<div class="notice">No valid 11-player formations were found. Each team needs exactly 11 calibrated player positions in a frame and an identifiable goalkeeper. Review tracklet team assignments and assign each goalkeeper role before retrying.</div>';
  if(out)out.innerHTML='<div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 class="title">Video-derived formation analysis</h3><span class="pill">'+frames.length+' sampled frames</span></div><p class="hint">Calibrated player positions: '+data.playerRows+' · ball positions: '+data.ballRows+' · frames with ball: '+ballFrames+'/'+frames.length+' · explicit possession labels: '+explicitFrames+'/'+frames.length+' · repeated proximity-estimated phase samples: '+phaseEstimated+' · isolated proximity estimates not phase-confirmed: '+singleEstimateFrames+' · contested samples: '+contestedFrames+' · otherwise unconfirmed: '+unconfirmedFrames+'</p>'+
  '<h4 class="title">Player coverage by team</h4><div class="tablewrap"><table><tr><th>Team</th><th>Frames with positions</th><th>Exactly 11</th><th>Under 11</th><th>Over 11</th><th>Avg players/frame</th></tr>'+coverageRows+'</table></div>'+
