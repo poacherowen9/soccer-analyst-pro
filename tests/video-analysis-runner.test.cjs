@@ -230,12 +230,13 @@ function baseOptions(overrides = {}) {
 
   const wideBallSampling = baseOptions();
   const wideBallPlan = planner.createPlan({ durationSeconds: 2, targetFps: 0.5, chunkSeconds: 5 });
+  const wideBallStore = memoryStore();
   const wideBallResult = await runner.runVideoAnalysis({
-    ...wideBallSampling.options, plan: wideBallPlan, store: memoryStore()
+    ...wideBallSampling.options, plan: wideBallPlan, store: wideBallStore
   });
   assert.equal(wideBallResult.ballTrackingStatus, 'not_attempted_sampling_interval_too_wide');
   assert.equal(wideBallResult.ballTrackletCount, 0);
-  const wideBallChunk = [...wideBallSampling.store.records.values()].find(record => Number.isInteger(record.chunkIndex));
+  const wideBallChunk = [...wideBallStore.records.values()].find(record => Number.isInteger(record.chunkIndex));
   assert.equal(wideBallChunk.observations[0].detections[1].ballAssociationStatus, 'insufficient_temporal_resolution',
     'the runner must not imply a ball path when sample cadence is too sparse');
 
