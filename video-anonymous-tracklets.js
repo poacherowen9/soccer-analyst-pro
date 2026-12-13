@@ -4,6 +4,7 @@
   const FORMAT = 'soccer-performance-lab-anonymous-tracklets';
   const VERSION = 2;
   const MAX_TRACKLETS = 50000;
+  const MAX_ASSIGNMENT_TRACKS = 100;
 
   function finite(value, name) {
     if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError('Invalid ' + name);
@@ -120,7 +121,7 @@
     return {
       format: FORMAT, version: VERSION, nextId: 1,
       lastTimestampSeconds: null, active: [], completed: [],
-      stats: { frames: 0, acceptedPersonDetections: 0, malformedDetections: 0, lowConfidenceDetections: 0, ambiguousDetections: 0, unassignedDetections: 0 }
+      stats: { frames: 0, acceptedPersonDetections: 0, malformedDetections: 0, lowConfidenceDetections: 0, ambiguousDetections: 0, unassignedDetections: 0, overloadedFrames: 0 }
     };
   }
   function restoreState(input) {
@@ -153,7 +154,7 @@
            allTracks.some(track => track.lastTimestampSeconds > state.lastTimestampSeconds)))) {
       throw new TypeError('Inconsistent tracklet state sequence');
     }
-    for (const key of ['frames', 'acceptedPersonDetections', 'malformedDetections', 'lowConfidenceDetections', 'ambiguousDetections', 'unassignedDetections']) {
+    for (const key of ['frames', 'acceptedPersonDetections', 'malformedDetections', 'lowConfidenceDetections', 'ambiguousDetections', 'unassignedDetections', 'overloadedFrames']) {
       if (!Number.isSafeInteger(state.stats[key]) || state.stats[key] < 0) throw new TypeError('Invalid tracklet statistics');
     }
     return state;
@@ -238,6 +239,14 @@
       }));
       const selectedRows = allGeometryRows.map((row, index) => ({ track: candidateTracks[index], geometry: row }))
         .filter(entry => entry.geometry.some(item => item.plausible));
+      if (selectedRows.length > MAX_ASSIGNMENT_TRACKS) {
+        candidates.forEach(item => {
+          item.raw.associationStatus = 'assignment_overload_unassigned';
+          usedDetectionIndices.add(item.index);
+        });
+        state.stats.overloadedFrames++;
+        return;
+      }
       const availableTracks = selectedRows.map(entry => entry.track);
       const geometryRows = selectedRows.map(entry => entry.geometry);
       if (!availableTracks.length) return;
