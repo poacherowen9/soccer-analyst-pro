@@ -14,7 +14,7 @@ class SoccerTrackGsrCsvTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "legacy.json"
-            path.write_text("  \\n [\\n]", encoding="utf-8")
+            path.write_text("  \n [\n]", encoding="utf-8")
             self.assertTrue(_is_legacy_array(path))
 
     def test_actual_string_image_ids_use_trailing_one_based_frame(self):
