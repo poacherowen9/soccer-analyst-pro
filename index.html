@@ -463,8 +463,8 @@ function parseMetricaTrackingCsv(text,sampleInterval=5){
 }
 function trackingSide(value){const tokens=String(value??'').trim().toLowerCase().replace(/[_-]+/g,' ').split(/\s+/).filter(Boolean),ours=tokens.some(token=>['our','ours','home','1','a'].includes(token)),opponent=tokens.some(token=>['opp','opponent','opposition','away','2','b'].includes(token));return ours===opponent?'':ours?'ours':'opp'}
 function estimateBallProximityPossession(frame,maxDistanceMeters=3,minSeparationMeters=.75){
- if(!frame?.ball||!Array.isArray(frame.players))return{status:'no-ball'};
- const nearestFor=side=>frame.players.filter(p=>p.side===side&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y))).map(player=>({player,distance:Math.hypot((Number(player.x)-Number(frame.ball.x))*.68,(Number(player.y)-Number(frame.ball.y))*1.05)})).sort((a,b)=>a.distance-b.distance)[0]||null;
+ if(!frame?.ball||typeof frame.ball.x!=='number'||typeof frame.ball.y!=='number'||!Number.isFinite(frame.ball.x)||!Number.isFinite(frame.ball.y)||!Array.isArray(frame.players))return{status:'no-ball'};
+ const nearestFor=side=>frame.players.filter(p=>p.side===side&&typeof p.x==='number'&&typeof p.y==='number'&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(player=>({player,distance:Math.hypot((player.x-frame.ball.x)*.68,(player.y-frame.ball.y)*1.05)})).sort((a,b)=>a.distance-b.distance)[0]||null;
  const ours=nearestFor('ours'),opp=nearestFor('opp');
  if(!ours||!opp)return{status:'both-teams-required'};
  const margin=Math.abs(ours.distance-opp.distance),nearest=ours.distance<opp.distance?ours:opp;
