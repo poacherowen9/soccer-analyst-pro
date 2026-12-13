@@ -190,6 +190,28 @@ a{color:#b9e984}hr{border-color:#2a3d52}
  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
+
+
+@media print{
+ html,body{background:#fff!important;color:#111!important}
+ .shell{max-width:none!important;padding:0!important}
+ .top,.hero{background:#fff!important;color:#111!important;box-shadow:none!important;border:0!important}
+ .top h1,.top p,.top a,.intro h2,.intro p,.hero small,.rating,.rating span,
+ h1,h2,h3,.card h3,.field label,.score label,.legend-item,.legend-item b,
+ .muted,.hint,.status,.history-item,.history-item b,.stat span,.stat b{
+  color:#111!important;
+ }
+ .card,.score,.chart-wrap,.stat,.insight,.insight.weak,.notice{
+  background:#fff!important;color:#111!important;
+  border:1px solid #ccc!important;box-shadow:none!important;
+ }
+ .chip,.weak .chip{background:#eee!important;color:#111!important}
+ input,select,textarea,.field input,.field select,.score select{
+  background:#fff!important;color:#111!important;border-color:#aaa!important;
+ }
+ .actions,.intro .btn{display:none!important}
+}
+
 </style></head><body><main class="shell">
 <header class="top"><div class="brand"><div class="logo">S</div><div><div class="eyebrow">Soccer Performance Lab</div><h1>Player Performance Intelligence</h1><p>Match evaluation · strengths · development priorities</p></div></div><a href="./">← Back to main workspace</a></header>
 <section class="intro"><div><h2>Build a player match profile</h2><p>Turn coach-observed performance into a transparent match rating, a six-domain radial profile, and clear priorities for the next training block.</p></div><a class="btn" href="./">Main workspace</a></section>
