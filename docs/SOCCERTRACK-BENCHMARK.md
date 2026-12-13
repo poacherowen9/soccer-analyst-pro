@@ -7,10 +7,10 @@ This is the first real-video benchmark target for Soccer Performance Lab's playe
 - Dataset: https://huggingface.co/datasets/atomscott/soccertrack-v2
 - Dataset documentation and file layout: https://atomscott.github.io/SoccerTrack-v2/
 - Dataset license: CC BY 4.0. Attribute Atom Scott et al., link the license, and note modifications.
-- The Hugging Face dataset is gated. Request access on its dataset page and authenticate with your own Hugging Face account. Do not put an access token in this repository, a manifest, or a commit.
-- The release is large (the complete collection is about 145 GB). Do not download all matches for the first test.
+- The Hugging Face dataset is gated. Sign in, review and accept the dataset conditions, then authenticate with your own Hugging Face account. Do not put an access token in this repository, a manifest, or a commit.
+- The full release is about 145 GB. The MOT subset includes paired four-minute clips, so start with one MOT match instead of downloading all full-match footage.
 
-## Get one sequence
+## Get one annotated training match
 
 Install the Hugging Face CLI and authenticate after access has been granted:
 
@@ -19,32 +19,40 @@ python -m pip install -U huggingface_hub
 hf auth login
 ```
 
-Clone or download the official SoccerTrack v2 repository, then use its maintained download helper to fetch only one match:
+Clone the official SoccerTrack v2 repository, then use its maintained download helper to fetch one training match. M1 (117092) is in the training split:
 
 ```bash
 git clone https://github.com/AtomScott/SoccerTrack-v2.git
 cd SoccerTrack-v2
-./scripts/download.sh --dest ./data --match 128057
+./scripts/download.sh --dest ./data --match 117092
 ```
 
-The match ID above is an example. Use a match with a corresponding MOT folder containing `gt/gt.txt` and `seqinfo.ini`, and its matching MP4 under `videos/`. The upstream helper checks authentication and supports match-level filtering. If that sequence has no MOT ground truth, choose one from the challenge's annotated training split instead. Do not use a test-split annotation to tune tracker parameters.
+The upstream helper checks authentication and filters by match ID. The MOT subset contains a ground-truth `gt.txt`, a `seqinfo.ini`, and its paired short video clip. Locate the downloaded files rather than assuming a filename:
+
+```bash
+find data/mot/117092 -type f
+find data -iname '*117092*.mp4'
+```
+
+Use the MOT sequence's own paired four-minute clip, not the separate full-half video. The challenge's test matches M7 and M9 (128057 and 132831) are held out. Do not use them to tune tracker parameters.
 
 ## Make a short, aligned clip
 
-Choose a 10-second window from the selected sequence. The converter below samples source frames 1, 26, 51, ... at 25 fps by default. For a 10-second clip sampled at whole-second intervals, use frames 1 through 250, which yields timestamps 0 through 9 seconds. For a different frame rate, set `--stride` to the number of frames per second (or choose a denser stride for more frequent samples).
+The converter reads the MOT sequence's frame rate and dimensions from `seqinfo.ini`. For a 25 fps sequence, a 10-second sample with one sample per second uses source frames 1, 26, 51, ... 226. This gives timestamps 0 through 9 seconds relative to the start of the paired MOT clip.
 
-Example for a sequence at 25 fps, frames 1 through 250:
+Set `MOT_CLIP` to the paired four-minute MP4 found above, then create a ten-second video sample and its ground truth:
 
 ```bash
-ffmpeg -i data/videos/128057.mp4 -ss 0 -t 10 -an -c:v libx264 -preset veryfast -crf 23 data/benchmark/clip.mp4
-python scripts/prepare_soccertrack_benchmark.py \
-  --gt data/mot/128057_1st/gt/gt.txt \
-  --seqinfo data/mot/128057_1st/seqinfo.ini \
+MOT_CLIP="/path/to/the/paired/117092/MOT/clip.mp4"
+ffmpeg -i "$MOT_CLIP" -ss 0 -t 10 -an -c:v libx264 -preset veryfast -crf 23 data/benchmark/clip.mp4
+python /path/to/soccer-analyst-pro/scripts/prepare_soccertrack_benchmark.py \
+  --gt data/mot/117092/gt/gt.txt \
+  --seqinfo data/mot/117092/seqinfo.ini \
   --start-frame 1 --end-frame 250 --stride 25 \
   --out data/benchmark/reference.json
 ```
 
-Adjust the video path, MOT sequence path, frame range and duration to the exact sequence. The clip must begin at the time represented by `--start-frame`. For a later start frame, trim with `-ss (start-frame - 1) / fps` and use the same start frame in the converter. Confirm the decoded clip frame rate and first-frame alignment before comparing results.
+Adjust the sequence paths to match the downloaded directory layout. The video sample must begin at the time represented by `--start-frame`. For a later start frame, trim with `-ss (start-frame - 1) / fps` and use the same start frame in the converter. Confirm the decoded clip frame rate and first-frame alignment before comparing results.
 
 The converter:
 - reads the official MOTChallenge `gt.txt` and `seqinfo.ini`;
