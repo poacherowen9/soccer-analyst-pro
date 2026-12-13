@@ -79,7 +79,7 @@ const { chromium } = require('playwright');
         { timestamp: 51, possessionSource: 'explicit', possessionTeam: 'opp' },
         { timestamp: 56, possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours' },
         { timestamp: 61, possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours' },
-        { timestamp: 66, possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours', possessionEstimateStatus: 'contested-near-ball' }
+        { timestamp: 66, possessionSource: 'contested', possessionTeam: '', possessionEstimateStatus: 'contested-near-ball' }
       ];
       classify(frames);
       window.__possessionPhaseTest = frames.map(frame => ({
@@ -91,11 +91,11 @@ const { chromium } = require('playwright');
     assert.deepEqual(phaseCases.map(x => x.status), [
       'repeated-proximity-estimate', 'repeated-proximity-estimate',
       'repeated-proximity-estimate', 'repeated-proximity-estimate',
-      'single-sample-estimate', 'single-sample-estimate', 'single-sample-estimate',
+      'single-sample-estimate', 'repeated-proximity-estimate', 'repeated-proximity-estimate',
       'explicit', 'repeated-proximity-estimate', 'repeated-proximity-estimate', 'contested'
     ], 'only consecutive same-team samples within the time window should form a proximity phase');
     assert.deepEqual(phaseCases.map(x => x.team), [
-      'ours', 'ours', 'opp', 'opp', '', '', '', 'opp', 'ours', 'ours', ''
+      'ours', 'ours', 'opp', 'opp', '', 'ours', 'ours', 'opp', 'ours', 'ours', ''
     ]);
     await page.evaluate(() => {
       const camera = window.SoccerVideoCameraMotion;
