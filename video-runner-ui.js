@@ -518,6 +518,7 @@
         invalidateFormationAnalysis();
         if (role.value) window.splTrackletRoles[track.id] = role.value;
         else delete window.splTrackletRoles[track.id];
+        refreshFormationReadiness();
         saveFormationAssignments().catch(error => setFormationStatus('Could not save role assignment: ' + (error?.message || error), true));
       });
       label.addEventListener('change', () => {
