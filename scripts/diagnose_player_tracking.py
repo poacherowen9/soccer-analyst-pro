@@ -48,14 +48,12 @@ def diagnose(reference, prediction, iou_threshold=0.5):
             continue
 
         matches = match_boxes(expected, observed, iou_threshold)
-        matched_ids = set()
         matched_tracklets = {}
         for expected_index, observed_index in matches:
             player_id = expected[expected_index]["id"]
             detection = observed[observed_index]
             item = stats[player_id]
             item["matched_detections"] += 1
-            matched_ids.add(player_id)
             tracklet = detection["id"]
             if tracklet is None:
                 continue
