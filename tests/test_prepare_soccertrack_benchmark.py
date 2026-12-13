@@ -37,6 +37,28 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
                              {"xmin": 90, "ymin": 90, "xmax": 100, "ymax": 100})
             self.assertEqual(result["license"], "CC BY 4.0")
 
+
+    def test_converts_soccertrack_zero_based_rows_with_placeholder_columns(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            info = root / "seqinfo.ini"
+            info.write_text(
+                "[Sequence]\nframeRate=25\nseqLength=50\nimWidth=3840\nimHeight=1906\n",
+                encoding="utf-8",
+            )
+            gt = root / "117092.txt"
+            gt.write_text(
+                "0,1,964.05,746.08,21.52,34.87,-1,-1,-1,-1\n"
+                "25,1,1000,700,30,40,-1,-1,-1,-1\n"
+                "26,2,100,100,20,30,-1,-1,-1,-1\n",
+                encoding="utf-8",
+            )
+            result = convert(gt, info, start_frame=0, end_frame=25, stride=25)
+            self.assertEqual([frame["sourceFrame"] for frame in result["frames"]], [0, 25])
+            self.assertEqual([frame["timestampSeconds"] for frame in result["frames"]], [0, 1])
+            self.assertEqual([len(frame["objects"]) for frame in result["frames"]], [1, 1])
+            self.assertEqual(result["frames"][0]["objects"][0]["id"], "1")
+
     def test_rejects_invalid_bounds_and_bad_rows(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -48,7 +70,7 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
             gt = root / "gt.txt"
             gt.write_text("1,1,1,1,10,10,1,1,1\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "start-frame"):
-                convert(gt, info, start_frame=0)
+                convert(gt, info, start_frame=-1)
             gt.write_text("not,a,valid,row\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "fewer than 9"):
                 convert(gt, info)
