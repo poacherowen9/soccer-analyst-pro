@@ -478,6 +478,9 @@ const { chromium } = require('playwright');
     assert.equal(report.analysis.unconfirmedFrames, 0);
     assert.ok(report.analysis.teamShapes.some(shape => shape.formation === '4-4-2'));
     assert.equal(report.analysis.teamTimelines.length, 2);
+    assert.equal(report.analysis.phaseComparison.teams.length, 2);
+    assert.equal(report.analysis.phaseComparison.comparisonReadyTeams, 0,
+      'two snapshots per phase are not enough to claim a with-ball/without-ball formation comparison');
     assert.equal(report.analysis.teamTimelines[0].samples.length, 2);
     assert.ok(report.analysis.teamTimelines.every(team => team.samples.every(sample => sample.temporalEvidenceStatus === 'snapshot only')),
       'two isolated samples must not be labelled a stable formation run');
@@ -490,6 +493,8 @@ const { chromium } = require('playwright');
     assert.match(readableHtml, /Coach-assisted formation review/);
     assert.match(readableHtml, /Temporal evidence caution/);
     assert.match(readableHtml, /Formation timeline by sample/);
+    assert.match(readableHtml, /With-ball vs without-ball formation comparison/);
+    assert.match(readableHtml, /Insufficient samples/);
     assert.match(readableHtml, /snapshot only/);
     assert.match(readableHtml, /Largest gap within stable run/);
     assert.match(readableHtml, /Temporal persistence is not established/);
