@@ -9,6 +9,7 @@ IoU/centre-distance association and must be treated as provisional.
 import argparse
 import json
 import math
+import sys
 from pathlib import Path
 
 
@@ -51,7 +52,7 @@ def associate_tracks(detections, tracks, next_id, max_center_distance=0.035):
     return detections, new_tracks, next_id
 
 
-def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600):
+def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600, tracker="greedy", max_age=2):
     import cv2
     import numpy as np
     import torch
@@ -76,6 +77,11 @@ def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600)
     if fps <= 0:
         raise RuntimeError("Video has invalid FPS")
     predictions, tracks, next_id = [], {}, 1
+    motion_tracker = None
+    if tracker == "motion":
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from experimental_motion_tracker import MotionTracker
+        motion_tracker = MotionTracker(max_age=max_age)
     for frame_info in frames:
         source_frame = int(frame_info["sourceFrame"])
         cap.set(cv2.CAP_PROP_POS_FRAMES, source_frame)
@@ -109,7 +115,10 @@ def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600)
                                         "boxPercent": pct, "confidence": score})
             else:
                 objects.append({"label": "sports ball", "boxPercent": pct, "confidence": score})
-        detected_people, tracks, next_id = associate_tracks(detected_people, tracks, next_id)
+        if motion_tracker is not None:
+            motion_tracker.update(detected_people)
+        else:
+            detected_people, tracks, next_id = associate_tracks(detected_people, tracks, next_id)
         for person in detected_people:
             objects.append({"label": "person", "trackletId": person["trackletId"],
                             "boxPercent": person["boxPercent"], "confidence": person["confidence"]})
@@ -121,7 +130,7 @@ def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600)
     output = {"format": "soccer-performance-lab-frame-detections", "version": 1,
               "model": "torchvision Faster R-CNN MobileNetV3 Large 320 FPN (COCO)",
               "modelScope": "generic COCO person/sports-ball baseline; not soccer-specialist",
-              "tracker": "greedy IoU/centre-distance association; provisional IDs",
+              "tracker": ("motion-predictive global association; experimental provisional IDs" if tracker == "motion" else "greedy IoU/centre-distance association; provisional IDs"),
               "device": device, "confidenceThreshold": confidence, "frames": predictions}
     Path(output_path).write_text(json.dumps(output, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(f"Wrote {len(predictions)} prediction frames to {output_path} using {device}")
@@ -134,10 +143,14 @@ def main():
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--confidence", type=float, default=0.35)
     parser.add_argument("--max-side", type=int, default=1600)
+    parser.add_argument("--tracker", choices=("greedy", "motion"), default="greedy", help="motion is experimental; compare against the greedy baseline")
+    parser.add_argument("--max-age", type=int, default=2, help="frames to retain unmatched motion tracks")
     args = parser.parse_args()
     if not 0 < args.confidence < 1 or args.max_side < 320:
         parser.error("confidence must be between 0 and 1 and max-side at least 320")
-    run(args.video, args.reference, args.out, args.confidence, args.max_side)
+    if args.max_age < 0:
+        parser.error("max-age must be non-negative")
+    run(args.video, args.reference, args.out, args.confidence, args.max_side, args.tracker, args.max_age)
 
 
 if __name__ == "__main__":
