@@ -18,6 +18,7 @@
   let active = false;
   let lastResult = null;
   let lastPlan = null;
+  let lastFile = null;
 
   function setStatus(message, error = false) {
     status.textContent = message;
@@ -121,8 +122,27 @@
       const list = document.createElement('ul');
       result.tracklets.slice(0, 200).forEach(track => {
         const item = document.createElement('li');
-        item.textContent = track.id + ' • ' + track.observations + ' sampled observation(s) • ' +
-          Number(track.durationSeconds || 0).toFixed(1) + ' seconds observed • identity unassigned';
+        const summary = document.createElement('span');
+        summary.textContent = track.id + ' • ' + track.observations + ' sampled observation(s) • ' +
+          Number(track.durationSeconds || 0).toFixed(1) + ' seconds observed • identity unassigned ';
+        const reviewButton = document.createElement('button');
+        reviewButton.type = 'button';
+        reviewButton.className = 'btn';
+        reviewButton.textContent = 'View first appearance';
+        reviewButton.addEventListener('click', async () => {
+          if (!localSourceReady() || fileInput.files[0] !== lastFile) {
+            setStatus('Reload the original local video file before reviewing this tracklet.', true);
+            return;
+          }
+          try {
+            video.pause();
+            const timing = await window.SoccerVideoAnalysisRunner.seekVideo(video, track.firstTimestampSeconds);
+            setStatus('Showing ' + track.id + ' first appearance at ' + timing.actualTime.toFixed(3) + ' seconds. Review visually; this ID is not a player identity.');
+          } catch (error) {
+            setStatus('Could not seek to tracklet appearance: ' + (error?.message || error), true);
+          }
+        });
+        item.append(summary, reviewButton);
         list.appendChild(item);
       });
       results.appendChild(list);
@@ -247,6 +267,7 @@
       });
       lastResult = result;
       lastPlan = plan;
+      lastFile = file;
       renderResult(result);
       setStatus('Sequential analysis complete. ' + result.processedSamples + ' samples processed; ' +
         result.trackletCount + ' provisional tracklets. Results and checkpoints remain in this browser.');
@@ -290,6 +311,7 @@
       results.replaceChildren();
       lastResult = null;
       lastPlan = null;
+      lastFile = null;
       setStatus('All local sequential analysis data and checkpoints have been cleared from this browser.');
     } catch (error) {
       setStatus('Could not clear local analysis data: ' + (error?.message || error), true);
