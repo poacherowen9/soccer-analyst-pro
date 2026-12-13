@@ -28,7 +28,7 @@ The full-match formation report exposes explicit possession labels, repeated pro
 
 ## Validation
 
-The browser integration test uses generated synthetic video and a stub detector. Deterministic classifier cases cover repeated same-team samples, a team change, a gap over 10 seconds, explicit labels, contested samples, and invalid or out-of-order timestamps. These tests verify evidence accounting and integration behavior only. They do not establish detector accuracy, ball tracking quality, possession accuracy, or tactical validity on real matches.
+The browser integration test uses generated synthetic video and a stub detector. Deterministic classifier cases cover repeated same-team samples, a team change, a gap over 10 seconds, explicit labels, contested samples, invalid or out-of-order timestamps, strict numeric coordinate validation, and mutually exclusive evidence-bucket accounting. These tests verify evidence accounting and integration behavior only. They do not establish detector accuracy, ball tracking quality, possession accuracy, or tactical validity on real matches.
 
 ## Privacy and release constraints
 
