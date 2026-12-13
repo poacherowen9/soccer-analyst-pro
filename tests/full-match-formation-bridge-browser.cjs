@@ -421,12 +421,21 @@ const { chromium } = require('playwright');
       await page.locator('select[data-tracklet-team="T' + i + '"]').selectOption('opp');
       await page.locator('select[data-tracklet-role="T' + i + '"]').selectOption(i === 12 ? 'goalkeeper' : 'player');
     }
+    await page.evaluate(async () => {
+      if (typeof window.splSaveFormationAssignments !== 'function') throw new Error('Local formation assignment save helper is unavailable');
+      await window.splSaveFormationAssignments();
+    });
 
     await page.locator('#prepareFullMatchFormationReview').click();
     await page.waitForFunction(() => document.getElementById('fullMatchFormationStatus')?.textContent.includes('Prepared'));
     assert.equal(await page.locator('select[data-tracklet-team="T1"]').inputValue(), 'ours', 'team assignments must persist locally');
     assert.equal(await page.locator('select[data-tracklet-team="T12"]').inputValue(), 'opp');
     assert.equal(await page.locator('select[data-tracklet-role="T1"]').inputValue(), 'goalkeeper');
+    const readinessText = await page.locator('#fullMatchFormationReadiness').innerText();
+    assert.match(readinessText, /Ready: Team labels/);
+    assert.match(readinessText, /Ready: Goalkeeper roles/);
+    assert.equal(await page.locator('#analyzeFullMatchFormations').isDisabled(), false,
+      'formation analysis should only enable after team, goalkeeper and calibration prerequisites are met');
     await page.evaluate(() => {
       window.splPitchCalibrationPoints = [
         { x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }
