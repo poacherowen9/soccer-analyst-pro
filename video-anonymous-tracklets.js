@@ -2,7 +2,7 @@
 
 (function (root) {
   const FORMAT = 'soccer-performance-lab-anonymous-tracklets';
-  const VERSION = 3;
+  const VERSION = 4;
   const MAX_TRACKLETS = 50000;
   const MAX_ASSIGNMENT_TRACKS = 100;
 
@@ -49,12 +49,18 @@
       cost: relativeDistance * 0.45 + (1 - overlap) * 0.35 + scalePenalty * 0.2
     };
   }
-  function motionConsistency(track, detectedBox, timestamp) {
+  function validPendingCameraShift(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value) &&
+      Number.isFinite(value.dx) && Number.isFinite(value.dy) &&
+      typeof value.valid === 'boolean' && Math.abs(value.dx) <= 1 && Math.abs(value.dy) <= 1 &&
+      (value.valid || (value.dx === 0 && value.dy === 0));
+  }
+  function motionConsistency(track, detectedBox, timestamp, cameraShift = { dx: 0, dy: 0 }) {
     const velocity = track.velocity || { x: 0, y: 0 };
     const speed = Math.hypot(velocity.x, velocity.y);
     const previous = center(track.lastBox), next = center(detectedBox);
     const dt = Math.max(0.001, timestamp - track.lastTimestampSeconds);
-    const dx = next.x - previous.x, dy = next.y - previous.y;
+    const dx = next.x - previous.x - cameraShift.dx, dy = next.y - previous.y - cameraShift.dy;
     const distance = Math.hypot(dx, dy), observedSpeed = distance / dt;
     if (speed < 0.008 || observedSpeed < 0.008) return { alignment: null, penalty: 0 };
     const alignment = Math.max(-1, Math.min(1, (velocity.x * dx + velocity.y * dy) / (speed * Math.max(0.0001, distance))));
@@ -143,7 +149,8 @@
           !Number.isFinite(track.firstTimestampSeconds) || !Number.isFinite(track.lastTimestampSeconds) ||
           track.lastTimestampSeconds < track.firstTimestampSeconds ||
           !Number.isSafeInteger(track.observations) || track.observations < 1 ||
-          !track.velocity || !Number.isFinite(track.velocity.x) || !Number.isFinite(track.velocity.y)) {
+          !track.velocity || !Number.isFinite(track.velocity.x) || !Number.isFinite(track.velocity.y) ||
+          !validPendingCameraShift(track.pendingCameraShift)) {
         throw new TypeError('Invalid tracklet record');
       }
       ids.add(track.id);
@@ -173,6 +180,7 @@
       if (!track || typeof track.id !== 'string' || !validBox(track.firstBox) || !validBox(track.lastBox) ||
           !Number.isFinite(track.firstTimestampSeconds) || !Number.isFinite(track.lastTimestampSeconds) ||
           !track.velocity || !Number.isFinite(track.velocity.x) || !Number.isFinite(track.velocity.y) ||
+          !validPendingCameraShift(track.pendingCameraShift) ||
           !Number.isSafeInteger(track.observations) || track.observations < 1 ||
           (state.lastTimestampSeconds !== null && track.lastTimestampSeconds > state.lastTimestampSeconds)) {
         throw new TypeError('Invalid active tracklet runtime record');
@@ -229,11 +237,18 @@
     const expired = state.active.filter(track => timestamp - track.lastTimestampSeconds > settings.maxGapSeconds);
     state.completed.push(...expired);
     let active = state.active.filter(track => timestamp - track.lastTimestampSeconds <= settings.maxGapSeconds);
-    const usedTrackIds = new Set(), usedDetectionIndices = new Set(), ambiguousIndices = new Set();
+    const usedTrackIds = new Set(), matchedTrackIds = new Set(), usedDetectionIndices = new Set(), ambiguousIndices = new Set();
+    const shiftSinceObservation = new Map();
+    for (const track of active) {
+      const previousShift = track.pendingCameraShift;
+      const dx = previousShift.dx + cameraShift.dx, dy = previousShift.dy + cameraShift.dy;
+      const valid = previousShift.valid && Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
+      shiftSinceObservation.set(track.id, valid ? { dx, dy, valid: true } : { dx: 0, dy: 0, valid: false });
+    }
 
     function matchStage(highStage) {
       const candidates = detections.filter(item => item.valid && item.high === highStage && !usedDetectionIndices.has(item.index));
-      const candidateTracks = active.filter(track => !usedTrackIds.has(track.id));
+      const candidateTracks = active.filter(track => !usedTrackIds.has(track.id) && shiftSinceObservation.get(track.id)?.valid !== false);
       if (!candidates.length || !candidateTracks.length) return;
       // Bound work before constructing the track-by-detection cost matrix.
       // Above this threshold, abstain instead of allocating an unbounded matrix.
@@ -247,11 +262,12 @@
       }
       const allGeometryRows = candidateTracks.map(track => candidates.map(item => {
         const dt = Math.max(0, timestamp - track.lastTimestampSeconds);
+        const shift = shiftSinceObservation.get(track.id);
         const predicted = {
-          xmin: track.lastBox.xmin + track.velocity.x * dt + cameraShift.dx,
-          xmax: track.lastBox.xmax + track.velocity.x * dt + cameraShift.dx,
-          ymin: track.lastBox.ymin + track.velocity.y * dt + cameraShift.dy,
-          ymax: track.lastBox.ymax + track.velocity.y * dt + cameraShift.dy
+          xmin: track.lastBox.xmin + track.velocity.x * dt + shift.dx,
+          xmax: track.lastBox.xmax + track.velocity.x * dt + shift.dx,
+          ymin: track.lastBox.ymin + track.velocity.y * dt + shift.dy,
+          ymax: track.lastBox.ymax + track.velocity.y * dt + shift.dy
         };
         return geometry(predicted, item.raw.box, settings);
       }));
@@ -260,7 +276,10 @@
       const availableTracks = selectedRows.map(entry => entry.track);
       const geometryRows = selectedRows.map(entry => entry.geometry);
       if (!availableTracks.length) return;
-      const motionRows = availableTracks.map(track => candidates.map(item => motionConsistency(track, item.raw.box, timestamp)));
+      const motionRows = availableTracks.map(track => {
+        const shift = shiftSinceObservation.get(track.id);
+        return candidates.map(item => motionConsistency(track, item.raw.box, timestamp, shift));
+      });
       const costs = availableTracks.map((track, row) => candidates.map((item, col) => {
         const g = geometryRows[row][col];
         return g.plausible ? g.cost + motionRows[row][col].penalty : 1e6;
@@ -304,13 +323,16 @@
         const g = geometryRows[trackIndex][candidateIndex];
         const previous = center(track.lastBox), next = center(item.raw.box);
         const dt = Math.max(0.001, timestamp - track.lastTimestampSeconds);
-        const measured = { x: (next.x - previous.x - cameraShift.dx) / dt, y: (next.y - previous.y - cameraShift.dy) / dt };
+        const shift = shiftSinceObservation.get(track.id);
+        const measured = { x: (next.x - previous.x - shift.dx) / dt, y: (next.y - previous.y - shift.dy) / dt };
         track.velocity = {
           x: track.velocity.x * 0.55 + measured.x * 0.45,
           y: track.velocity.y * 0.55 + measured.y * 0.45
         };
         track.lastBox = { ...item.raw.box };
         track.lastTimestampSeconds = timestamp;
+        track.pendingCameraShift = { dx: 0, dy: 0, valid: true };
+        matchedTrackIds.add(track.id);
         track.observations++;
         item.raw.trackletId = track.id;
         item.raw.associationStatus = 'provisional_match';
@@ -324,6 +346,11 @@
     }
     matchStage(true);
     matchStage(false);
+    for (const track of active) {
+      if (matchedTrackIds.has(track.id)) continue;
+      const pending = shiftSinceObservation.get(track.id);
+      if (pending) track.pendingCameraShift = { ...pending };
+    }
 
     for (const item of detections) {
       if (!item.valid) continue;
@@ -339,6 +366,7 @@
           firstBox: { ...item.raw.box },
           lastBox: { ...item.raw.box },
           velocity: { x: 0, y: 0 },
+          pendingCameraShift: { dx: 0, dy: 0, valid: true },
           observations: 1
         });
         item.raw.trackletId = id;
