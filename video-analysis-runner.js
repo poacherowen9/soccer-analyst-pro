@@ -278,6 +278,7 @@
     };
     const parts = ['{"format":"soccer-performance-lab-sampled-video-analysis","version":1,"metadata":', JSON.stringify(metadata), ',"observations":['];
     let bytes = new TextEncoder().encode(parts.join('')).length;
+    if (bytes > 64 * 1024 * 1024) throw new RangeError('Detailed export metadata exceeds the 64 MiB browser export limit');
     let first = true;
     for (let chunkIndex = 0; chunkIndex < plan.chunkCount; chunkIndex++) {
       throwIfAborted(signal);
