@@ -32,7 +32,7 @@ def diagnose(reference, prediction, iou_threshold=0.5):
         expected_ids = {obj["id"] for obj in expected}
         for obj in expected:
             stats.setdefault(obj["id"], {
-                "reference_observations": 0, "matched_detections": 0,
+                "reference_observations": 0, "evaluated_reference_observations": 0, "matched_detections": 0,
                 "matched_with_tracklet_id": 0, "tracklet_ids": {},
                 "identity_switches": 0, "fragmentations": 0,
                 "_previous_tracklet": None, "_seen": False, "_interrupted": False,
@@ -46,6 +46,9 @@ def diagnose(reference, prediction, iou_threshold=0.5):
                 item["_seen"] = False
                 item["_interrupted"] = False
             continue
+
+        for obj in expected:
+            stats[obj["id"]]["evaluated_reference_observations"] += 1
 
         matches = match_boxes(expected, observed, iou_threshold)
         matched_tracklets = {}
@@ -84,7 +87,7 @@ def diagnose(reference, prediction, iou_threshold=0.5):
     players = []
     for player_id, item in sorted(stats.items()):
         tracked = item["matched_with_tracklet_id"]
-        total = item["reference_observations"]
+        total = item["evaluated_reference_observations"]
         tracklets = item["tracklet_ids"]
         clean = {key: value for key, value in item.items() if not key.startswith("_")}
         clean.update({
