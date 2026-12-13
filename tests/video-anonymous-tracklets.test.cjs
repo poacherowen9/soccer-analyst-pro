@@ -23,6 +23,7 @@ assert.equal(result.detections[3].trackletId, undefined, 'low-confidence people 
 assert.equal(result.detections[3].associationStatus, 'low_confidence_unassigned');
 assert.equal(state.stats.malformedDetections, 1);
 assert.equal(state.stats.lowConfidenceDetections, 1);
+assert.equal(state.stats.acceptedPersonDetections, 1);
 
 result = tracker.updateState(state, {
   timestampSeconds: 0.5,
@@ -57,6 +58,20 @@ const ambiguous = tracker.updateState(ambiguityState, {
   ]
 }, { ambiguityMargin: 0.1 });
 assert.ok(ambiguous.detections.every(item => item.associationStatus === 'ambiguous_unassigned'));
+assert.equal(ambiguous.state.stats.ambiguousDetections, 2, 'both sides of an ambiguous assignment must be withheld');
+
+let lowState = tracker.updateState(tracker.createState(), {
+  timestampSeconds: 0,
+  detections: [{ label: 'person', score: 0.9, box: box(0.1) }]
+}).state;
+const recoveredLow = tracker.updateState(lowState, {
+  timestampSeconds: 0.5,
+  detections: [{ label: 'person', score: 0.2, box: box(0.105) }]
+}, { minConfidence: 0.1, startConfidence: 0.35 });
+assert.equal(recoveredLow.detections[0].trackletId, 'T1', 'low-confidence detections may recover an existing track');
+assert.equal(recoveredLow.state.nextId, 2, 'low-confidence detections must not start new tracklets');
+assert.equal(recoveredLow.state.stats.lowConfidenceDetections, 1);
+assert.equal(recoveredLow.state.stats.acceptedPersonDetections, 2);
 
 assert.throws(() => tracker.updateState(state, { timestampSeconds: 4, detections: [] }), /strictly increasing/);
 assert.throws(() => tracker.restoreState({ ...state, nextId: 0 }), /Invalid anonymous/);
