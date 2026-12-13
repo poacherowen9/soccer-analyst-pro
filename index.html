@@ -1062,6 +1062,8 @@ function trackletReviewFlags(quality){
  if((quality.relinkCandidates||[]).length)flags.push('possible continuation after gap: '+quality.relinkCandidates.map(c=>c.id+' ('+c.gapSeconds+'s gap, distance '+c.predictedCenterDistance+', '+c.cameraMotionStatus+(c.candidateAmbiguous?', competing candidate within '+c.candidateSeparationMargin:'')+')').join(', ')+'; coach verification required'+(quality.relinkCandidates.some(c=>c.candidateAmbiguous)?'; multiple candidates are geometrically indistinguishable, do not auto-merge':''));
  return flags;
 }
+window.splTrackletQualitySummary=trackletQualitySummary;
+window.splTrackletReviewFlags=trackletReviewFlags;
 function renderTrackletReview(){
  const host=$('trackletReview'),rows=$('trackletReviewRows');rows.innerHTML='';const tracks=window.splDetectionTracks||[];
  if(!tracks.length){host.style.display='none';return}host.style.display='block';
