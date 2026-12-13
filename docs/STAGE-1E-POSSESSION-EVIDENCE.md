@@ -31,6 +31,10 @@ The browser integration test uses generated synthetic video and a stub detector.
 ## Privacy and release constraints
 
 All processing and derived data remain in the browser. No footage, annotations, credentials, or tracking exports are uploaded. No paid API, subscription, hosted inference, or gated dataset access is required. Keep the implementation experimental, reviewable, draft, and unmerged pending authorized real-match validation and human review.
+## Formation temporal continuity
+
+Consistent formation runs require at least three consecutive same-phase, same-shape samples with strictly increasing numeric timestamps and no gap over 30 seconds. Duplicate timestamps break continuity rather than inflating a run. Sustained runs span at least 30 seconds; three samples spanning only 20 seconds can be consistent but are not sustained. These thresholds describe sampled continuity, not continuous tracking between samples.
+
 ## Readable report output
 
 The browser-local HTML report includes threshold-based processing warnings and, when the coach-assisted formation review has been completed, a shape-evidence table. Each row reports team label, possession phase, estimated formation, observed shape samples versus eligible samples, sample share, geometric confidence, and consistent/sustained run counts. These fields describe sampled geometric evidence only; they are not tactical certainty. All coach-entered labels and shape values are HTML-escaped before insertion into the report.
