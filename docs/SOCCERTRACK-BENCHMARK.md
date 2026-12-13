@@ -343,3 +343,24 @@ References:
 
 
 **ByteTrack frame-rate adjustment:** the official Ultralytics `bytetrack.yaml` defaults to `track_buffer: 30` frames. The held-out notebook samples at 5 fps, not the original 25 fps, so it writes a local tracker config with `track_buffer: 6` to preserve approximately the same 1.2-second lost-track window. High/low confidence and match thresholds remain at the official defaults. The local YOLO runner accepts `--tracker-config` so the adjusted setting is explicit and reproducible.
+
+
+## Optional GSR-to-tactical-analyzer export
+
+MOT ground truth validates image-space detection and identity association. Separately, the GSR annotations contain pitch-space player positions, stable player IDs, jersey numbers, roles and team-side labels. The new `scripts/export_soccertrack_gsr_csv.py` streams the actual released COCO-style GSR JSON with `ijson` and exports a compact CSV accepted by the website's **Provider tracking-data import**. It uses `bbox_pitch.x_bottom_middle/y_bottom_middle` (not `bbox_image`) and maps the 105m × 68m centre-origin pitch coordinates into the website's portrait pitch coordinate system.
+
+Example for one first-half GSR file:
+
+```bash
+python scripts/download_soccertrack_drive_match.py --match 128057 --assets gsr --half first --out data/soccertrack-v2
+pip install ijson
+python scripts/export_soccertrack_gsr_csv.py \
+  --input data/soccertrack-v2/production/gsr/128057/128057_1st.json \
+  --out data/soccertrack-128057-first-half-tracking.csv \
+  --fps 25 --stride-frames 5 --max-seconds 30 --left-team home
+```
+
+The output can be imported into the live website's tracking-data analyzer. It labels GSR `team_side=left` as home and right as away by default; use `--left-team away` to swap them so the website treats the desired side as "our team". The UI's attacking-direction selector remains available. Player/goalkeeper positions and ball positions are exported when present; referees and non-pitch annotations are excluded. Possession labels are not invented. If ball annotations are present, the website may produce its separately marked cautious nearest-player estimates.
+
+This is a **tactical-analysis reference export**, not a detector output and not an image-space MOT score. The GSR release has documented schema divergences: COCO object layout, string/prefixed image IDs, nested attributes, and a degenerate left/middle/right pitch triplet. The exporter handles the documented released fields and streams the multi-gigabyte annotation file rather than loading it all into memory. It downloads only the requested half to avoid the second large JSON file.
+
