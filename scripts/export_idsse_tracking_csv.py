@@ -169,7 +169,8 @@ def load_open_dataset(match_id, target_fps):
         raise RuntimeError("Install the free Kloppy package first: pip install kloppy") from error
     return sportec.load_open_tracking_data(
         match_id=match_id,
-        # Kloppy treats sample_rate as a fraction of source FPS, not Hz.\n        sample_rate=target_fps / 25.0,
+        # Kloppy treats sample_rate as a fraction of source FPS, not Hz.
+        sample_rate=target_fps / 25.0,
         coordinates="sportec",
         only_alive=False,
     )
@@ -178,15 +179,15 @@ def load_open_dataset(match_id, target_fps):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--match-id", choices=sorted(MATCH_IDS), default="J03WMX")
-    parser.add_argument("--sample-rate", type=float, default=5.0,
-                        help="Sampling rate in Hz (default: 5; source data is 25 Hz)")
+    parser.add_argument("--target-fps", type=float, default=5.0,
+                        help="Output sampling frequency in Hz (default: 5; source data is 25 Hz)")
     parser.add_argument("--start-seconds", type=float, default=None)
     parser.add_argument("--end-seconds", type=float, default=None,
                         help="Exclusive end time; omit to export the complete match")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    if not math.isfinite(args.sample_rate) or args.sample_rate <= 0:
-        parser.error("--sample-rate must be positive and finite")
+    if not math.isfinite(args.target_fps) or not 0 < args.target_fps <= 25:
+        parser.error("--target-fps must be greater than 0 and no more than the 25 Hz source rate")
     try:
         dataset = load_open_dataset(args.match_id, args.target_fps)
         result = export_dataset(
