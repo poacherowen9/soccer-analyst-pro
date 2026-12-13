@@ -57,7 +57,7 @@ class TeamTrackKaggleNotebookTests(unittest.TestCase):
 
     def test_notebook_does_not_assume_checkpoint_is_held_out(self):
         self.assertIn("MODEL_TRAINING_DATA_EXCLUDES_SEQUENCE_AND_PARENT_MATCH = False", self.all_source)
-        self.assertIn("checkpoint training-data exclusion is unverified", self.all_source)
+        self.assertIn("checkpoint training-data exclusion (sequence and parent match) is unverified", self.all_source)
         self.assertIn("model_training_data_excludes_sequence_and_parent_match_confirmed", self.all_source)
 
     def test_compares_three_trackers_with_same_runner(self):
