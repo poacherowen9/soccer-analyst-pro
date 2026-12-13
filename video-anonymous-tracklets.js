@@ -139,7 +139,7 @@
     return {
       format: FORMAT, version: VERSION, nextId: 1,
       lastTimestampSeconds: null, active: [], completed: [],
-      stats: { frames: 0, acceptedPersonDetections: 0, malformedDetections: 0, lowConfidenceDetections: 0, ambiguousDetections: 0, unassignedDetections: 0, overloadedFrames: 0 }
+      stats: { frames: 0, acceptedPersonDetections: 0, malformedDetections: 0, lowConfidenceDetections: 0, ambiguousDetections: 0, unassignedDetections: 0, overloadedFrames: 0, appearanceAssistedMatches: 0, geometryOnlyMatches: 0 }
     };
   }
   function restoreState(input) {
@@ -173,7 +173,7 @@
            allTracks.some(track => track.lastTimestampSeconds > state.lastTimestampSeconds)))) {
       throw new TypeError('Inconsistent tracklet state sequence');
     }
-    for (const key of ['frames', 'acceptedPersonDetections', 'malformedDetections', 'lowConfidenceDetections', 'ambiguousDetections', 'unassignedDetections', 'overloadedFrames']) {
+    for (const key of ['frames', 'acceptedPersonDetections', 'malformedDetections', 'lowConfidenceDetections', 'ambiguousDetections', 'unassignedDetections', 'overloadedFrames', 'appearanceAssistedMatches', 'geometryOnlyMatches']) {
       if (!Number.isSafeInteger(state.stats[key]) || state.stats[key] < 0) throw new TypeError('Invalid tracklet statistics');
     }
     return state;
@@ -283,8 +283,9 @@
       const motionRows = availableTracks.map(track => candidates.map(item => motionConsistency(track, item.raw.box, timestamp)));
       const costs = availableTracks.map((track, row) => candidates.map((item, col) => {
         const g = geometryRows[row][col];
-        const appearancePenalty = appearanceDistance(track.appearance, item.raw.appearance);
-        return g.plausible ? g.cost + motionRows[row][col].penalty + (appearancePenalty === null ? 0 : appearancePenalty * 0.14) : 1e6;
+        const appearanceDelta = appearanceDistance(track.appearance, item.raw.appearance);
+        const appearancePenalty = appearanceDelta === null ? 0 : appearanceDelta * 0.14;
+        return g.plausible ? g.cost + motionRows[row][col].penalty + appearancePenalty : 1e6;
       }));
       const assignment = minimumCostAssignment(costs, settings.unmatchedCost);
       const ambiguousTrackIds = new Set(), ambiguousDetectionIndices = new Set();
@@ -336,7 +337,16 @@
         track.observations++;
         item.raw.trackletId = track.id;
         item.raw.associationStatus = 'provisional_match';
-        item.raw.associationCost = Number(g.cost.toFixed(4));
+        const appearanceDelta = appearanceDistance(track.appearance, item.raw.appearance);
+        if (appearanceDelta === null) {
+          state.stats.geometryOnlyMatches++;
+          item.raw.associationCue = 'geometry_and_motion_only';
+        } else {
+          state.stats.appearanceAssistedMatches++;
+          item.raw.associationCue = 'geometry_motion_and_upper_body_colour';
+          item.raw.appearanceDistance = Number(appearanceDelta.toFixed(4));
+        }
+        item.raw.associationCost = Number(costs[trackIndex][candidateIndex].toFixed(4));
         item.raw.relativeCenterDistance = Number(g.relativeDistance.toFixed(4));
         item.raw.boxScaleRatio = Number(g.scaleRatio.toFixed(4));
         item.raw.motionAlignment = motionRows[trackIndex][candidateIndex].alignment;
