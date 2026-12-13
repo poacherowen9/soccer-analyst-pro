@@ -436,7 +436,15 @@ const { chromium } = require('playwright');
     await page.locator('#savePitchCalibration').click();
     await page.waitForFunction(() => !!window.splPitchCalibration);
     await page.locator('#analyzeFullMatchFormations').click();
-    await page.waitForFunction(() => document.getElementById('videoFormationResults')?.textContent.includes('4-4-2'), null, { timeout: 30000 });
+    try {
+      await page.waitForFunction(() => document.getElementById('videoFormationResults')?.textContent.includes('4-4-2'), null, { timeout: 30000 });
+    } catch (error) {
+      const diagnostics = await page.evaluate(() => ({
+        output: document.getElementById('videoFormationResults')?.textContent || '',
+        status: document.getElementById('pitchCalibrationStatus')?.textContent || ''
+      }));
+      throw new Error('Formation analysis did not produce the expected shape: ' + JSON.stringify(diagnostics) + ' | page errors: ' + pageErrors.join(' ; ') + ' | ' + error.message);
+    }
     const output = await page.locator('#videoFormationResults').innerText();
     assert.match(output, /Our team/i);
     assert.match(output, /Opponent/i);
