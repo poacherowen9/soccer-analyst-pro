@@ -25,6 +25,13 @@ const { chromium } = require('playwright');
             ctx.fillRect(x, y, 20, 20);
           }
         }
+        const ourPlayers = [[50,90],[20,75],[40,75],[60,75],[80,75],[20,55],[40,55],[60,55],[80,55],[40,30],[60,30]];
+        const opponentPlayers = [[50,10],[20,25],[40,25],[60,25],[80,25],[20,45],[40,45],[60,45],[80,45],[40,70],[60,70]];
+        [...ourPlayers, ...opponentPlayers].forEach(([x,y], index) => {
+          ctx.fillStyle = index < ourPlayers.length ? '#e32636' : '#1769e0';
+          ctx.fillRect(Math.round((x - 1.5) / 100 * 320), Math.round((y - 8.5) / 100 * 180),
+            Math.ceil(3 / 100 * 320), Math.ceil(5 / 100 * 180));
+        });
         await new Promise(resolve => setTimeout(resolve, 100));
       }
       recorder.stop();
@@ -367,6 +374,26 @@ const { chromium } = require('playwright');
     assert.equal(cameraShift.dxPercent, 1);
     const trackletCount = await page.locator('select[data-tracklet-team]').count();
     assert.equal(trackletCount, 22, 'all 22 anonymous player tracks should be available for coach assignment');
+    assert.equal(await page.locator('#suggestAppearanceTeamGroups').isDisabled(), false,
+      'appearance-based team suggestions should be available when tracklets have valid shirt-colour descriptors');
+    await page.locator('#suggestAppearanceTeamGroups').click();
+    await page.waitForFunction(() => document.getElementById('teamAppearanceSuggestionStatus')?.textContent.includes('Provisional groups'));
+    const suggestionStatus = await page.locator('#teamAppearanceSuggestionStatus').textContent();
+    assert.match(suggestionStatus, /A 11, B 11/);
+    await page.locator('#teamAppearanceOurCluster').selectOption('A');
+    await page.locator('#applyAppearanceTeamSuggestions').click();
+    await page.waitForFunction(() => document.querySelector('select[data-tracklet-team="T1"]')?.value === 'ours');
+    assert.equal(await page.locator('select[data-tracklet-team="T12"]').inputValue(), 'opp');
+    assert.equal(await page.evaluate(() => window.splTrackletTeamSources.T1), 'appearance-suggestion');
+    await page.locator('select[data-tracklet-team="T1"]').selectOption('opp');
+    assert.equal(await page.evaluate(() => window.splTrackletTeamSources.T1), 'coach',
+      'a manual team selection must take priority over appearance suggestions');
+    await page.locator('#suggestAppearanceTeamGroups').click();
+    await page.waitForFunction(() => document.getElementById('teamAppearanceSuggestionStatus')?.textContent.includes('Provisional groups'));
+    await page.locator('#applyAppearanceTeamSuggestions').click();
+    await page.waitForFunction(() => document.querySelector('select[data-tracklet-team="T1"]')?.value === 'opp');
+    assert.equal(await page.evaluate(() => window.splTrackletTeamSources.T1), 'coach',
+      'reapplying appearance suggestions must preserve coach-entered labels');
 
     for (let i = 1; i <= 11; i++) {
       await page.locator('select[data-tracklet-team="T' + i + '"]').selectOption('ours');
