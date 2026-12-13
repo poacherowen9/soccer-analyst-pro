@@ -221,13 +221,14 @@
       '</td><td>' + (shape.largestStableGapSeconds !== null && shape.largestStableGapSeconds !== undefined && Number.isFinite(Number(shape.largestStableGapSeconds)) ? Number(shape.largestStableGapSeconds).toFixed(2) + 's' : 'Not established') +
       '</td></tr>').join('');
     const formationTimelineRows = (formation?.teamTimelines || []).flatMap(team =>
-      (team.samples || []).map(sample => '<tr><td>' + escapeReportText(Number.isFinite(Number(sample.timestamp)) ? Number(sample.timestamp).toFixed(2) + 's' : 'Not available') +
-        '</td><td>' + escapeReportText(team.teamLabel || team.team || 'Unlabelled team') +
+      (team.samples || []).map(sample => ({ ...sample, teamLabel: team.teamLabel || team.team || 'Unlabelled team' }))
+    ).sort((a, b) => Number(a.timestamp) - Number(b.timestamp) || String(a.teamLabel).localeCompare(String(b.teamLabel)))
+      .map(sample => '<tr><td>' + escapeReportText(Number.isFinite(Number(sample.timestamp)) ? Number(sample.timestamp).toFixed(2) + 's' : 'Not available') +
+        '</td><td>' + escapeReportText(sample.teamLabel) +
         '</td><td>' + escapeReportText(sample.phase || 'Phase not confirmed') +
         '</td><td>' + escapeReportText(sample.formation || 'Not established') +
         '</td><td>' + escapeReportText(sample.confidence || 'Not recorded') +
-        '</td><td>' + escapeReportText(sample.temporalEvidenceStatus || 'Not established') + '</td></tr>')
-    ).join('');
+        '</td><td>' + escapeReportText(sample.temporalEvidenceStatus || 'Not established') + '</td></tr>').join('');
     const formationTimelineSection = '<h3>Formation timeline by sample</h3>' +
       (formationTimelineRows
         ? '<div class="table-wrap"><table><caption>Timestamped team shape observations</caption><thead><tr><th scope="col">Sample time</th><th scope="col">Team</th><th scope="col">Possession phase</th><th scope="col">Estimated shape</th><th scope="col">Geometry confidence</th><th scope="col">Temporal evidence</th></tr></thead><tbody>' + formationTimelineRows + '</tbody></table></div>'
