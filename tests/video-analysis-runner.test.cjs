@@ -87,6 +87,9 @@ function baseOptions(overrides = {}) {
   assert.equal(first.expectedSamples, 2);
   assert.equal(first.processedFrameCoverage, 1);
   assert.equal(first.personDetections, 2);
+  assert.equal(first.ballDetections, 2);
+  assert.equal(first.ballTrackletCount, 1);
+  assert.equal(first.ballTrackingStatus, 'provisional_anonymous_screen_space_ball_tracklets');
   assert.equal(first.trackletStatus, 'provisional_anonymous_screen_space_tracklets');
   assert.equal(first.trackletCount, 1);
   assert.equal(first.tracklets[0].identityStatus, 'unassigned_tracklet');
@@ -99,11 +102,16 @@ function baseOptions(overrides = {}) {
   assert.equal(storedChunk.observations[0].detections[0].associationStatus, 'new_anonymous_tracklet');
   assert.equal(storedChunk.observations[1].detections[0].trackletId, 'T1');
   assert.equal(storedChunk.observations[1].detections[0].associationStatus, 'provisional_match');
+  assert.equal(storedChunk.observations[0].detections[1].ballTrackletId, 'B1');
+  assert.equal(storedChunk.observations[1].detections[1].ballTrackletId, 'B1');
+  assert.equal(storedChunk.observations[1].detections[1].ballAssociationStatus, 'provisional_ball_match');
   const detailedExport = await runner.exportRunData(setup.store, first, setup.options.plan, { cryptoProvider: webcrypto });
   const detailedPayload = JSON.parse(await detailedExport.text());
   assert.equal(detailedPayload.observations.length, 2);
   assert.equal(detailedPayload.observations[0].detections[0].trackletId, 'T1');
   assert.equal(detailedPayload.observations[1].detections[0].associationStatus, 'provisional_match');
+  assert.equal(detailedPayload.observations[1].detections[1].ballTrackletId, 'B1');
+  assert.equal(detailedPayload.metadata.ballTracklets.length, 1);
 
   const resumed = await runner.runVideoAnalysis(setup.options);
   assert.equal(resumed.status, 'complete');
