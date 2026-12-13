@@ -154,6 +154,13 @@ function baseOptions(overrides = {}) {
   });
   await assert.rejects(runner.runVideoAnalysis(quota.options), /QuotaExceededError/);
 
+  const tamperedChunk = baseOptions();
+  await runner.runVideoAnalysis(tamperedChunk.options);
+  const chunkRecord = [...tamperedChunk.store.records.values()].find(record => Number.isInteger(record.chunkIndex));
+  chunkRecord.observations[0].detections[0].score = 0.1;
+  tamperedChunk.store.records.set(chunkRecord.key, chunkRecord);
+  await assert.rejects(runner.runVideoAnalysis(tamperedChunk.options), /integrity/);
+
   const tampered = baseOptions();
   const complete = await runner.runVideoAnalysis(tampered.options);
   const checkpointRecord = [...tampered.store.records.values()].find(record => record.checkpointText);
