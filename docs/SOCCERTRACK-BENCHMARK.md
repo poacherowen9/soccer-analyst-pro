@@ -286,3 +286,15 @@ Official references:
 - https://github.com/AtomScott/SoccerTrack-v2/blob/main/baselines/mot/config.yaml
 - https://github.com/AtomScott/SoccerTrack-v2/blob/main/docs/format-mot.md
 - https://atomscott.github.io/SoccerTrack-v2/
+
+
+## ByteTrack comparison
+
+The local Ultralytics runner now supports three association modes when a local YOLO checkpoint is available:
+
+- `greedy`: existing one-frame IoU/centre-distance association.
+- `motion`: experimental constant-velocity prediction with global assignment.
+- `bytetrack`: Ultralytics' maintained ByteTrack implementation using its bundled `bytetrack.yaml`, with persistent tracker state across the same sampled frames.
+
+ByteTrack is included because the official SoccerTrack v2 MOT baseline uses ByteTrack for its test halves. This makes it a useful external baseline alongside the two project-specific methods. The notebook runs all three modes for a custom YOLO checkpoint; if the generic torchvision fallback is used, it compares greedy and motion only because that runner does not implement ByteTrack. This is an additional candidate, not an assumed winner. Compare all methods on the same detector, frame samples, and held-out reference before changing any default.
+
