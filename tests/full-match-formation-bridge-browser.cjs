@@ -429,8 +429,21 @@ const { chromium } = require('playwright');
     assert.equal(report.cameraMotionCompensation, 'low-resolution-global-translation-only-when-accepted');
     assert.equal(report.cameraMotionStats.accepted, 1);
     assert.equal(report.teamAssignments.teams.T1, 'ours');
+    await page.locator('#file').setInputFiles({ name: 'second-formation-match.webm', mimeType: 'video/webm', buffer });
+    await page.waitForFunction(() => {
+      const video = document.getElementById('vid');
+      return video && video.readyState >= 2 && video.currentSrc.startsWith('blob:');
+    }, null, { timeout: 30000 });
+    assert.equal(await page.locator('#prepareFullMatchFormationReview').isDisabled(), true);
+    assert.equal(await page.locator('#analyzeFullMatchFormations').isDisabled(), true);
+    assert.equal(await page.locator('#downloadFullMatchFormationReport').isDisabled(), true,
+      'switching match sources must invalidate the previous formation report');
+    assert.equal(await page.evaluate(() => window.splPitchCalibration), null,
+      'pitch calibration must not carry across match sources');
+    assert.equal(await page.evaluate(() => window.splFullMatchFormationAnalysis), null,
+      'formation analysis must not carry across match sources');
     assert.deepEqual(externalRequests, [], 'formation review must not send local video or derived data externally');
-    console.log('Full-match coach-assisted 4-4-2 formation bridge test passed; possession phase correctly remains unconfirmed.');
+    console.log('Full-match coach-assisted 4-4-2 formation bridge, match-switch invalidation, and no-egress tests passed; possession phase correctly remains unconfirmed.');
   } finally {
     await browser.close();
   }
