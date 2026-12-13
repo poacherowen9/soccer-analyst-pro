@@ -1,0 +1,47 @@
+name: Stage 1C full-match runner UI tests
+on:
+  pull_request:
+    branches: [work/stage1c-local-runner-port]
+concurrency:
+  group: stage1c-ui-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate application and runner syntax
+        run: |
+          python3 -c "import re; s=open('index.html', encoding='utf-8').read(); m=re.search(r'<script>(.*?)</script>', s, re.S); assert m, 'No app script'; open('/tmp/spl-index.js','w',encoding='utf-8').write(m.group(1))"
+          node --check /tmp/spl-index.js
+          node --check video-runner-ui.js
+          node --check video-analysis-runner.js
+          node --check video-sample-planner.js
+          node --check video-anonymous-tracklets.js
+          node --check video-anonymous-ball-tracklets.js
+          node --check video-camera-motion.js
+          node --check tests/full-match-runner-ui-browser.cjs
+          node tests/video-sample-planner.test.cjs
+          node tests/video-anonymous-tracklets.test.cjs
+          node tests/video-anonymous-ball-tracklets.test.cjs
+          node tests/video-camera-motion.test.cjs
+          node tests/video-analysis-runner.test.cjs
+      - name: Install pinned Playwright browser dependency
+        run: |
+          npm install --prefix /tmp/spl-test-deps --no-save --no-audit --no-fund playwright@1.57.0
+          /tmp/spl-test-deps/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run sequential runner browser tests
+        run: |
+          python3 -m http.server 4175 --bind 127.0.0.1 >/tmp/spl-stage1c-ui-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4175/index.html >/dev/null && break || sleep 1; done
+          NODE_PATH=/tmp/spl-test-deps/node_modules node tests/video-analysis-runner-browser.cjs
+          NODE_PATH=/tmp/spl-test-deps/node_modules node tests/video-analysis-decoder-browser.cjs
+          NODE_PATH=/tmp/spl-test-deps/node_modules node tests/full-match-runner-ui-browser.cjs

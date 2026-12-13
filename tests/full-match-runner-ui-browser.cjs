@@ -1,0 +1,146 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const generator = await browser.newPage();
+    const encoded = await generator.evaluate(async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 320; canvas.height = 180;
+      const ctx = canvas.getContext('2d');
+      const stream = canvas.captureStream(10);
+      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
+      const chunks = [];
+      recorder.addEventListener('dataavailable', event => { if (event.data.size) chunks.push(event.data); });
+      const stopped = new Promise(resolve => recorder.addEventListener('stop', resolve, { once: true }));
+      recorder.start();
+      for (let i = 0; i < 15; i++) {
+        ctx.fillStyle = i % 2 ? '#135' : '#531';
+        ctx.fillRect(0, 0, 320, 180);
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      recorder.stop();
+      await stopped;
+      stream.getTracks().forEach(track => track.stop());
+      const bytes = new Uint8Array(await new Blob(chunks, { type: 'video/webm' }).arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + 0x8000, bytes.length)));
+      }
+      return btoa(binary);
+    });
+    await generator.close();
+    const buffer = Buffer.from(encoded, 'base64');
+
+    const page = await browser.newPage();
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.addInitScript(() => {
+      window.splDetectionDevice = 'wasm';
+      window.splDetectionPipeline = async () => {
+        await new Promise(resolve => setTimeout(resolve, 180));
+        return [{
+        label: 'person', score: 0.95,
+        box: { xmin: 10, ymin: 10, xmax: 35, ymax: 85 }
+      }, {
+        label: 'sports ball', score: 0.9,
+        box: { xmin: 60, ymin: 50, xmax: 64, ymax: 55 }
+      }];
+      };
+    });
+    await page.goto('http://127.0.0.1:4175/index.html');
+    await page.locator('[data-page="video"]').click();
+    const externalRequests = [];
+    page.on('request', request => {
+      const url = request.url();
+      if (!url.startsWith('http://127.0.0.1:4175/') && !url.startsWith('blob:') && !url.startsWith('data:')) externalRequests.push(url);
+    });
+    await page.locator('#file').setInputFiles({
+      name: 'synthetic-match.webm',
+      mimeType: 'video/webm',
+      buffer
+    });
+    await page.waitForFunction(() => {
+      const video = document.getElementById('vid');
+      const button = document.getElementById('runFullMatchRunner');
+      return video && video.readyState >= 2 && button && !button.disabled;
+    }, null, { timeout: 30000 });
+    await page.locator('#runnerSampleInterval').selectOption('1');
+    await page.locator('#runFullMatchRunner').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Processing'), null, { timeout: 10000 });
+    await page.locator('#pauseFullMatchRunner').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Paused after'), null, { timeout: 10000 });
+    await page.locator('#pauseFullMatchRunner').click();
+    await page.waitForFunction(() => /Sequential analysis complete|Sequential analysis stopped|Cancelled\./.test(document.getElementById('fullMatchRunnerStatus')?.textContent || ''), null, { timeout: 60000 });
+    const status = await page.locator('#fullMatchRunnerStatus').textContent();
+    if (!status.includes('Sequential analysis complete')) throw new Error('Runner UI did not complete: ' + status + ' | page errors: ' + pageErrors.join(' ; '));
+    const summary = await page.locator('#fullMatchRunnerResults').innerText();
+    assert.match(status, /2 samples processed/);
+    assert.match(summary, /Sample interval/i);
+    assert.match(summary, /request-video-frame-callback/);
+    assert.match(summary, /Person detections\s+2/i);
+    assert.match(summary, /Sports-ball detections\s+2/i);
+    assert.match(summary, /Anonymous person tracklets\s+1/i);
+    assert.match(summary, /Anonymous ball tracklets\s+1/i);
+    assert.match(summary, /Roster identity.*Not established/is);
+    await page.getByRole('button', { name: 'View first appearance' }).click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Showing T1 first appearance'));
+    const reviewedTime = await page.locator('#vid').evaluate(video => video.currentTime);
+    assert.ok(reviewedTime < 0.25, 'tracklet review button should seek to its first observed timestamp');
+    await page.getByRole('button', { name: 'View ball first appearance' }).click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Showing B1 first ball appearance'));
+    await page.getByRole('button', { name: 'Open manual tactical review and pitch calibration' }).click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Loaded 2 sampled frames and 1 anonymous person tracklets'));
+    await page.waitForFunction(() => document.getElementById('pitchCalibrationPreview')?.src.startsWith('data:image/jpeg'));
+    const bridgeState = await page.evaluate(() => ({
+      frames: window.splSampledFrames?.length,
+      tracks: window.splDetectionTracks?.length,
+      observations: window.splDetectionTracks?.[0]?.observations?.length,
+      cameraShifts: window.splDetectionCameraShifts?.length,
+      calibrationOptions: document.getElementById('pitchCalibrationFrame')?.options?.length,
+      reviewVisible: getComputedStyle(document.getElementById('trackletReview')).display !== 'none'
+    }));
+    assert.deepEqual(bridgeState, {
+      frames: 2, tracks: 1, observations: 2, cameraShifts: 2, calibrationOptions: 2, reviewVisible: true
+    });
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download detailed sampled detections' }).click();
+    const download = await downloadPromise;
+    assert.equal(download.suggestedFilename(), 'sequential-video-analysis-detections.json');
+    await page.evaluate(() => { window.splDetectionPipeline = () => new Promise(() => {}); });
+    await page.locator('#runnerSampleInterval').selectOption('2');
+    await page.locator('#runFullMatchRunner').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Processing'), null, { timeout: 10000 });
+    await page.locator('#cancelFullMatchRunner').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Cancelled.'), null, { timeout: 10000 });
+    await page.waitForFunction(() => !document.getElementById('runFullMatchRunner')?.disabled);
+    await page.evaluate(() => {
+      window.splDetectionPipeline = null;
+      window.loadDetectionModel = () => new Promise(resolve => {
+        window.finishSyntheticModelLoad = () => {
+          window.splDetectionPipeline = async () => [];
+          resolve();
+        };
+      });
+    });
+    await page.locator('#runnerSampleInterval').selectOption('1');
+    await page.locator('#runFullMatchRunner').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Loading the pinned free RF-DETR Nano'));
+    await page.locator('#cancelFullMatchRunner').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('model initialization cannot be interrupted'));
+    assert.equal(await page.locator('#runFullMatchRunner').isDisabled(), true,
+      'a second model initialization must not start while the original model load is still pending');
+    await page.evaluate(() => window.finishSyntheticModelLoad());
+    await page.waitForFunction(() => !document.getElementById('runFullMatchRunner')?.disabled);
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#clearFullMatchRunnerData').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('have been cleared'));
+    assert.deepEqual(externalRequests, [], 'UI analysis must not send video or derived data to an external service');
+    console.log('Full-match sequential runner UI, local decoder, no-egress, and local-data deletion tests passed.');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

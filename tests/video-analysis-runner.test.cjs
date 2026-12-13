@@ -67,6 +67,9 @@ function baseOptions(overrides = {}) {
         return { detections: [{
           label: 'person', score: 0.9,
           box: { xmin: 10, ymin: 10, xmax: 30, ymax: 80 }
+        }, {
+          label: 'sports ball', score: 0.9,
+          box: { xmin: 60, ymin: 50, xmax: 64, ymax: 55 }
         }], provenance };
       },
       ...overrides
@@ -87,6 +90,9 @@ function baseOptions(overrides = {}) {
   assert.equal(first.expectedSamples, 2);
   assert.equal(first.processedFrameCoverage, 1);
   assert.equal(first.personDetections, 2);
+  assert.equal(first.ballDetections, 2);
+  assert.equal(first.ballTrackletCount, 1);
+  assert.equal(first.ballTrackingStatus, 'provisional_anonymous_screen_space_ball_tracklets');
   assert.equal(first.trackletStatus, 'provisional_anonymous_screen_space_tracklets');
   assert.equal(first.trackletCount, 1);
   assert.equal(first.tracklets[0].identityStatus, 'unassigned_tracklet');
@@ -94,6 +100,21 @@ function baseOptions(overrides = {}) {
   assert.equal(first.identityStatus, 'not_established');
   assert.equal(first.performanceRatingStatus, 'insufficient_evidence');
   assert.equal(setup.inferenceCalls, 2);
+  const storedChunk = [...setup.store.records.values()].find(record => Number.isInteger(record.chunkIndex));
+  assert.equal(storedChunk.observations[0].detections[0].trackletId, 'T1');
+  assert.equal(storedChunk.observations[0].detections[0].associationStatus, 'new_anonymous_tracklet');
+  assert.equal(storedChunk.observations[1].detections[0].trackletId, 'T1');
+  assert.equal(storedChunk.observations[1].detections[0].associationStatus, 'provisional_match');
+  assert.equal(storedChunk.observations[0].detections[1].ballTrackletId, 'B1');
+  assert.equal(storedChunk.observations[1].detections[1].ballTrackletId, 'B1');
+  assert.equal(storedChunk.observations[1].detections[1].ballAssociationStatus, 'provisional_ball_match');
+  const detailedExport = await runner.exportRunData(setup.store, first, setup.options.plan, { cryptoProvider: webcrypto });
+  const detailedPayload = JSON.parse(await detailedExport.text());
+  assert.equal(detailedPayload.observations.length, 2);
+  assert.equal(detailedPayload.observations[0].detections[0].trackletId, 'T1');
+  assert.equal(detailedPayload.observations[1].detections[0].associationStatus, 'provisional_match');
+  assert.equal(detailedPayload.observations[1].detections[1].ballTrackletId, 'B1');
+  assert.equal(detailedPayload.metadata.ballTracklets.length, 1);
 
   const resumed = await runner.runVideoAnalysis(setup.options);
   assert.equal(resumed.status, 'complete');
@@ -111,6 +132,22 @@ function baseOptions(overrides = {}) {
     runner.runVideoAnalysis({ ...setup.options, store: memoryStore(), signal: abort.signal }),
     error => error.name === 'AbortError'
   );
+
+  const hungController = new AbortController();
+  let inferenceStarted;
+  const inferenceStartedPromise = new Promise(resolve => { inferenceStarted = resolve; });
+  const hungInference = baseOptions({
+    signal: hungController.signal,
+    inferFrame: () => {
+      inferenceStarted();
+      return new Promise(() => {});
+    }
+  });
+  const hungRun = runner.runVideoAnalysis(hungInference.options);
+  await inferenceStartedPromise;
+  hungController.abort();
+  await assert.rejects(hungRun, error => error.name === 'AbortError',
+    'cancellation must release the runner even if inference never settles');
 
   const remoteSource = baseOptions();
   remoteSource.video.currentSrc = 'https://example.com/video.mp4';
@@ -190,6 +227,18 @@ function baseOptions(overrides = {}) {
   assert.equal(coarseResult.duplicateDecodedSamples, 1);
   assert.equal(coarseResult.inferredSamples, 1);
   assert.equal(coarseCalls, 1, 'out-of-tolerance and duplicate timestamps must not be inferred');
+
+  const wideBallSampling = baseOptions();
+  const wideBallPlan = planner.createPlan({ durationSeconds: 2, targetFps: 0.5, chunkSeconds: 5 });
+  const wideBallStore = memoryStore();
+  const wideBallResult = await runner.runVideoAnalysis({
+    ...wideBallSampling.options, plan: wideBallPlan, store: wideBallStore
+  });
+  assert.equal(wideBallResult.ballTrackingStatus, 'not_attempted_sampling_interval_too_wide');
+  assert.equal(wideBallResult.ballTrackletCount, 0);
+  const wideBallChunk = [...wideBallStore.records.values()].find(record => Number.isInteger(record.chunkIndex));
+  assert.equal(wideBallChunk.observations[0].detections[1].ballAssociationStatus, 'insufficient_temporal_resolution',
+    'the runner must not imply a ball path when sample cadence is too sparse');
 
   const capped = baseOptions({
     inferFrame: async () => ({ detections: Array.from({ length: 501 }, () => ({

@@ -10,9 +10,9 @@ const { chromium } = require('playwright');
     const externalRequests = [];
     page.on('request', request => {
       const url = request.url();
-      if (!url.startsWith('http://127.0.0.1:4174/') && !url.startsWith('blob:') && !url.startsWith('data:')) externalRequests.push(url);
+      if (!url.startsWith('http://127.0.0.1:4175/') && !url.startsWith('blob:') && !url.startsWith('data:')) externalRequests.push(url);
     });
-    await page.goto('http://127.0.0.1:4174/tests/runner-browser-fixture.html');
+    await page.goto('http://127.0.0.1:4175/tests/runner-browser-fixture.html');
     const result = await page.evaluate(async () => {
       if (!HTMLCanvasElement.prototype.captureStream || typeof MediaRecorder !== 'function' ||
           !MediaRecorder.isTypeSupported('video/webm;codecs=vp8')) {

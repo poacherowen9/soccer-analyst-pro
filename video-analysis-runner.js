@@ -13,8 +13,10 @@
     const checkpoint = root.SoccerVideoCheckpoint || (typeof require === 'function' ? require('./video-checkpoint.js') : null);
     const planner = root.SoccerVideoSamplePlanner || (typeof require === 'function' ? require('./video-sample-planner.js') : null);
     const tracking = root.SoccerVideoAnonymousTracklets || (typeof require === 'function' ? require('./video-anonymous-tracklets.js') : null);
-    if (!fingerprint || !checkpoint || !planner || !tracking) throw new Error('Fingerprint, checkpoint, planner, and anonymous tracklet modules must be loaded first.');
-    return { fingerprint, checkpoint, planner, tracking };
+    const ballTracking = root.SoccerVideoAnonymousBallTracklets || (typeof require === 'function' ? require('./video-anonymous-ball-tracklets.js') : null);
+    const cameraMotion = root.SoccerVideoCameraMotion || (typeof require === 'function' ? require('./video-camera-motion.js') : null);
+    if (!fingerprint || !checkpoint || !planner || !tracking || !ballTracking || !cameraMotion) throw new Error('Fingerprint, checkpoint, planner, camera-motion, and anonymous person/ball tracklet modules must be loaded first.');
+    return { fingerprint, checkpoint, planner, tracking, ballTracking, cameraMotion };
   }
   function abortError() {
     const error = new Error('Video analysis cancelled');
@@ -189,6 +191,15 @@
       request.onblocked = () => reject(new Error('Local analysis storage upgrade is blocked by another tab'));
     });
   }
+  function clearLocalStore(indexedDBProvider = root.indexedDB) {
+    if (!indexedDBProvider) return Promise.reject(new Error('IndexedDB unavailable'));
+    return new Promise((resolve, reject) => {
+      const request = indexedDBProvider.deleteDatabase(DB_NAME);
+      request.onsuccess = () => resolve(true);
+      request.onerror = () => reject(request.error || new Error('Could not clear local analysis storage'));
+      request.onblocked = () => reject(new Error('Close other Soccer Performance Lab tabs before clearing local analysis data'));
+    });
+  }
   function createIndexedDbStore(db) {
     function request(method, value) {
       return new Promise((resolve, reject) => {
@@ -236,8 +247,71 @@
     });
     return { detections };
   }
+  async function exportRunData(store, result, plan, options = {}) {
+    const { checkpoint, planner } = dependencies();
+    const signal = options.signal;
+    const cryptoProvider = options.cryptoProvider || root.crypto;
+    if (!store || typeof store.get !== 'function') throw new TypeError('A local analysis store is required');
+    if (!result || result.status !== 'complete' || typeof result.sourceFingerprint !== 'string' ||
+        typeof result.settingsSignature !== 'string' || typeof result.planSignature !== 'string') {
+      throw new TypeError('Only a completed, bound analysis run can be exported');
+    }
+    planner.assertPlan(plan);
+    if (checkpoint.planSignature(plan.checkpointPlan) !== result.planSignature) {
+      throw new Error('Export plan does not match the completed analysis run');
+    }
+    const storagePrefix = makeKey(result.sourceFingerprint, result.settingsSignature, result.planSignature, '');
+    const metadata = {
+      sourceFingerprint: result.sourceFingerprint,
+      settingsSignature: result.settingsSignature,
+      planSignature: result.planSignature,
+      modelVersion: result.modelVersion,
+      runtimeVersion: result.runtimeVersion,
+      processedSamples: result.processedSamples,
+      expectedSamples: result.expectedSamples,
+      sampleIntervalSeconds: result.sampleIntervalSeconds,
+      sampleStartSeconds: result.sampleStartSeconds,
+      sampleEndSeconds: result.sampleEndSeconds,
+      inferenceCoverage: result.inferenceCoverage,
+      timestampToleranceUs: result.timestampToleranceUs,
+      timestampSourceCounts: result.timestampSourceCounts,
+      trackingStats: result.trackingStats,
+      tracklets: result.tracklets,
+      ballTrackingStatus: result.ballTrackingStatus,
+      ballTrackingStats: result.ballTrackingStats,
+      ballTracklets: result.ballTracklets,
+      cameraMotionStatus: result.cameraMotionStatus,
+      cameraMotionStats: result.cameraMotionStats
+    };
+    const parts = ['{"format":"soccer-performance-lab-sampled-video-analysis","version":1,"metadata":', JSON.stringify(metadata), ',"observations":['];
+    let bytes = new TextEncoder().encode(parts.join('')).length;
+    if (bytes > 64 * 1024 * 1024) throw new RangeError('Detailed export metadata exceeds the 64 MiB browser export limit');
+    let first = true;
+    for (let chunkIndex = 0; chunkIndex < plan.chunkCount; chunkIndex++) {
+      throwIfAborted(signal);
+      const saved = await store.get(storagePrefix + chunkIndex);
+      throwIfAborted(signal);
+      if (!saved || saved.chunkIndex !== chunkIndex || saved.sourceFingerprint !== result.sourceFingerprint ||
+          saved.settingsSignature !== result.settingsSignature || saved.planSignature !== result.planSignature ||
+          !Array.isArray(saved.observations)) throw new Error('A completed export chunk is missing or mismatched');
+      const { integrityDigest, ...savedBody } = saved;
+      const digest = await sha256Text(stable(savedBody), cryptoProvider);
+      if (!integrityDigest || digest !== integrityDigest) throw new Error('A completed export chunk failed its integrity check');
+      for (const observation of saved.observations) {
+        const serialized = JSON.stringify(observation);
+        const part = (first ? '' : ',') + serialized;
+        bytes += new TextEncoder().encode(part).length;
+        if (bytes > 64 * 1024 * 1024) throw new RangeError('Detailed export exceeds the 64 MiB browser export limit');
+        parts.push(part);
+        first = false;
+      }
+    }
+    parts.push(']}');
+    return new Blob(parts, { type: 'application/json' });
+  }
+
   async function runVideoAnalysis(options) {
-    const { fingerprint, checkpoint, planner, tracking } = dependencies();
+    const { fingerprint, checkpoint, planner, tracking, ballTracking, cameraMotion } = dependencies();
     if (!options || typeof options !== 'object') throw new TypeError('Runner options are required');
     const {
       video, file, plan, inferFrame, store, signal,
@@ -268,7 +342,12 @@
     throwIfAborted(signal);
 
     const sourceFingerprint = await fingerprint.fingerprintSource(file, { signal });
-    const settings = { runnerVersion, modelVersion, runtimeVersion, trackingVersion: tracking.VERSION, trackingOptions, inferenceSettings, timestampToleranceUs, plan };
+    const ballTrackingOptions = { maxGapSeconds: 1.25, minConfidence: 0.15, startConfidence: 0.4, ambiguityMargin: 0.12 };
+    const ballTrackingEnabled = plan.frameDurationUs <= 1050000;
+    const cameraMotionOptions = { width: cameraMotion.WIDTH, height: cameraMotion.HEIGHT, maxCost: 24, minConfidence: 0.06 };
+    const settings = { runnerVersion, modelVersion, runtimeVersion, trackingVersion: tracking.VERSION, trackingOptions,
+      ballTrackingVersion: ballTracking.VERSION, ballTrackingOptions, ballTrackingEnabled,
+      cameraMotionVersion: cameraMotion.VERSION, cameraMotionOptions, inferenceSettings, timestampToleranceUs, plan };
     const settingsSignature = await sha256Text(stable(settings), cryptoProvider);
     const planSignature = checkpoint.planSignature(plan.checkpointPlan);
     const checkpointKey = 'checkpoint:' + makeKey(sourceFingerprint, settingsSignature, planSignature, 'all');
@@ -300,6 +379,8 @@
     let lastTimestampUs = null;
     const timestampSourceCounts = {};
     const detectionsSummary = { person: 0, sportsBall: 0 };
+    let previousCameraEdge = null;
+    const cameraMotionStats = { attempted: 0, accepted: 0, rejected: 0 };
     for (let index = 0; index < completedCount; index++) {
       const saved = await store.get(storagePrefix + index);
       throwIfAborted(signal);
@@ -313,6 +394,7 @@
       const { integrityDigest, ...savedBody } = saved;
       const savedIntegrity = await sha256Text(stable(savedBody), cryptoProvider);
       if (!saved.integrityDigest || saved.integrityDigest !== savedIntegrity) throw new Error('Stored chunk integrity check failed');
+      if (index === completedCount - 1) previousCameraEdge = saved.cameraEdgeTail ? cameraMotion.validateEdgeMap(saved.cameraEdgeTail) : null;
       saved.observations.forEach((observation, offset) => {
         const sample = expected.samples[offset];
         if (!observation || observation.sampleIndex !== sample.sampleIndex ||
@@ -344,6 +426,11 @@
           if (observation.sampleStatus === 'inferred') inferredSamples++;
           if (observation.sampleStatus === 'timestamp_out_of_tolerance') timestampRejectedSamples++;
         }
+        if (observation.cameraShift?.attempted) {
+          cameraMotionStats.attempted++;
+          if (observation.cameraShift.accepted) cameraMotionStats.accepted++;
+          else cameraMotionStats.rejected++;
+        }
         for (const detection of observation.detections || []) {
           if (detection.label === 'person') detectionsSummary.person++;
           if (detection.label === 'sports ball') detectionsSummary.sportsBall++;
@@ -374,6 +461,7 @@
         const timestampDriftUs = decodedTimestampUs - sample.timestampUs;
         let detections = [];
         let sampleStatus = duplicateDecodedFrame ? 'duplicate_decoded_frame' : 'timestamp_out_of_tolerance';
+        let cameraShift = { format: cameraMotion.FORMAT, version: cameraMotion.VERSION, attempted: false, accepted: false, dx: 0, dy: 0, confidence: 0, cost: null, reason: 'sample_not_decoded' };
         let dimensions = { width: Number(video.videoWidth) || 0, height: Number(video.videoHeight) || 0 };
         if (!duplicateDecodedFrame) {
           uniqueTimestampSamples++;
@@ -381,13 +469,23 @@
           if (Math.abs(timestampDriftUs) <= timestampToleranceUs) {
           const frame = await captureFrame(video, canvasFactory);
           dimensions = { width: frame.width, height: frame.height };
-          const inference = validateInference(await inferFrame(frame, {
+          const currentCameraEdge = cameraMotion.extractEdgeMap(frame.canvas);
+          if (currentCameraEdge && previousCameraEdge) {
+            cameraShift = cameraMotion.estimateShift(previousCameraEdge, currentCameraEdge);
+            cameraMotionStats.attempted++;
+            if (cameraShift.accepted) cameraMotionStats.accepted++;
+            else cameraMotionStats.rejected++;
+          } else {
+            cameraShift = { format: cameraMotion.FORMAT, version: cameraMotion.VERSION, attempted: false, accepted: false, dx: 0, dy: 0, confidence: 0, cost: null, reason: currentCameraEdge ? 'initial_reference_frame' : 'edge_extraction_unavailable' };
+          }
+          previousCameraEdge = currentCameraEdge || null;
+          const inference = validateInference(await waitWithAbort(inferFrame(frame, {
             sampleIndex: sample.sampleIndex, chunkIndex,
             requestedTimestampUs: sample.timestampUs,
             decodedTimestampUs,
             timestampSource: timing.timestampSource,
             coordinateSpace: 'source-video-pixels', signal
-          }), frame.width, frame.height);
+          }), signal), frame.width, frame.height);
           throwIfAborted(signal);
           detections = inference.detections;
           sampleStatus = 'inferred';
@@ -411,6 +509,7 @@
           timestampSource: timing.timestampSource,
           sampleStatus,
           duplicateDecodedFrame,
+          cameraShift,
           width: dimensions.width,
           height: dimensions.height,
           detections
@@ -424,7 +523,8 @@
         settingsSignature,
         planSignature,
         chunkIndex,
-        observations
+        observations,
+        cameraEdgeTail: previousCameraEdge
       };
       const serializedBytes = new TextEncoder().encode(stable(chunkRecord)).length;
       if (serializedBytes > MAX_CHUNK_RECORD_BYTES) throw new RangeError('Chunk output exceeds the local storage size bound');
@@ -439,31 +539,106 @@
 
     const complete = completedSamples === plan.totalFrames && validated.chunkCount === plan.chunkCount;
     let trackingState = tracking.createState();
+    let ballTrackingState = ballTracking.createState();
     if (complete) {
       for (let chunkIndex = 0; chunkIndex < plan.chunkCount; chunkIndex++) {
         throwIfAborted(signal);
         const saved = await store.get(storagePrefix + chunkIndex);
         throwIfAborted(signal);
+        const { integrityDigest, ...savedBody } = saved;
+        const verifiedDigest = await sha256Text(stable(savedBody), cryptoProvider);
+        if (!integrityDigest || integrityDigest !== verifiedDigest) throw new Error('Stored chunk changed before tracklet replay');
         for (let offset = 0; offset < saved.observations.length; offset++) {
           const observation = saved.observations[offset];
-          if (observation.duplicateDecodedFrame || observation.sampleStatus !== 'inferred') continue;
-          const normalized = observation.detections.map(detection => ({
-            ...detection,
-            box: {
+          if (observation.duplicateDecodedFrame || observation.sampleStatus !== 'inferred') {
+            observation.detections = observation.detections.map(detection => ({
+              ...detection, trackletId: null, associationStatus: 'not_processed_timestamp',
+              ...(detection.label === 'sports ball' ? { ballTrackletId: null, ballAssociationStatus: 'not_processed_timestamp' } : {})
+            }));
+            continue;
+          }
+          const normalized = [], sourceIndices = [];
+          observation.detections.forEach((detection, detectionIndex) => {
+            const box = {
               xmin: detection.box.xmin / observation.width,
               ymin: detection.box.ymin / observation.height,
               xmax: detection.box.xmax / observation.width,
               ymax: detection.box.ymax / observation.height
+            };
+            if (box.xmin < 0 || box.ymin < 0 || box.xmax > 1 || box.ymax > 1) {
+              observation.detections[detectionIndex] = {
+                ...detection, trackletId: null, associationStatus: 'invalid_for_tracking'
+              };
+              return;
             }
-          })).filter(detection => detection.box.xmin >= 0 && detection.box.ymin >= 0 && detection.box.xmax <= 1 && detection.box.ymax <= 1);
-          trackingState = tracking.updateState(trackingState, {
+            normalized.push({ label: detection.label, score: detection.score, box });
+            sourceIndices.push(detectionIndex);
+          });
+          const update = tracking.updateState(trackingState, {
             timestampSeconds: observation.decodedTimestampUs / 1000000,
-            detections: normalized
-          }, trackingOptions).state;
+            detections: normalized,
+            cameraShift: observation.cameraShift
+          }, trackingOptions);
+          trackingState = update.state;
+          sourceIndices.forEach((sourceIndex, index) => {
+            const assignment = update.detections[index];
+            observation.detections[sourceIndex] = {
+              ...observation.detections[sourceIndex],
+              trackletId: assignment.trackletId || null,
+              associationStatus: assignment.associationStatus || assignment.reviewReason || 'unassigned'
+            };
+          });
+          const ballSourceIndices = [], normalizedBalls = [];
+          observation.detections.forEach((detection, detectionIndex) => {
+            if (detection.label !== 'sports ball') return;
+            if (!ballTrackingEnabled) {
+              observation.detections[detectionIndex] = {
+                ...detection, ballTrackletId: null, ballAssociationStatus: 'insufficient_temporal_resolution'
+              };
+              return;
+            }
+            const box = {
+              xmin: detection.box.xmin / observation.width,
+              ymin: detection.box.ymin / observation.height,
+              xmax: detection.box.xmax / observation.width,
+              ymax: detection.box.ymax / observation.height
+            };
+            if (box.xmin < 0 || box.ymin < 0 || box.xmax > 1 || box.ymax > 1) {
+              observation.detections[detectionIndex] = {
+                ...detection, ballTrackletId: null, ballAssociationStatus: 'invalid_for_ball_tracking'
+              };
+              return;
+            }
+            normalizedBalls.push({ label: detection.label, score: detection.score, box });
+            ballSourceIndices.push(detectionIndex);
+          });
+          if (ballTrackingEnabled) {
+            const ballUpdate = ballTracking.updateState(ballTrackingState, {
+              timestampSeconds: observation.decodedTimestampUs / 1000000,
+              detections: normalizedBalls,
+              cameraShift: observation.cameraShift
+            }, ballTrackingOptions);
+            ballTrackingState = ballUpdate.state;
+            ballSourceIndices.forEach((sourceIndex, index) => {
+              const assignment = ballUpdate.detections[index];
+              observation.detections[sourceIndex] = {
+                ...observation.detections[sourceIndex],
+                ballTrackletId: assignment.trackletId || null,
+                ballAssociationStatus: assignment.associationStatus || assignment.reviewReason || 'unassigned'
+              };
+            });
+          }
         }
+        const { integrityDigest: ignoredDigest, ...updatedBody } = saved;
+        const serializedBytes = new TextEncoder().encode(stable(updatedBody)).length;
+        if (serializedBytes > MAX_CHUNK_RECORD_BYTES) throw new RangeError('Tracked chunk output exceeds the local storage size bound');
+        saved.integrityDigest = await sha256Text(stable(updatedBody), cryptoProvider);
+        await store.put(saved);
+        throwIfAborted(signal);
       }
     }
     const tracks = complete ? tracking.finalize(trackingState) : [];
+    const ballTracks = complete && ballTrackingEnabled ? ballTracking.finalize(ballTrackingState) : [];
     const result = {
       status: complete ? 'complete' : 'incomplete',
       sourceFingerprint,
@@ -473,6 +648,9 @@
       runtimeVersion,
       processedSamples: completedSamples,
       expectedSamples: plan.totalFrames,
+      sampleIntervalSeconds: plan.frameDurationUs / 1000000,
+      sampleStartSeconds: plan.startTimeUs / 1000000,
+      sampleEndSeconds: plan.endTimeUs / 1000000,
       processedFrameCoverage: plan.totalFrames ? completedSamples / plan.totalFrames : 0,
       inferredSamples,
       inferenceCoverage: plan.totalFrames ? inferredSamples / plan.totalFrames : 0,
@@ -486,6 +664,12 @@
       trackletCount: tracks.length,
       tracklets: tracks,
       trackingStats: trackingState.stats,
+      ballTrackletCount: ballTracks.length,
+      ballTracklets: ballTracks,
+      ballTrackingStats: ballTrackingState.stats,
+      ballTrackingStatus: complete ? (ballTrackingEnabled ? 'provisional_anonymous_screen_space_ball_tracklets' : 'not_attempted_sampling_interval_too_wide') : 'not_available_until_complete',
+      cameraMotionStatus: cameraMotionStats.attempted ? 'heuristic_low_resolution_global_translation' : 'not_available',
+      cameraMotionStats,
       trackletStatus: complete ? 'provisional_anonymous_screen_space_tracklets' : 'not_available_until_complete',
       identityStatus: 'not_established',
       performanceRatingStatus: 'insufficient_evidence',
@@ -495,7 +679,7 @@
     return result;
   }
 
-  const api = { openLocalStore, createIndexedDbStore, seekVideo, captureVideoFrame, runVideoAnalysis, validateInference, makeKey };
+  const api = { openLocalStore, clearLocalStore, createIndexedDbStore, seekVideo, captureVideoFrame, runVideoAnalysis, exportRunData, validateInference, makeKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SoccerVideoAnalysisRunner = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
