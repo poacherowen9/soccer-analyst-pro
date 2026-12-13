@@ -136,7 +136,7 @@
       ['Runtime', result.runtimeVersion || 'Not recorded']
     ];
     const tableRows = rows.map(([label, value]) =>
-      '<tr><th>' + escapeReportText(label) + '</th><td>' + escapeReportText(value) + '</td></tr>'
+      '<tr><th scope="row">' + escapeReportText(label) + '</th><td>' + escapeReportText(value) + '</td></tr>'
     ).join('');
     const qualityNotes = [];
     const coverage = Number(result.inferenceCoverage);
@@ -185,7 +185,7 @@
         escapeReportText(formationShapes.length) +
         ' team/phase shape pattern(s). These are sample-based geometric observations, not a definitive tactical verdict.</p>' +
         '<p>Possession evidence: explicit labels ' + escapeReportText(formation.explicitFrames ?? 0) + ', repeated proximity-estimated phase samples ' + escapeReportText(formation.phaseEstimated ?? 0) + ', isolated estimates ' + escapeReportText(formation.singleEstimateFrames ?? 0) + ', contested samples ' + escapeReportText(formation.contestedFrames ?? 0) + ', and otherwise unconfirmed samples ' + escapeReportText(formation.unconfirmedFrames ?? 0) + '.</p>' +
-        (formationRows ? '<table><tr><th>Team</th><th>Possession phase</th><th>Estimated shape</th><th>Shape samples / eligible</th><th>Sample share</th><th>Geometry confidence</th><th>Evidence grades</th><th>Consistent / sustained runs</th></tr>' + formationRows + '</table>' : '<p>No valid 11-player shape patterns were recorded.</p>')
+        (formationRows ? '<table><caption>Coach-reviewed sample-based formation evidence</caption><thead><tr><th scope="col">Team</th><th scope="col">Possession phase</th><th scope="col">Estimated shape</th><th scope="col">Shape samples / eligible</th><th scope="col">Sample share</th><th scope="col">Geometry confidence</th><th scope="col">Evidence grades</th><th scope="col">Consistent / sustained runs</th></tr></thead><tbody>' + formationRows + '</tbody></table>' : '<p>No valid 11-player shape patterns were recorded.</p>')
       : '<h2>Formation review</h2><p>Not completed. Run the coach-assisted formation review and calibrate the pitch to add this section.</p>';
     const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Full-match sampled analysis report</title>' +
@@ -195,7 +195,7 @@
       'small{color:#52606d}</style></head><body><h1>Full-match sampled analysis report</h1>' +
       '<p><small>Generated ' + escapeReportText(new Date().toLocaleString()) +
       ' • Browser-local analysis • Experimental sampled evidence</small></p>' +
-      '<h2>Match processing overview</h2><table>' + tableRows + '</table>' + qualitySection + formationSection +
+      '<h2>Match processing overview</h2><table><caption>Sampled video processing metrics</caption><tbody>' + tableRows + '</tbody></table>' + qualitySection + formationSection +
       '<h2>Interpretation and limitations</h2><div class="notice"><p>This report summarizes sampled detections and provisional anonymous tracklets. It does not establish player identities, complete player tracking, verified ball trajectories, passes, shots, tackles, possession, or physical distance and speed.</p>' +
       '<p>Camera-motion values are low-resolution global-translation estimates only. Rotation, zoom, perspective, and residual movement may remain. Generic person and sports-ball detectors can miss distant, occluded, or visually ambiguous objects.</p>' +
       '<p>Use tracklet IDs as review references, not player identities. Formation conclusions require coach-entered team/role labels and pitch calibration, and remain sample-based estimates.</p></div>' +
