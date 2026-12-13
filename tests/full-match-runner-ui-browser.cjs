@@ -259,13 +259,13 @@ const { chromium } = require('playwright');
       const summarize = window.splSummarizeStableFormationRuns;
       const make = (timestamp, formation = '4-3-3', phase = 'In possession') => ({ timestamp, formation, phase });
       return {
-        short: summarize([make(0), make(10), make(20)]),
-        sustained: summarize([make(0), make(15), make(30), make(45)]),
-        duplicate: summarize([make(0), make(0), make(10), make(20)]),
+        short: summarize([make(0), make(1), make(2)]),
+        sustained: summarize(Array.from({ length: 46 }, (_, index) => make(index))),
+        duplicate: summarize([make(0), make(0), make(1), make(2)]),
         gap: summarize([make(0), make(31), make(62)]),
-        phaseChange: summarize([make(0), make(10), make(20), make(30, '4-3-3', 'Out of possession')]),
-        missing: summarize([make(0), make(10), make(20), make(30, null)]),
-        invalidTimestamp: summarize([make('0'), make(10), make(20), make(30)])
+        phaseChange: summarize([make(0), make(1), make(2), make(3, '4-3-3', 'Out of possession')]),
+        missing: summarize([make(0), make(1), make(2), make(3, null)]),
+        invalidTimestamp: summarize([make('0'), make(1), make(2), make(3)])
       };
     });
     assert.equal(continuity.short.episodes, 1);
@@ -278,7 +278,12 @@ const { chromium } = require('playwright');
     assert.equal(continuity.duplicate.runs[0].frames, 3,
       'duplicate timestamps must break continuity rather than inflate the same run');
     assert.equal(continuity.gap.episodes, 0,
-      'sample gaps over 30 seconds must split formation continuity');
+      'sample gaps over 4.05 seconds must split formation continuity');
+    assert.equal((await page.evaluate(() => window.splSummarizeStableFormationRuns([
+      { timestamp: 0, phase: 'In possession', formation: '4-3-3' },
+      { timestamp: 5, phase: 'In possession', formation: '4-3-3' },
+      { timestamp: 10, phase: 'In possession', formation: '4-3-3' }
+    ]))).episodes, 0, 'five-second sampling gaps must not establish formation persistence');
     assert.equal(continuity.phaseChange.episodes, 1);
     assert.equal(continuity.phaseChange.runs[0].phase, 'In possession');
     assert.equal(continuity.missing.episodes, 1);
