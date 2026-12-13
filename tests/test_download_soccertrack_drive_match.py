@@ -1,0 +1,46 @@
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from download_soccertrack_drive_match import belongs_to_match, select_match_files
+
+
+class SoccerTrackDriveSelectionTests(unittest.TestCase):
+    def test_selects_only_requested_match_and_assets(self):
+        files = [
+            SimpleNamespace(path="videos/117093.mp4"),
+            SimpleNamespace(path="mot/117093/gt/gt.txt"),
+            SimpleNamespace(path="mot/117093/seqinfo.ini"),
+            SimpleNamespace(path="gsr/117093/117093_1st.json"),
+            SimpleNamespace(path="videos/117092.mp4"),
+            SimpleNamespace(path="mot/117092/gt/gt.txt"),
+            SimpleNamespace(path="gsr/117092/117092_1st.json"),
+        ]
+        selected = select_match_files(files, "117093", ("video", "mot"))
+        self.assertEqual(
+            [item.path for item in selected],
+            ["videos/117093.mp4", "mot/117093/gt/gt.txt", "mot/117093/seqinfo.ini"],
+        )
+
+    def test_supports_nested_half_videos_and_prefixed_roots(self):
+        self.assertTrue(belongs_to_match(
+            "SoccerTrack-v2/videos/117092/117092_panorama_1st_half.mp4",
+            "117092", ("video",),
+        ))
+        self.assertTrue(belongs_to_match(
+            "production/mot/117093/gt/gt.txt", "117093", ("mot",),
+        ))
+        self.assertFalse(belongs_to_match(
+            "production/mot/117093/gt/gt.txt", "117092", ("mot",),
+        ))
+
+    def test_does_not_match_another_match_with_similar_prefix(self):
+        self.assertFalse(belongs_to_match(
+            "videos/1170930.mp4", "117093", ("video",),
+        ))
+
+
+if __name__ == "__main__":
+    unittest.main()
