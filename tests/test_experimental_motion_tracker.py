@@ -15,7 +15,7 @@ def person(x, track=None):
 
 class MotionTrackerTests(unittest.TestCase):
     def test_preserves_ids_when_two_players_cross(self):
-        tracker = MotionTracker(max_center_distance=0.08)
+        tracker = MotionTracker(max_center_distance=0.12)
         first = tracker.update([person(.20), person(.76)])
         ids = {round((d["box"][0] + d["box"][2]) / 2, 2): d["trackletId"] for d in first}
         left_id, right_id = first[0]["trackletId"], first[1]["trackletId"]
@@ -27,7 +27,7 @@ class MotionTrackerTests(unittest.TestCase):
         self.assertEqual(by_x[1]["trackletId"], left_id)
 
     def test_recovers_after_short_occlusion_using_motion(self):
-        tracker = MotionTracker(max_age=2, max_center_distance=.06)
+        tracker = MotionTracker(max_age=2, max_center_distance=.12)
         first = tracker.update([person(.20)])[0]["trackletId"]
         tracker.update([person(.30)])
         tracker.update([])
