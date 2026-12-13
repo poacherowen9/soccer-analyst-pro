@@ -1,0 +1,52 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const comparison = require('../video-phase-comparison.js');
+
+function samples(phase, formation, count, confidence = 'High') {
+  return Array.from({ length: count }, (_, index) => ({
+    timestamp: index, phase, formation, confidence
+  }));
+}
+const result = comparison.compareFormationsByPossession([
+  {
+    team: 'ours', teamLabel: 'Our team',
+    samples: [
+      ...samples('In possession', '4-3-3', 2),
+      ...samples('Estimated in possession', '4-3-3', 1, 'Moderate'),
+      ...samples('Out of possession', '4-4-2', 2),
+      ...samples('Estimated out of possession', '4-4-2', 1, 'Moderate'),
+      ...samples('Phase not confirmed', '3-5-2', 5)
+    ]
+  },
+  {
+    team: 'opp', teamLabel: 'Opponent',
+    samples: [
+      ...samples('In possession', '4-2-3-1', 3),
+      ...samples('Out of possession', '4-2-3-1', 3)
+    ]
+  },
+  {
+    team: 'sparse', teamLabel: 'Sparse team',
+    samples: [
+      ...samples('In possession', '4-3-3', 2),
+      ...samples('Out of possession', '4-4-2', 1)
+    ]
+  }
+]);
+assert.equal(result.comparisonReadyTeams, 2);
+assert.equal(result.insufficientTeams, 1);
+assert.equal(result.teams[0].comparison, 'different_dominant_shapes');
+assert.equal(result.teams[0].inPossession.dominantFormation, '4-3-3');
+assert.equal(result.teams[0].outOfPossession.dominantFormation, '4-4-2');
+assert.equal(result.teams[0].inPossession.sampleCount, 3);
+assert.equal(result.teams[0].inPossession.explicitSamples, 2);
+assert.equal(result.teams[0].inPossession.estimatedSamples, 1);
+assert.equal(result.teams[0].inPossession.confidence, 'Mixed');
+assert.equal(result.teams[1].comparison, 'same_dominant_shape');
+assert.equal(result.teams[2].comparison, 'insufficient_evidence');
+assert.equal(result.teams[2].outOfPossession.status, 'insufficient_samples');
+assert.equal(comparison.phaseKind('Phase not confirmed'), null);
+assert.throws(() => comparison.compareFormationsByPossession([], { minSamplesPerPhase: 0 }), /minSamplesPerPhase/);
+
+console.log('In/out-of-possession formation comparison tests passed.');
