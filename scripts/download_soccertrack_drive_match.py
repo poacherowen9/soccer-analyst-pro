@@ -80,10 +80,6 @@ def download_match(match_id, output, assets=("raw", "mot"),
                                 if directory.casefold() in normalized_parts)
         print(f"{'Would download' if dry_run else 'Selected'}: {item.path}")
 
-    requested = set(assets)
-    unknown = requested - set(ASSET_DIRS)
-    if not requested or unknown:
-        raise ValueError(f"unknown or empty asset selection: {sorted(unknown)}")
     missing = requested - categories_found
     if missing:
         found_text = ", ".join(sorted(categories_found)) if categories_found else "none"
