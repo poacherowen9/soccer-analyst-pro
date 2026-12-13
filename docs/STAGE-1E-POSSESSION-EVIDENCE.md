@@ -16,7 +16,7 @@ The full-match coach-assisted workflow displays a preflight checklist before ena
 - **Contested:** the nearest players/teams are too close to distinguish confidently. The sample is not assigned a possession team and breaks a proximity run.
 - **Unknown / unconfirmed:** no usable explicit label or accepted proximity phase exists.
 
-A team change, explicit label, contested/unknown sample, non-increasing timestamp, or gap over 10 seconds ends the current proximity run. Runs with fewer than two samples remain single-sample estimates.
+A team change, explicit label, contested/unknown sample, invalid/negative/non-increasing timestamp, or gap over 10 seconds ends the current proximity run. An invalid-timestamp estimate is marked unknown and is not allowed to start a new run. Runs with fewer than two samples remain single-sample estimates.
 
 ## Report accounting
 
@@ -26,7 +26,7 @@ The full-match formation report exposes explicit possession labels, repeated pro
 
 ## Validation
 
-The browser integration test uses generated synthetic video and a stub detector. Deterministic classifier cases cover repeated same-team samples, a team change, a gap over 10 seconds, explicit labels, and contested samples. These tests verify evidence accounting and integration behavior only. They do not establish detector accuracy, ball tracking quality, possession accuracy, or tactical validity on real matches.
+The browser integration test uses generated synthetic video and a stub detector. Deterministic classifier cases cover repeated same-team samples, a team change, a gap over 10 seconds, explicit labels, contested samples, and invalid or out-of-order timestamps. These tests verify evidence accounting and integration behavior only. They do not establish detector accuracy, ball tracking quality, possession accuracy, or tactical validity on real matches.
 
 ## Privacy and release constraints
 
