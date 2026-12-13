@@ -8,10 +8,11 @@
     return null;
   }
   function confidenceGrade(counts, total) {
-    if (!total) return 'Not available';
-    if (counts.High >= total * 0.7) return 'High';
-    if (counts.Moderate >= total * 0.7) return 'Moderate';
-    if (counts.Low >= total * 0.7) return 'Low';
+    const graded = counts.High + counts.Moderate + counts.Low;
+    if (!total || !graded) return 'Not available';
+    if (counts.High >= graded * 0.7) return 'High';
+    if (counts.Moderate >= graded * 0.7) return 'Moderate';
+    if (counts.Low >= graded * 0.7) return 'Low';
     return 'Mixed';
   }
   function summarizePhase(samples, kind, minSamplesPerPhase) {
@@ -36,6 +37,8 @@
       dominantShare: total && dominant ? dominant[1] / total : 0,
       confidence: confidenceGrade(confidence, total),
       confidenceCounts: confidence,
+      confidenceCoverage: total ? (confidence.High + confidence.Moderate + confidence.Low) / total : 0,
+      ungradedSamples: total - confidence.High - confidence.Moderate - confidence.Low,
       explicitSamples,
       estimatedSamples,
       enoughEvidence: total >= minSamplesPerPhase,
