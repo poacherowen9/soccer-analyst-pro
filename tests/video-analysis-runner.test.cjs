@@ -94,10 +94,9 @@ function baseOptions(overrides = {}) {
     error => error.name === 'AbortError'
   );
 
-  await assert.rejects(
-    runner.runVideoAnalysis({ ...setup.options, video: { ...setup.video, currentSrc: 'https://example.com/video.mp4' } }),
-    /Blob URL/
-  );
+  const remoteSource = baseOptions();
+  remoteSource.video.currentSrc = 'https://example.com/video.mp4';
+  await assert.rejects(runner.runVideoAnalysis(remoteSource.options), /Blob URL/);
 
   const badDetector = baseOptions({
     inferFrame: async () => ({ detections: [{ label: 'person', score: 2, box: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 } }] })
