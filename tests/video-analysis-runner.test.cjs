@@ -6,6 +6,19 @@ assert.ok(globalThis.crypto?.subtle, 'Node runtime must expose Web Crypto');
 const planner = require('../video-sample-planner.js');
 const runner = require('../video-analysis-runner.js');
 
+const validAppearance = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const appearanceValidation = runner.validateInference({ detections: [{
+  label: 'person', score: 0.9, box: { xmin: 1, ymin: 1, xmax: 20, ymax: 30 }, appearance: validAppearance
+}] }, 100, 100);
+assert.deepEqual(appearanceValidation.detections[0].appearance, validAppearance);
+const noAppearance = runner.validateInference({ detections: [{
+  label: 'person', score: 0.9, box: { xmin: 1, ymin: 1, xmax: 20, ymax: 30 }, appearance: null
+}] }, 100, 100);
+assert.equal(noAppearance.detections[0].appearance, undefined, 'unavailable appearance data must not invalidate a valid detection');
+assert.throws(() => runner.validateInference({ detections: [{
+  label: 'person', score: 0.9, box: { xmin: 1, ymin: 1, xmax: 20, ymax: 30 }, appearance: [1, 0]
+}] }, 100, 100), /appearance descriptor/);
+
 class FakeVideo extends EventTarget {
   constructor(duration) {
     super();
