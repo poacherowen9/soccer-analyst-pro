@@ -5,9 +5,9 @@
 2. Select a local MP4/WebM file using the existing **Load video file** control. Remote URLs and embedded provider players are intentionally rejected by this workflow.
 3. Load the existing free RF-DETR Nano detector. The app downloads the pinned Transformers.js runtime and model revision if they are not already cached. Those downloads contain model/runtime files only; the user's video and derived data are not sent to the model host.
 4. Choose a sample interval (1, 2, 4 or 10 seconds) and processing chunk length (15, 30 or 60 seconds). Four seconds is the default. Ten seconds is an overview cadence and will fragment player tracklets.
-5. Run sequential analysis. Pause takes effect at the next sample boundary; Resume continues; Cancel stops at the next supported async boundary.
+5. Run sequential analysis. Pause takes effect at the next sample boundary; Resume continues; Cancel releases the runner at the next abort-aware boundary, including a pending detector call. The underlying model initialization/download itself cannot be interrupted by the current browser runtime; if cancelled during that step, Run stays unavailable until initialization settles.
 6. Re-running with the same local file, model/runtime and settings resumes completed chunks. Changing the file or settings creates a separate run.
-7. Download the summary JSON if needed. Use **Clear local analysis data** to delete all sequential-analysis chunks and checkpoints from this browser.
+7. Use **View first appearance** beside a tracklet to jump the local video to its first observed timestamp for manual visual review. This does not identify the player. Download the summary JSON or the detailed sampled-detections JSON (bounded to 64 MiB). Use **Clear local analysis data** to delete all sequential-analysis chunks and checkpoints from this browser.
 
 ## What this panel produces
 - Sampled person and sports-ball detections from the pinned generic COCO model.
