@@ -1150,13 +1150,18 @@ function buildCalibratedVideoTrackingData(){
 }
 function summarizeVideoPossessionEvidence(frames){
  const rows=Array.isArray(frames)?frames:[];
- const ballFrames=rows.filter(f=>f.ball&&Number.isFinite(Number(f.ball.x))&&Number.isFinite(Number(f.ball.y))).length;
- const explicitFrames=rows.filter(f=>f.possessionSource==='explicit'&&(f.possessionTeam==='ours'||f.possessionTeam==='opp')).length;
- const phaseEstimated=rows.filter(f=>f.possessionSource==='ball-proximity-estimate'&&f.possessionPhaseStatus==='repeated-proximity-estimate').length;
- const singleEstimateFrames=rows.filter(f=>f.possessionSource==='ball-proximity-estimate'&&f.possessionPhaseStatus==='single-sample-estimate').length;
- const contestedFrames=rows.filter(f=>f.possessionEstimateStatus==='contested-near-ball'||f.possessionPhaseStatus==='contested').length;
- const unconfirmedFrames=rows.length-explicitFrames-phaseEstimated-singleEstimateFrames-contestedFrames;
- return{ballFrames,explicitFrames,phaseEstimated,singleEstimateFrames,contestedFrames,unconfirmedFrames};
+ const summary={ballFrames:0,explicitFrames:0,phaseEstimated:0,singleEstimateFrames:0,contestedFrames:0,unconfirmedFrames:0};
+ rows.forEach(frame=>{
+  if(frame.ball&&Number.isFinite(Number(frame.ball.x))&&Number.isFinite(Number(frame.ball.y)))summary.ballFrames++;
+  // Assign each sample to exactly one evidence bucket. Explicit labels take
+  // precedence; conflicting secondary metadata must never double-count it.
+  if(frame.possessionSource==='explicit'&&(frame.possessionTeam==='ours'||frame.possessionTeam==='opp'))summary.explicitFrames++;
+  else if(frame.possessionSource==='ball-proximity-estimate'&&frame.possessionPhaseStatus==='repeated-proximity-estimate')summary.phaseEstimated++;
+  else if(frame.possessionSource==='ball-proximity-estimate'&&frame.possessionPhaseStatus==='single-sample-estimate')summary.singleEstimateFrames++;
+  else if(frame.possessionEstimateStatus==='contested-near-ball'||frame.possessionPhaseStatus==='contested')summary.contestedFrames++;
+  else summary.unconfirmedFrames++;
+ });
+ return summary;
 }
 window.splSummarizeVideoPossessionEvidence=summarizeVideoPossessionEvidence;
 function analyzeVideoFormations(){
