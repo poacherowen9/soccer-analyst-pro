@@ -250,6 +250,29 @@ const { chromium } = require('playwright');
       'repeated-proximity-estimate', 'repeated-proximity-estimate', 'explicit',
       'repeated-proximity-estimate', 'repeated-proximity-estimate'
     ], 'explicit possession labels must remain separate and break proximity continuity');
+    const proximityValidation = await page.evaluate(() => {
+      const estimate = window.splEstimateBallProximityPossession;
+      const base = {
+        ball: { x: 50, y: 50 },
+        players: [
+          { side: 'ours', x: 51, y: 50 },
+          { side: 'opp', x: 60, y: 50 }
+        ]
+      };
+      return {
+        valid: estimate(base).status,
+        nullBall: estimate({ ...base, ball: { x: null, y: 50 } }).status,
+        stringBall: estimate({ ...base, ball: { x: '50', y: 50 } }).status,
+        nullPlayer: estimate({ ...base, players: [{ side: 'ours', x: null, y: 50 }, base.players[1]] }).status
+      };
+    });
+    assert.equal(proximityValidation.valid, 'estimated');
+    assert.equal(proximityValidation.nullBall, 'no-ball',
+      'null coordinates must not be coerced to the pitch origin');
+    assert.equal(proximityValidation.stringBall, 'no-ball',
+      'string coordinates must not be silently accepted as measured positions');
+    assert.equal(proximityValidation.nullPlayer, 'both-teams-required',
+      'a player with missing coordinates must not be treated as positioned at zero');
     console.log('Full-match sequential runner UI, local decoder, no-egress, and local-data deletion tests passed.');
   } finally {
     await browser.close();
