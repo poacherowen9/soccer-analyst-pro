@@ -18,6 +18,8 @@ The full-match coach-assisted workflow displays a preflight checklist before ena
 
 A team change, explicit label, contested/unknown sample, invalid/negative/non-increasing timestamp, or gap over 10 seconds ends the current proximity run. An invalid-timestamp estimate is marked unknown and is not allowed to start a new run. Runs with fewer than two samples remain single-sample estimates.
 
+The proximity estimator accepts only finite numeric pitch coordinates for the ball and players. Missing, null, or string-valued coordinates are not coerced to the pitch origin or treated as measured positions.
+
 ## Report accounting
 
 The full-match formation report exposes explicit possession labels, repeated proximity-estimated phase samples, isolated proximity estimates not phase-confirmed, contested samples, and otherwise unconfirmed samples.
