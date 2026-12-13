@@ -98,3 +98,36 @@ To open it in Google Colab, use:
 The notebook uses the temporary Colab runtime. It does not commit, upload, or publish the gated footage, annotation, or access token. It samples at five frames per second, runs a free local torchvision Faster R-CNN MobileNetV3 COCO baseline for people and sports balls, applies provisional IoU/centre-distance tracklet association, and evaluates the predictions against the matching reference timestamps. The first detector run downloads the public model weights into the Colab runtime. The model is generic rather than soccer-specialist; its scores are a baseline, not a claim of production tracking accuracy. M1 is training data, so these measurements are development diagnostics only.
 
 M1 is a training match. Keep M7 and M9 held out for final evaluation; do not tune detector thresholds against the held-out test split.
+
+## M1 tracking and identity experiments: 13 December 2026
+
+The following are development results from the M1 training sample. They are useful for choosing the next experiment, but they are **not held-out performance claims** and do not establish generalization to other matches or camera types.
+
+### Tracking baseline comparison
+
+| Experiment | Tracker IDs | Identity switches | Fragmentation | Average identity purity | Decision |
+|---|---:|---:|---:|---:|---|
+| V6 fair baseline | 36 | 64 | 84 | 78.05% | Retain as the comparison baseline |
+| V7 stricter association | 54 | 69 | 84 | 74.04% | Reject; worse switches and purity |
+| V8 overlap association |  | 68 |  | 77.72% | Reject; no improvement over V6 |
+| V9 ambiguity-aware association | 658 | 510 |  | 43.06% | Reject; severe fragmentation/identity failure |
+
+V6 remains the reference implementation for subsequent controlled comparisons. Do not promote V7, V8 or V9 based on these results. Any new association method must be evaluated on the same frames, annotations, sampling schedule and metric implementation before it can replace V6.
+
+### Appearance and identity-classification findings
+
+- The appearance-weight experiment reported its strongest tested setting at weight 0.15: 90.18% identity purity, 75 switches and 47 fragmentation segments. This was a separate experiment and must not be compared directly with the V6 fair-baseline table unless the exact evaluation inputs and metric definitions are confirmed to be identical.
+- The strict temporal player-identity diagnostic achieved 44.24% accuracy (146/330).
+- Temporal voting reported 51.05% for a 3-frame window (146/286) and 51.65% for a 5-frame window (125/242). These windows overlap, so the observations are not independent and the higher percentages do not prove reliable player identity.
+- Most player crops are extremely small (commonly about 13–23 pixels wide). Similar kits and unreadable jersey numbers limit the visual evidence available to a classifier.
+- A checkpoint metadata value of 0.75 is not a substitute for held-out identity accuracy. Use the strict temporal validation result when deciding whether this classifier is ready.
+
+### Current engineering decision
+
+1. Keep V6 as the tracking baseline; do not replace it with V7–V9.
+2. Stop tuning the current player-identity classifier on this small M1 sample. Improve crop quality or obtain additional independently labelled matches before another identity-model training cycle.
+3. Keep player identity as unknown unless independent evidence supports an assignment. Do not convert a tracklet ID into a real player identity automatically.
+4. Prioritize improving track continuity and evaluating ball detection, then pitch calibration. Formation and possession-phase inference should wait until positional coverage and calibration are sufficiently reliable.
+5. Preserve a held-out match split for final evaluation. M1 is training data and must not be described as an independent test set.
+
+These results were supplied from the ongoing Colab experiment session. The model checkpoint, video, annotations and other private/runtime artifacts are not stored in this repository.
