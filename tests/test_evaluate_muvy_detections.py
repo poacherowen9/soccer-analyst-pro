@@ -104,5 +104,23 @@ class MuvyDetectionEvaluationTests(unittest.TestCase):
                 load_muvy_reference(info, annotations)
 
 
+    def test_muvy_image_paths_follow_one_based_six_digit_frame_names(self):
+        from run_muvy_detection_baseline import sampled_image_paths
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "000001.jpg").write_bytes(b"frame1")
+            (root / "000006.jpg").write_bytes(b"frame6")
+            reference = {"frames": [{"source_frame": 0}, {"source_frame": 5}]}
+            paths = sampled_image_paths(root, reference)
+            self.assertEqual([path.name for path in paths], ["000001.jpg", "000006.jpg"])
+
+    def test_muvy_image_path_failure_lists_missing_sample(self):
+        from run_muvy_detection_baseline import sampled_image_paths
+        with tempfile.TemporaryDirectory() as directory:
+            reference = {"frames": [{"source_frame": 12}]}
+            with self.assertRaisesRegex(FileNotFoundError, "000013.jpg"):
+                sampled_image_paths(directory, reference)
+
+
 if __name__ == "__main__":
     unittest.main()
