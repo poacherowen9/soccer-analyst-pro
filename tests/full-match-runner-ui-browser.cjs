@@ -68,6 +68,8 @@ const { chromium } = require('playwright');
     const status = await page.locator('#fullMatchRunnerStatus').textContent();
     const summary = await page.locator('#fullMatchRunnerResults').innerText();
     assert.match(status, /2 samples processed/);
+    assert.match(summary, /Sample interval/);
+    assert.match(summary, /request-video-frame-callback/);
     assert.match(summary, /Person detections/);
     assert.match(summary, /Sports-ball detections/);
     assert.match(summary, /Anonymous tracklets/);
