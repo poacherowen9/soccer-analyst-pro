@@ -1,5 +1,7 @@
 name: Stage 1C full-match runner UI tests
 on:
+  push:
+    branches: [work/stage1c-ui-integration]
   pull_request:
     branches: [work/stage1c-local-runner-port]
 concurrency:
