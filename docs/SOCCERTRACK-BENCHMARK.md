@@ -254,3 +254,21 @@ Sources: https://github.com/SoccerNet/sn-tracking and https://github.com/SoccerN
 TeamTrack offers soccer top-view and side-view sequences with persistent IDs and MOT-format annotations, but its public repository's MIT license is a software license. The repository does not identify a separate dataset license for the videos and annotations. We therefore do not download, redistribute, or use TeamTrack as a benchmark until the dataset rights are clarified by its authors. The dataset's size and format make it a strong candidate if that permission becomes explicit.
 
 Source: https://github.com/AtomScott/TeamTrack.
+
+
+## Synthetic tracker stress testing
+
+A reproducible perturbation harness compares greedy and motion-predictive association on the same manually annotated player boxes without requiring another video dataset:
+
+```bash
+python scripts/synthetic_tracker_stress_test.py \
+  --reference path/to/reference.json \
+  --out path/to/synthetic-stress-report.json \
+  --seeds 0,1,2,3,4 --iou 0.5 --max-age 2
+```
+
+The runner creates mild, moderate and severe scenarios with controlled missed detections, normalized box-coordinate jitter and false positives. Each scenario is repeated with fixed random seeds and evaluated using the existing tracking evaluator. It reports person precision/recall, IDF1, identity switches and fragmentations for both association methods. The original reference is not modified, and the report includes every per-seed result as well as scenario means.
+
+**Interpretation boundary:** these are synthetic association stress tests, not detector evaluations, not independent validation, and not real-footage accuracy claims. The synthetic detections start from the reference boxes, so they cannot reveal detector domain shift, missed small players, camera motion, broadcast cuts, or annotation bias. Use the harness to find algorithm weaknesses and regressions; only manually reviewed, held-out real match footage can support a real-world accuracy claim. The greedy tracker remains the browser/default baseline until that evidence exists.
+
+The public SoccerNet tracking benchmark remains a potential source of additional football-specific association evaluation, but its official documentation distinguishes public tracking annotations from gated raw tracking video. Do not claim a complete video-based benchmark can be run without the required footage or access. The official tracking README describes MOT-style 10-column CSV annotations and separate train/test/challenge splits. <https://github.com/SoccerNet/sn-tracking> <https://www.soccer-net.org/data>
