@@ -3,6 +3,7 @@
 (function (root) {
   const FORMAT = 'soccer-performance-lab-anonymous-tracklets';
   const VERSION = 2;
+  const MAX_TRACKLETS = 50000;
 
   function finite(value, name) {
     if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError('Invalid ' + name);
@@ -129,6 +130,9 @@
         !input.stats || typeof input.stats !== 'object') throw new TypeError('Invalid anonymous tracklet state');
     const state = JSON.parse(JSON.stringify(input));
     const ids = new Set();
+    if (input.active.length + input.completed.length > MAX_TRACKLETS || input.nextId > MAX_TRACKLETS + 1) {
+      throw new RangeError('Tracklet state exceeds the configured memory bound');
+    }
     let maxId = 0;
     const allTracks = [...state.active, ...state.completed];
     for (const track of allTracks) {
@@ -279,6 +283,7 @@
       if (item.raw.associationStatus === 'ambiguous_unassigned') continue;
       if (usedDetectionIndices.has(item.index)) continue;
       if (item.high) {
+        if (state.nextId > MAX_TRACKLETS) throw new RangeError('Tracklet count exceeds the configured memory bound');
         const id = 'T' + state.nextId++;
         active.push({
           id,
@@ -325,7 +330,7 @@
       performanceRatingAvailable: false
     }));
   }
-  const api = { FORMAT, VERSION, createState, restoreState, updateState, finalize, intersectionOverUnion: iou };
+  const api = { FORMAT, VERSION, MAX_TRACKLETS, createState, restoreState, updateState, finalize, intersectionOverUnion: iou };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SoccerVideoAnonymousTracklets = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
