@@ -420,18 +420,21 @@
     downloadFormationReportButton.disabled = true;
     analyzeFormationButton.disabled = !formationPrepared || !window.splPitchCalibration;
   }
+  function formationReadinessSummary(tracks, teams, frameCount, calibrationReady) {
+    const assigned = tracks.filter(track => teams[track.id] === 'ours' || teams[track.id] === 'opp').length;
+    return [
+      { label: 'Sampled frames', detail: tracks.length ? frameCount + ' frames available' : 'No usable person tracklets', ready: frameCount >= 2 },
+      { label: 'Team labels', detail: assigned + ' of ' + tracks.length + ' person tracklets assigned to a team', ready: tracks.length > 0 && assigned > 0 },
+      { label: 'Pitch calibration', detail: calibrationReady ? 'Four-corner calibration saved' : 'Save four visible pitch corners', ready: calibrationReady }
+    ];
+  }
+  window.splFormationReadinessSummary = formationReadinessSummary;
   function refreshFormationReadiness() {
     const panel = byId('fullMatchFormationReadiness');
     if (!panel || !formationPrepared) return;
     const tracks = (lastResult?.tracklets || []).filter(track => track.observations > 0);
     const teams = window.splTrackletTeams || {};
-    const assigned = tracks.filter(track => teams[track.id] === 'ours' || teams[track.id] === 'opp').length;
-    const calibrationReady = !!window.splPitchCalibration;
-    const checks = [
-      { label: 'Sampled frames', detail: tracks.length ? window.splSampledFrames.length + ' frames available' : 'No usable person tracklets', ready: window.splSampledFrames.length >= 2 },
-      { label: 'Team labels', detail: assigned + ' of ' + tracks.length + ' person tracklets assigned to a team', ready: tracks.length > 0 && assigned > 0 },
-      { label: 'Pitch calibration', detail: calibrationReady ? 'Four-corner calibration saved' : 'Save four visible pitch corners', ready: calibrationReady }
-    ];
+    const checks = formationReadinessSummary(tracks, teams, window.splSampledFrames.length, !!window.splPitchCalibration);
     panel.replaceChildren();
     const heading = document.createElement('h4');
     heading.className = 'title';
