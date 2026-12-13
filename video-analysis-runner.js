@@ -13,8 +13,9 @@
     const checkpoint = root.SoccerVideoCheckpoint || (typeof require === 'function' ? require('./video-checkpoint.js') : null);
     const planner = root.SoccerVideoSamplePlanner || (typeof require === 'function' ? require('./video-sample-planner.js') : null);
     const tracking = root.SoccerVideoAnonymousTracklets || (typeof require === 'function' ? require('./video-anonymous-tracklets.js') : null);
-    if (!fingerprint || !checkpoint || !planner || !tracking) throw new Error('Fingerprint, checkpoint, planner, and anonymous tracklet modules must be loaded first.');
-    return { fingerprint, checkpoint, planner, tracking };
+    const ballTracking = root.SoccerVideoAnonymousBallTracklets || (typeof require === 'function' ? require('./video-anonymous-ball-tracklets.js') : null);
+    if (!fingerprint || !checkpoint || !planner || !tracking || !ballTracking) throw new Error('Fingerprint, checkpoint, planner, and anonymous person/ball tracklet modules must be loaded first.');
+    return { fingerprint, checkpoint, planner, tracking, ballTracking };
   }
   function abortError() {
     const error = new Error('Video analysis cancelled');
@@ -274,7 +275,9 @@
       timestampToleranceUs: result.timestampToleranceUs,
       timestampSourceCounts: result.timestampSourceCounts,
       trackingStats: result.trackingStats,
-      tracklets: result.tracklets
+      tracklets: result.tracklets,
+      ballTrackingStatus: result.ballTrackingStatus,
+      ballTracklets: result.ballTracklets
     };
     const parts = ['{"format":"soccer-performance-lab-sampled-video-analysis","version":1,"metadata":', JSON.stringify(metadata), ',"observations":['];
     let bytes = new TextEncoder().encode(parts.join('')).length;
@@ -304,7 +307,7 @@
   }
 
   async function runVideoAnalysis(options) {
-    const { fingerprint, checkpoint, planner, tracking } = dependencies();
+    const { fingerprint, checkpoint, planner, tracking, ballTracking } = dependencies();
     if (!options || typeof options !== 'object') throw new TypeError('Runner options are required');
     const {
       video, file, plan, inferFrame, store, signal,
@@ -335,7 +338,10 @@
     throwIfAborted(signal);
 
     const sourceFingerprint = await fingerprint.fingerprintSource(file, { signal });
-    const settings = { runnerVersion, modelVersion, runtimeVersion, trackingVersion: tracking.VERSION, trackingOptions, inferenceSettings, timestampToleranceUs, plan };
+    const ballTrackingOptions = { maxGapSeconds: 1.25, minConfidence: 0.15, startConfidence: 0.4, ambiguityMargin: 0.12 };
+    const ballTrackingEnabled = plan.frameDurationUs <= 1050000;
+    const settings = { runnerVersion, modelVersion, runtimeVersion, trackingVersion: tracking.VERSION, trackingOptions,
+      ballTrackingVersion: ballTracking.VERSION, ballTrackingOptions, ballTrackingEnabled, inferenceSettings, timestampToleranceUs, plan };
     const settingsSignature = await sha256Text(stable(settings), cryptoProvider);
     const planSignature = checkpoint.planSignature(plan.checkpointPlan);
     const checkpointKey = 'checkpoint:' + makeKey(sourceFingerprint, settingsSignature, planSignature, 'all');
@@ -506,6 +512,7 @@
 
     const complete = completedSamples === plan.totalFrames && validated.chunkCount === plan.chunkCount;
     let trackingState = tracking.createState();
+    let ballTrackingState = ballTracking.createState();
     if (complete) {
       for (let chunkIndex = 0; chunkIndex < plan.chunkCount; chunkIndex++) {
         throwIfAborted(signal);
@@ -552,6 +559,45 @@
               associationStatus: assignment.associationStatus || assignment.reviewReason || 'unassigned'
             };
           });
+          const ballSourceIndices = [], normalizedBalls = [];
+          observation.detections.forEach((detection, detectionIndex) => {
+            if (detection.label !== 'sports ball') return;
+            if (!ballTrackingEnabled) {
+              observation.detections[detectionIndex] = {
+                ...detection, ballTrackletId: null, ballAssociationStatus: 'insufficient_temporal_resolution'
+              };
+              return;
+            }
+            const box = {
+              xmin: detection.box.xmin / observation.width,
+              ymin: detection.box.ymin / observation.height,
+              xmax: detection.box.xmax / observation.width,
+              ymax: detection.box.ymax / observation.height
+            };
+            if (box.xmin < 0 || box.ymin < 0 || box.xmax > 1 || box.ymax > 1) {
+              observation.detections[detectionIndex] = {
+                ...detection, ballTrackletId: null, ballAssociationStatus: 'invalid_for_ball_tracking'
+              };
+              return;
+            }
+            normalizedBalls.push({ label: detection.label, score: detection.score, box });
+            ballSourceIndices.push(detectionIndex);
+          });
+          if (ballTrackingEnabled) {
+            const ballUpdate = ballTracking.updateState(ballTrackingState, {
+              timestampSeconds: observation.decodedTimestampUs / 1000000,
+              detections: normalizedBalls
+            }, ballTrackingOptions);
+            ballTrackingState = ballUpdate.state;
+            ballSourceIndices.forEach((sourceIndex, index) => {
+              const assignment = ballUpdate.detections[index];
+              observation.detections[sourceIndex] = {
+                ...observation.detections[sourceIndex],
+                ballTrackletId: assignment.trackletId || null,
+                ballAssociationStatus: assignment.associationStatus || assignment.reviewReason || 'unassigned'
+              };
+            });
+          }
         }
         const { integrityDigest: ignoredDigest, ...updatedBody } = saved;
         const serializedBytes = new TextEncoder().encode(stable(updatedBody)).length;
@@ -562,6 +608,7 @@
       }
     }
     const tracks = complete ? tracking.finalize(trackingState) : [];
+    const ballTracks = complete && ballTrackingEnabled ? ballTracking.finalize(ballTrackingState) : [];
     const result = {
       status: complete ? 'complete' : 'incomplete',
       sourceFingerprint,
@@ -587,6 +634,9 @@
       trackletCount: tracks.length,
       tracklets: tracks,
       trackingStats: trackingState.stats,
+      ballTrackletCount: ballTracks.length,
+      ballTracklets: ballTracks,
+      ballTrackingStatus: complete ? (ballTrackingEnabled ? 'provisional_anonymous_screen_space_ball_tracklets' : 'not_attempted_sampling_interval_too_wide') : 'not_available_until_complete',
       trackletStatus: complete ? 'provisional_anonymous_screen_space_tracklets' : 'not_available_until_complete',
       identityStatus: 'not_established',
       performanceRatingStatus: 'insufficient_evidence',
