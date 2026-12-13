@@ -66,6 +66,22 @@ class SoccerTrackGsrCsvTests(unittest.TestCase):
             annotation, {1: "person"}, max_seconds=30.0
         ))
 
+    def test_missing_player_id_uses_stable_jersey_or_track_fallback_not_annotation_id(self):
+        base = {
+            "image_id": "3000001", "id": 991, "category_id": 1,
+            "attributes": {"role": "player", "team_side": "left", "jersey": "8"},
+            "bbox_pitch": {"x_bottom_middle": 0, "y_bottom_middle": 0},
+        }
+        jersey_row = annotation_to_tracking_row(base, {1: "person"})
+        self.assertEqual(jersey_row["player_id"], "left-jersey-8")
+        without_identity = {**base, "attributes": {"role": "player", "team_side": "left"}}
+        self.assertIsNone(annotation_to_tracking_row(without_identity, {1: "person"}))
+        with_track_id = {**without_identity, "track_id": 44}
+        self.assertEqual(
+            annotation_to_tracking_row(with_track_id, {1: "person"})["player_id"],
+            "track-44",
+        )
+
     def test_exports_ball_as_special_tracking_row(self):
         annotation = {
             "image_id": "3000001", "category_id": 3,
