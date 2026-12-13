@@ -159,6 +159,8 @@
       ['Person detections', result.personDetections ?? 0],
       ['Sports-ball detections', result.ballDetections ?? 0],
       ['Anonymous person tracklets', result.trackletCount ?? (result.tracklets || []).length],
+      ['Appearance-assisted person matches', result.trackingStats?.appearanceAssistedMatches ?? 0],
+      ['Geometry-only person matches', result.trackingStats?.geometryOnlyMatches ?? 0],
       ['Tracklet evidence grades', trackletEvidenceSummary],
       ['Tracklets with review flags', trackletsWithReviewFlags],
       ['Most common tracklet review flags', trackletFlagSummary],
@@ -241,7 +243,7 @@
       '<h2>Match processing overview</h2><table><caption>Sampled video processing metrics</caption><tbody>' + tableRows + '</tbody></table>' + qualitySection + formationSection +
       '<h2>Interpretation and limitations</h2><div class="notice"><p>This report summarizes sampled detections and provisional anonymous tracklets. It does not establish player identities, complete player tracking, verified ball trajectories, passes, shots, tackles, possession, or physical distance and speed.</p>' +
       '<p>Camera-motion values are low-resolution global-translation estimates only. Rotation, zoom, perspective, and residual movement may remain. Generic person and sports-ball detectors can miss distant, occluded, or visually ambiguous objects.</p>' +
-      '<p>Use tracklet IDs as review references, not player identities. Formation conclusions require coach-entered team/role labels and pitch calibration, and remain sample-based estimates.</p></div>' +
+      '<p>Upper-body colour histograms are weak association cues that may be affected by lighting, shadows, occlusion, camera quality or similar kits. They do not establish player identity, team membership or tactical role.</p><p>Use tracklet IDs as review references, not player identities. Formation conclusions require coach-entered team/role labels and pitch calibration, and remain sample-based estimates.</p></div>' +
       '<p>Original video and analysis data remain in the user\'s browser. This exported report contains summary metrics only.</p></body></html>';
     downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), 'full-match-sampled-analysis-report.html');
   }
