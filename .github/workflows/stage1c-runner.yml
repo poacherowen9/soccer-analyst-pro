@@ -26,6 +26,7 @@ jobs:
           node --check video-fingerprint.js
           node --check video-checkpoint.js
           node --check tests/video-analysis-runner-browser.cjs
+          node --check tests/video-analysis-decoder-browser.cjs
       - name: Run deterministic sample planner tests
         run: node tests/video-sample-planner.test.cjs
       - name: Run anonymous tracklet tests
@@ -43,3 +44,4 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4174/tests/runner-browser-fixture.html >/dev/null && break || sleep 1; done
           NODE_PATH=/tmp/spl-test-deps/node_modules node tests/video-analysis-runner-browser.cjs
+          NODE_PATH=/tmp/spl-test-deps/node_modules node tests/video-analysis-decoder-browser.cjs
