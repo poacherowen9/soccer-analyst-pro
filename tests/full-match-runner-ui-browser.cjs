@@ -183,8 +183,8 @@ const { chromium } = require('playwright');
     assert.equal(readiness.missing[0].ready, true);
     assert.equal(readiness.missing[1].ready, false);
     assert.equal(readiness.missing[2].ready, false);
-    assert.equal(readiness.partial[1].ready, true,
-      'coach-entered team labels should count only when assigned to one of the two teams');
+    assert.equal(readiness.partial[1].ready, false,
+      'both our team and the opponent must have at least one coach-assigned tracklet');
     assert.equal(readiness.partial[2].ready, false);
     assert.equal(readiness.oneGoalkeeper[2].ready, false,
       'both teams need a coach-labelled goalkeeper before formation analysis is enabled');
