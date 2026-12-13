@@ -168,6 +168,25 @@ const { chromium } = require('playwright');
     await page.locator('#clearFullMatchRunnerData').click();
     await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('have been cleared'));
     assert.deepEqual(externalRequests, [], 'UI analysis must not send video or derived data to an external service');
+    const readiness = await page.evaluate(() => {
+      const summarize = window.splFormationReadinessSummary;
+      const tracks = [{ id: 'p1', observations: 3 }, { id: 'p2', observations: 2 }];
+      return {
+        missing: summarize(tracks, {}, 4, false),
+        partial: summarize(tracks, { p1: 'ours' }, 4, false),
+        ready: summarize(tracks, { p1: 'ours', p2: 'opp' }, 4, true)
+      };
+    });
+    assert.equal(readiness.missing.every(item => !item.ready), false,
+      'sampled frames should be recognized as a satisfied prerequisite even when labels/calibration are missing');
+    assert.equal(readiness.missing[0].ready, true);
+    assert.equal(readiness.missing[1].ready, false);
+    assert.equal(readiness.missing[2].ready, false);
+    assert.equal(readiness.partial[1].ready, true,
+      'coach-entered team labels should count only when assigned to one of the two teams');
+    assert.equal(readiness.partial[2].ready, false);
+    assert.equal(readiness.ready.every(item => item.ready), true,
+      'formation review readiness should require samples, team labels, and pitch calibration');
     console.log('Full-match sequential runner UI, local decoder, no-egress, and local-data deletion tests passed.');
   } finally {
     await browser.close();
