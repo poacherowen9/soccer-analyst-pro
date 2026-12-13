@@ -5,6 +5,7 @@
   const VERSION = 4;
   const MAX_TRACKLETS = 50000;
   const MAX_ASSIGNMENT_TRACKS = 100;
+  const MAX_ACCUMULATED_CAMERA_SHIFT = 1;
 
   function finite(value, name) {
     if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError('Invalid ' + name);
@@ -52,7 +53,7 @@
   function validPendingCameraShift(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value) &&
       Number.isFinite(value.dx) && Number.isFinite(value.dy) &&
-      typeof value.valid === 'boolean' && Math.abs(value.dx) <= 1 && Math.abs(value.dy) <= 1 &&
+      typeof value.valid === 'boolean' && Math.abs(value.dx) <= MAX_ACCUMULATED_CAMERA_SHIFT && Math.abs(value.dy) <= MAX_ACCUMULATED_CAMERA_SHIFT &&
       (value.valid || (value.dx === 0 && value.dy === 0));
   }
   function motionConsistency(track, detectedBox, timestamp, cameraShift = { dx: 0, dy: 0 }) {
@@ -242,7 +243,7 @@
     for (const track of active) {
       const previousShift = track.pendingCameraShift;
       const dx = previousShift.dx + cameraShift.dx, dy = previousShift.dy + cameraShift.dy;
-      const valid = previousShift.valid && Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
+      const valid = previousShift.valid && Math.abs(dx) <= MAX_ACCUMULATED_CAMERA_SHIFT && Math.abs(dy) <= MAX_ACCUMULATED_CAMERA_SHIFT;
       shiftSinceObservation.set(track.id, valid ? { dx, dy, valid: true } : { dx: 0, dy: 0, valid: false });
     }
 
