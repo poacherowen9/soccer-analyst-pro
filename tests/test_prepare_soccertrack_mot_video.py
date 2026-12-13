@@ -4,7 +4,9 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from prepare_soccertrack_mot_video import load_padding_info, compute_trim_window
+from prepare_soccertrack_mot_video import (
+    load_padding_info, compute_trim_window, validate_undistorted_keypoints,
+)
 
 
 class SoccerTrackCalibrationPreparationTests(unittest.TestCase):
@@ -40,6 +42,18 @@ class SoccerTrackCalibrationPreparationTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "FIRST_HALF"):
                 load_padding_info(path)
+
+    def test_rejects_collapsed_or_off_canvas_calibration(self):
+        healthy = [[100, 100], [800, 200], [1500, 300], [2900, 400]]
+        metrics = validate_undistorted_keypoints(healthy, 4096, 2160)
+        self.assertGreater(metrics["pitch_width_fraction"], 0.35)
+        self.assertEqual(metrics["keypoints_inside"], 1.0)
+        collapsed = [[1000, 100], [1100, 200], [1200, 300]]
+        with self.assertRaisesRegex(ValueError, "collapsed calibration"):
+            validate_undistorted_keypoints(collapsed, 4096, 2160)
+        outside = [[100, 100], [800, 200], [1500, 300], [5000, 400]]
+        with self.assertRaisesRegex(ValueError, "inside the output canvas"):
+            validate_undistorted_keypoints(outside, 4096, 2160)
 
     def test_rejects_invalid_time_values(self):
         with self.assertRaisesRegex(ValueError, "finite"):
