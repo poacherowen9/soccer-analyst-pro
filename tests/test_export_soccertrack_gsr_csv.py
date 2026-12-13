@@ -1,0 +1,64 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from export_soccertrack_gsr_csv import (
+    image_id_to_frame_index, pitch_to_app_coordinates, annotation_to_tracking_row,
+)
+
+
+class SoccerTrackGsrCsvTests(unittest.TestCase):
+    def test_actual_string_image_ids_use_trailing_one_based_frame(self):
+        self.assertEqual(image_id_to_frame_index("3000001"), 0)
+        self.assertEqual(image_id_to_frame_index("3000006"), 5)
+
+    def test_legacy_numeric_image_ids_are_zero_based(self):
+        self.assertEqual(image_id_to_frame_index(0), 0)
+        self.assertEqual(image_id_to_frame_index(5), 5)
+
+    def test_pitch_coordinates_map_to_portrait_website_pitch(self):
+        self.assertEqual(pitch_to_app_coordinates(0, 0), (50.0, 50.0))
+        self.assertEqual(pitch_to_app_coordinates(-52.5, -34), (0.0, 0.0))
+        self.assertEqual(pitch_to_app_coordinates(52.5, 34), (100.0, 100.0))
+
+    def test_exports_player_with_team_and_jersey(self):
+        annotation = {
+            "image_id": "3000001", "track_id": 9, "category_id": 1,
+            "attributes": {"role": "player", "player_id": "player-9",
+                           "team_side": "left", "jersey": "9"},
+            "bbox_pitch": {"x_bottom_middle": 0, "y_bottom_middle": 0},
+        }
+        row = annotation_to_tracking_row(annotation, {1: "person"})
+        self.assertEqual(row["team"], "home")
+        self.assertEqual(row["player_id"], "player-9")
+        self.assertEqual(row["jersey"], "9")
+        self.assertEqual((row["x"], row["y"]), (50.0, 50.0))
+
+    def test_exports_ball_as_special_tracking_row(self):
+        annotation = {
+            "image_id": "3000001", "category_id": 3,
+            "attributes": {}, "bbox_pitch": {
+                "x_bottom_middle": 10, "y_bottom_middle": 5,
+            },
+        }
+        row = annotation_to_tracking_row(annotation, {3: "ball"})
+        self.assertEqual(row["player_id"], "ball")
+        self.assertEqual(row["team"], "ball")
+
+    def test_skips_referee_unknown_team_out_of_bounds_and_unsampled_frames(self):
+        base = {
+            "image_id": "3000001", "track_id": 1, "category_id": 1,
+            "attributes": {"role": "player", "team_side": "left"},
+            "bbox_pitch": {"x_bottom_middle": 0, "y_bottom_middle": 0},
+        }
+        referee = {**base, "attributes": {"role": "referee", "team_side": None}}
+        unknown = {**base, "attributes": {"role": "player", "team_side": "unknown"}}
+        outside = {**base, "bbox_pitch": {"x_bottom_middle": 60, "y_bottom_middle": 0}}
+        unsampled = {**base, "image_id": "3000002"}
+        for annotation in (referee, unknown, outside, unsampled):
+            self.assertIsNone(annotation_to_tracking_row(annotation, {1: "person"}))
+
+
+if __name__ == "__main__":
+    unittest.main()
