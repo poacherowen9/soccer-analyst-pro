@@ -67,6 +67,7 @@
         !Number.isSafeInteger(state.nextId) || state.nextId < 1 || state.nextId > MAX_TRACKLETS + 1 ||
         !Array.isArray(state.active) || !Array.isArray(state.completed) ||
         state.active.length + state.completed.length > MAX_TRACKLETS || !state.stats ||
+        (state.lastTimestampSeconds !== null && (!Number.isFinite(state.lastTimestampSeconds) || state.lastTimestampSeconds < 0)) ||
         !input || !Array.isArray(input.detections) || !Number.isFinite(input.timestampSeconds)) {
       throw new TypeError('Invalid anonymous ball tracking state or frame');
     }
@@ -165,6 +166,10 @@
     for (const item of candidates) {
       if (usedDetections.has(item.index)) continue;
       if (item.high) {
+        if (active.length >= MAX_ACTIVE_TRACKLETS) {
+          item.raw.associationStatus = 'tracklet_capacity_unassigned';
+          continue;
+        }
         if (state.nextId > MAX_TRACKLETS) throw new RangeError('Ball tracklet count exceeds the configured memory bound');
         const id = 'B' + state.nextId++;
         active.push({ id, firstTimestampSeconds: timestamp, lastTimestampSeconds: timestamp,
