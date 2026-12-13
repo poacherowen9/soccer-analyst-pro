@@ -38,6 +38,10 @@ Before detections enter tracking, the browser now rejects malformed confidence v
 
 The sequential runner now optionally extracts a compact 12-bin upper-body colour histogram from each person detection in the browser. The anonymous tracker uses histogram similarity as a weak additional association cue alongside screen-space geometry, motion prediction and camera-shift compensation. It records how many matches used appearance evidence versus geometry and motion alone. Descriptors remain anonymous and local; they are not jersey recognition, player re-identification, team classification or tactical-role inference. Lighting, occlusion, similar kits and camera quality can make the cue unreliable.
 
+## Coach-reviewed team grouping
+
+The full-match review can now cluster anonymous tracklets into two provisional upper-body colour groups using a deterministic two-centroid Hellinger-distance procedure. It requires at least four tracklets with two or more observations, at least two supporting tracklets per group, and a minimum separation threshold. Tracklets too far from either group or too close to both are left unassigned. The group labels A and B are intentionally arbitrary: the coach must choose which cluster is their team before applying suggestions. Coach-entered labels are never overwritten, and appearance suggestions are saved with a distinct source marker so they remain distinguishable from manual assignments. This is a kit-colour aid, not verified team identification; similar kits, officials, keepers, lighting and occlusion can still confuse it.
+
 ## Important limitations
 
 This baseline does **not** yet provide:
