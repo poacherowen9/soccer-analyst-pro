@@ -87,6 +87,27 @@ assert.equal(recoveredLow.state.nextId, 2, 'low-confidence detections must not s
 assert.equal(recoveredLow.state.stats.lowConfidenceDetections, 1);
 assert.equal(recoveredLow.state.stats.acceptedPersonDetections, 2);
 
+let overloadSeed = tracker.updateState(tracker.createState(), {
+  timestampSeconds: 0,
+  detections: [{ label: 'person', score: 0.9, box: box(0.2) }]
+}).state;
+const overloadState = {
+  ...overloadSeed,
+  nextId: tracker.MAX_ASSIGNMENT_TRACKS + 2,
+  active: Array.from({ length: tracker.MAX_ASSIGNMENT_TRACKS + 1 }, (_, index) => ({
+    ...overloadSeed.active[0],
+    id: 'T' + (index + 1)
+  }))
+};
+const overloadResult = tracker.updateState(overloadState, {
+  timestampSeconds: 0.5,
+  detections: [{ label: 'person', score: 0.9, box: box(0.2) }]
+});
+assert.equal(overloadResult.detections[0].associationStatus, 'assignment_overload_unassigned');
+assert.equal(overloadResult.detections[0].trackletId, undefined);
+assert.equal(overloadResult.state.stats.overloadedFrames, 1,
+  'assignment must abstain before allocating a matrix above the configured track bound');
+
 assert.throws(() => tracker.updateState(state, { timestampSeconds: 4, detections: [] }), /strictly increasing/);
 assert.throws(() => tracker.restoreState({ ...state, nextId: 0 }), /Invalid anonymous/);
 assert.throws(() => tracker.updateState(tracker.createState(), { timestampSeconds: 0, detections: [] }, { maxGapSeconds: -1 }), /maxGapSeconds/);
