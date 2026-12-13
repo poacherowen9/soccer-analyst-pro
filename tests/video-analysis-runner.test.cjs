@@ -66,7 +66,8 @@ function baseOptions(overrides = {}) {
         inferenceCalls++;
         return { detections: [{
           label: 'person', score: 0.9,
-          box: { xmin: 10, ymin: 10, xmax: 30, ymax: 80 }
+          box: { xmin: 10, ymin: 10, xmax: 30, ymax: 80 },
+          appearance: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         }, {
           label: 'sports ball', score: 0.9,
           box: { xmin: 60, ymin: 50, xmax: 64, ymax: 55 }
@@ -103,6 +104,8 @@ function baseOptions(overrides = {}) {
   const storedChunk = [...setup.store.records.values()].find(record => Number.isInteger(record.chunkIndex));
   assert.equal(storedChunk.observations[0].detections[0].trackletId, 'T1');
   assert.equal(storedChunk.observations[0].detections[0].associationStatus, 'new_anonymous_tracklet');
+  assert.equal(storedChunk.observations[0].detections[0].appearance.length, 12,
+    'player appearance evidence must survive local chunk storage and tracking replay');
   assert.equal(storedChunk.observations[1].detections[0].trackletId, 'T1');
   assert.equal(storedChunk.observations[1].detections[0].associationStatus, 'provisional_match');
   assert.equal(storedChunk.observations[0].detections[1].ballTrackletId, 'B1');
