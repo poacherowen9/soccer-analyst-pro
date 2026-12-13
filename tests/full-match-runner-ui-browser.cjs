@@ -219,6 +219,37 @@ const { chromium } = require('playwright');
     assert.equal(continuity.missing.episodes, 1);
     assert.equal(continuity.invalidTimestamp.runs[0].frames, 3,
       'non-numeric timestamp values must not enter formation continuity');
+    const possessionRuns = await page.evaluate(() => {
+      const make = (timestamp, team = 'ours', source = 'ball-proximity-estimate') => ({
+        timestamp, possessionTeam: team, possessionSource: source,
+        possessionEstimateStatus: 'estimated'
+      });
+      const invalid = [make(0), make(5), make(NaN), make(10), make(15)];
+      const backwards = [make(0), make(5), make(4), make(9)];
+      const explicitBoundary = [make(0), make(5), make(7, 'opp', 'explicit'), make(8), make(9)];
+      window.splApplyPossessionPhaseConfidence(invalid);
+      window.splApplyPossessionPhaseConfidence(backwards);
+      window.splApplyPossessionPhaseConfidence(explicitBoundary);
+      return {
+        invalid: invalid.map(frame => frame.possessionPhaseStatus),
+        backwards: backwards.map(frame => frame.possessionPhaseStatus),
+        explicitBoundary: explicitBoundary.map(frame => frame.possessionPhaseStatus),
+        invalidFrameTeam: invalid[2].possessionPhaseTeam
+      };
+    });
+    assert.deepEqual(possessionRuns.invalid, [
+      'repeated-proximity-estimate', 'repeated-proximity-estimate', 'unknown',
+      'repeated-proximity-estimate', 'repeated-proximity-estimate'
+    ], 'invalid timestamps must break proximity runs and remain unconfirmed');
+    assert.equal(possessionRuns.invalidFrameTeam, '');
+    assert.deepEqual(possessionRuns.backwards, [
+      'repeated-proximity-estimate', 'repeated-proximity-estimate',
+      'single-sample-estimate', 'repeated-proximity-estimate'
+    ], 'out-of-order timestamps must split rather than bridge possession evidence');
+    assert.deepEqual(possessionRuns.explicitBoundary, [
+      'repeated-proximity-estimate', 'repeated-proximity-estimate', 'explicit',
+      'repeated-proximity-estimate', 'repeated-proximity-estimate'
+    ], 'explicit possession labels must remain separate and break proximity continuity');
     console.log('Full-match sequential runner UI, local decoder, no-egress, and local-data deletion tests passed.');
   } finally {
     await browser.close();
