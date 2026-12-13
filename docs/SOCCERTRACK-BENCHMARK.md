@@ -232,11 +232,9 @@ The official SoccerNet development kit documents the tracking annotations as ten
 
 Sources: https://github.com/SoccerNet/sn-tracking and https://github.com/SoccerNet/SoccerNet/blob/main/SoccerNet/Downloader.py.
 
-### TeamTrack
+### TeamTrack status
 
-TeamTrack offers soccer top-view and side-view sequences with persistent IDs and MOT-format annotations, but its public repository's MIT license is a software license. The repository does not identify a separate dataset license for the videos and annotations. We therefore do not download, redistribute, or use TeamTrack as a benchmark until the dataset rights are clarified by its authors. The dataset's size and format make it a strong candidate if that permission becomes explicit.
-
-Source: https://github.com/AtomScott/TeamTrack.
+The earlier repository-only licence screening below has been superseded by the creator-linked Kaggle v6 route documented in the **TeamTrack v6 Kaggle test-sequence pilot** section near the end of this document. Treat that route as provisional internal evaluation only; its live download and author clarification are still outstanding.
 
 
 ## Synthetic tracker stress testing
@@ -286,18 +284,9 @@ ByteTrack is included because the official SoccerTrack v2 MOT baseline uses Byte
 **ByteTrack confidence handling:** the Colab comparison uses a shared 0.10 detector confidence floor for the custom YOLO runs, allowing ByteTrack's second-stage low-score association to see candidate boxes. The bundled `bytetrack.yaml` then applies its own high/low track thresholds. Greedy and motion receive the same candidate detections; ByteTrack can suppress boxes that do not become active tracks, so its detection precision/recall may differ. Interpret identity metrics separately and do not select a winner from one 10-second sample.
 
 
-### TeamTrack public download route and licensing check
+### TeamTrack v6 Kaggle candidate
 
-A further source check found that the official TeamTrack project page links both a public Google Drive folder and the Kaggle dataset. The repository README says the release includes MOTChallenge-format video/annotation sequences under `teamtrack-mot`, including `soccer_side` and `soccer_top`. Its public project page reports 4,374,900 boxes across soccer, basketball, and handball. The existing MOT converter/evaluator can consume a sequence once its `gt.txt`, `seqinfo.ini`, and video are locally available.
-
-However, the repository's root `LICENSE` is the software license and does not itself establish the rights for the dataset media/annotations. A public Zenodo record (DOI `10.5281/zenodo.8303931`) lists a CC BY 4.0 license and contains soccer archives, but it is titled "TeamTrack Dataset Anonymous Upload", lists the creator as Anonymous, and describes itself as a temporary re-upload. That is not strong enough provenance to override the missing dataset-specific license statement in the official repository.
-
-Therefore TeamTrack is now a **publicly downloadable candidate with unresolved dataset-rights provenance**, not an approved benchmark source for this project. Do not download it into the benchmark pipeline, redistribute it, or claim CC BY rights until the original dataset authors confirm the dataset license or the official Kaggle/Drive metadata provides a clear dataset-specific license. This avoids mistaking the MIT code license for a video/data license.
-
-Sources:
-- Official project page (dataset size, download links, benchmark): https://atomscott.github.io/TeamTrack/
-- Official repository README (MOTChallenge layout): https://github.com/AtomScott/TeamTrack
-- Zenodo mirror (CC BY 4.0 metadata, anonymous creator): https://zenodo.org/records/8303931
+The current access and licence assessment is consolidated in the **TeamTrack v6 Kaggle test-sequence pilot** section near the end of this document. The notebook uses the official project's creator-linked Kaggle dataset rather than the anonymous Zenodo mirror, downloads only one test-sequence directory, and validates the video/GT pair before scoring. No live benchmark score is available yet.
 
 
 ## Video decoding performance
@@ -394,4 +383,4 @@ The official Hugging Face page is **not an NDA-gated research dataset** accordin
 **SoccerNet-Tracking** is an excellent domain match and includes 200 annotated 30-second clips plus a complete annotated half across 12 games. However, its official data page says some protected-video datasets require accepting the SoccerNet NDA, and the raw single-camera tracking video dataset is explicitly marked gated. Since the user has ruled out NDA-based access, do not request or use the gated video. The public annotation package alone is not sufficient for end-to-end detection evaluation without the corresponding video. Official references: https://www.soccer-net.org/tasks/tracking, https://www.soccer-net.org/data, https://huggingface.co/datasets/SoccerNet/SoccerNet-Tracking-RAW-Video.
 
 
-Until a public, no-login held-out MOT annotation source with clear data rights is verified, do not report MOT scores for `128057`. Keep the existing notebook's fail-fast behavior. GSR remains a separate pitch-space tactical reference and is not a substitute for image-space MOT boxes.
+Until the public SoccerTrack v2 mirror provides the held-out MOT files, do not report MOT scores for SoccerTrack match `128057`. Keep the existing notebook's fail-fast behavior. GSR remains a separate pitch-space tactical reference and is not a substitute for image-space MOT boxes.
