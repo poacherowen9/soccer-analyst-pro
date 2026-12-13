@@ -277,6 +277,7 @@
       trackingStats: result.trackingStats,
       tracklets: result.tracklets,
       ballTrackingStatus: result.ballTrackingStatus,
+      ballTrackingStats: result.ballTrackingStats,
       ballTracklets: result.ballTracklets
     };
     const parts = ['{"format":"soccer-performance-lab-sampled-video-analysis","version":1,"metadata":', JSON.stringify(metadata), ',"observations":['];
@@ -637,6 +638,7 @@
       trackingStats: trackingState.stats,
       ballTrackletCount: ballTracks.length,
       ballTracklets: ballTracks,
+      ballTrackingStats: ballTrackingState.stats,
       ballTrackingStatus: complete ? (ballTrackingEnabled ? 'provisional_anonymous_screen_space_ball_tracklets' : 'not_attempted_sampling_interval_too_wide') : 'not_available_until_complete',
       trackletStatus: complete ? 'provisional_anonymous_screen_space_tracklets' : 'not_available_until_complete',
       identityStatus: 'not_established',
