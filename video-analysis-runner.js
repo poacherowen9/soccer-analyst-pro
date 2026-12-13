@@ -248,6 +248,7 @@
   async function exportRunData(store, result, plan, options = {}) {
     const { checkpoint, planner } = dependencies();
     const signal = options.signal;
+    const cryptoProvider = options.cryptoProvider || root.crypto;
     if (!store || typeof store.get !== 'function') throw new TypeError('A local analysis store is required');
     if (!result || result.status !== 'complete' || typeof result.sourceFingerprint !== 'string' ||
         typeof result.settingsSignature !== 'string' || typeof result.planSignature !== 'string') {
@@ -286,7 +287,7 @@
           saved.settingsSignature !== result.settingsSignature || saved.planSignature !== result.planSignature ||
           !Array.isArray(saved.observations)) throw new Error('A completed export chunk is missing or mismatched');
       const { integrityDigest, ...savedBody } = saved;
-      const digest = await sha256Text(stable(savedBody), root.crypto);
+      const digest = await sha256Text(stable(savedBody), cryptoProvider);
       if (!integrityDigest || digest !== integrityDigest) throw new Error('A completed export chunk failed its integrity check');
       for (const observation of saved.observations) {
         const serialized = JSON.stringify(observation);
