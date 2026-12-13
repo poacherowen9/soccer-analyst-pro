@@ -94,47 +94,6 @@ assert.equal(unmatchedSquare.state.active.find(track => track.id === 'B2').obser
   'the unmatched track must not be advanced by a forced square assignment');
 
 
-const ambiguousOverwriteSeed = tracker.updateState(tracker.createState(), {
-  timestampSeconds: 0,
-  detections: [
-    { label: 'sports ball', score: 0.9, box: box(0.20) },
-    { label: 'sports ball', score: 0.9, box: box(0.27) }
-  ]
-}).state;
-const ambiguousOverwrite = tracker.updateState(ambiguousOverwriteSeed, {
-  timestampSeconds: 0.5,
-  detections: [
-    { label: 'sports ball', score: 0.9, box: box(0.20) },
-    { label: 'sports ball', score: 0.9, box: box(0.32) }
-  ]
-});
-assert.equal(ambiguousOverwrite.detections[0].associationStatus, 'ambiguous_unassigned',
-  'a later ambiguity must not overwrite a previously committed match while retaining its tracklet ID');
-assert.equal(ambiguousOverwrite.detections[0].trackletId, undefined);
-assert.ok(ambiguousOverwrite.state.active.every(track => track.observations === 1),
-  'tracks involved in a cross-row ambiguity must not advance before ambiguity is resolved');
-
-const unmatchedSquareSeed = tracker.updateState(tracker.createState(), {
-  timestampSeconds: 0,
-  detections: [
-    { label: 'sports ball', score: 0.9, box: box(0.30, 0.30) },
-    { label: 'sports ball', score: 0.9, box: box(0.50, 0.30) }
-  ]
-}).state;
-const unmatchedSquare = tracker.updateState(unmatchedSquareSeed, {
-  timestampSeconds: 0.5,
-  detections: [
-    { label: 'sports ball', score: 0.9, box: box(0.30, 0.30) },
-    { label: 'sports ball', score: 0.9, box: box(0.30, 0.50) }
-  ]
-});
-assert.equal(unmatchedSquare.detections[0].trackletId, 'B1',
-  'the zero-cost match must be retained when another track has no plausible continuation');
-assert.equal(unmatchedSquare.detections[1].trackletId, 'B3',
-  'a square assignment must leave the implausible continuation unmatched rather than cross-assigning it');
-assert.equal(unmatchedSquare.state.active.find(track => track.id === 'B2').observations, 1,
-  'the unmatched track must not be advanced by a forced square assignment');
-
 const afterGap = tracker.updateState(state, {
   timestampSeconds: 3,
   detections: [{ label: 'sports ball', score: 0.9, box: box(0.405) }]
