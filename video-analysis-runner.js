@@ -1,0 +1,321 @@
+'use strict';
+
+(function (root) {
+  const DEFAULT_TIMEOUT_MS = 15000;
+  const MAX_DETECTIONS_PER_FRAME = 500;
+  const MAX_CHUNK_RECORD_BYTES = 16 * 1024 * 1024;
+  const DB_NAME = 'soccer-performance-lab-local-analysis';
+  const DB_VERSION = 1;
+  const STORE_NAME = 'chunks';
+
+  function dependencies() {
+    const fingerprint = root.SoccerVideoFingerprint || (typeof require === 'function' ? require('./video-fingerprint.js') : null);
+    const checkpoint = root.SoccerVideoCheckpoint || (typeof require === 'function' ? require('./video-checkpoint.js') : null);
+    const planner = root.SoccerVideoSamplePlanner || (typeof require === 'function' ? require('./video-sample-planner.js') : null);
+    if (!fingerprint || !checkpoint || !planner) throw new Error('Fingerprint, checkpoint, and sample planner modules must be loaded first.');
+    return { fingerprint, checkpoint, planner };
+  }
+  function abortError() {
+    const error = new Error('Video analysis cancelled');
+    error.name = 'AbortError';
+    return error;
+  }
+  function throwIfAborted(signal) {
+    if (signal && signal.aborted) throw abortError();
+  }
+  function stable(value) {
+    if (value === null || typeof value !== 'object') return JSON.stringify(value);
+    if (Array.isArray(value)) return '[' + value.map(stable).join(',') + ']';
+    const keys = Object.keys(value).sort();
+    return '{' + keys.map(key => JSON.stringify(key) + ':' + stable(value[key])).join(',') + '}';
+  }
+  function hex(bytes) {
+    return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+  async function sha256Text(value, cryptoProvider) {
+    if (!cryptoProvider || !cryptoProvider.subtle || typeof cryptoProvider.subtle.digest !== 'function') {
+      throw new Error('Web Crypto SHA-256 is unavailable');
+    }
+    return hex(await cryptoProvider.subtle.digest('SHA-256', new TextEncoder().encode(value)));
+  }
+  function waitEvent(target, success, timeoutMs, signal) {
+    return new Promise((resolve, reject) => {
+      let timer;
+      const cleanup = () => {
+        clearTimeout(timer);
+        target.removeEventListener(success, onSuccess);
+        target.removeEventListener('error', onError);
+        if (signal) signal.removeEventListener('abort', onAbort);
+      };
+      const onSuccess = event => { cleanup(); resolve(event); };
+      const onError = () => { cleanup(); reject(new Error('Video decoder failed while seeking')); };
+      const onAbort = () => { cleanup(); reject(abortError()); };
+      target.addEventListener(success, onSuccess, { once: true });
+      target.addEventListener('error', onError, { once: true });
+      if (signal) signal.addEventListener('abort', onAbort, { once: true });
+      timer = setTimeout(() => { cleanup(); reject(new Error('Timed out waiting for video seek')); }, timeoutMs);
+    });
+  }
+  async function seekVideo(video, timestampSeconds, options = {}) {
+    const signal = options.signal;
+    const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    throwIfAborted(signal);
+    if (!Number.isFinite(timestampSeconds) || timestampSeconds < 0) throw new RangeError('Invalid sample timestamp');
+    const target = Math.min(timestampSeconds, Math.max(0, video.duration - 0.001));
+    if (video.readyState >= 2 && Math.abs(video.currentTime - target) <= 0.0005) {
+      return { requestedTime: timestampSeconds, actualTime: Number(video.currentTime), timestampSource: 'already-decoded-current-time' };
+    }
+    const wait = waitEvent(video, 'seeked', timeoutMs, signal);
+    video.currentTime = target;
+    await wait;
+    throwIfAborted(signal);
+    if (video.error) throw new Error('Video decoder reported an error');
+    const actualTime = Number(video.currentTime);
+    if (!Number.isFinite(actualTime) || actualTime < 0) throw new Error('Video decoder returned an invalid media time');
+    return { requestedTime: timestampSeconds, actualTime, timestampSource: 'seeked-current-time' };
+  }
+  function captureVideoFrame(video, canvasFactory) {
+    const width = Number(video.videoWidth), height = Number(video.videoHeight);
+    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 ||
+        width > 8192 || height > 8192 || width * height > 33554432) {
+      throw new RangeError('Video frame dimensions exceed the supported browser processing bound');
+    }
+    const canvas = canvasFactory ? canvasFactory() : document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { alpha: false, willReadFrequently: false });
+    if (!context) throw new Error('Could not create local frame canvas');
+    context.drawImage(video, 0, 0, width, height);
+    return { canvas, width, height };
+  }
+  function openLocalStore(indexedDBProvider = root.indexedDB) {
+    if (!indexedDBProvider) return Promise.reject(new Error('IndexedDB unavailable; resumable local storage cannot be used'));
+    return new Promise((resolve, reject) => {
+      const request = indexedDBProvider.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME, { keyPath: 'key' });
+      };
+      request.onsuccess = () => resolve(createIndexedDbStore(request.result));
+      request.onerror = () => reject(request.error || new Error('Could not open local analysis storage'));
+      request.onblocked = () => reject(new Error('Local analysis storage upgrade is blocked by another tab'));
+    });
+  }
+  function createIndexedDbStore(db) {
+    function request(method, value) {
+      return new Promise((resolve, reject) => {
+        let tx;
+        try { tx = db.transaction(STORE_NAME, method === 'put' ? 'readwrite' : 'readonly'); }
+        catch (error) { reject(error); return; }
+        const objectStore = tx.objectStore(STORE_NAME);
+        let req;
+        try { req = method === 'put' ? objectStore.put(value) : objectStore.get(value); }
+        catch (error) { reject(error); return; }
+        req.onsuccess = () => resolve(req.result ?? null);
+        req.onerror = () => reject(req.error || new Error('Local storage request failed'));
+        tx.onabort = () => reject(tx.error || new Error('Local storage transaction aborted'));
+      });
+    }
+    return { get: key => request('get', key), put: record => request('put', record), close: () => db.close() };
+  }
+  function makeKey(fingerprint, settingsSignature, planSignature, chunkIndex) {
+    return [fingerprint, settingsSignature, planSignature, chunkIndex].join(':');
+  }
+  function validateInference(value) {
+    if (!value || typeof value !== 'object' || !Array.isArray(value.detections) ||
+        value.detections.length > MAX_DETECTIONS_PER_FRAME) {
+      throw new TypeError('Detector must return a bounded detections array');
+    }
+    const detections = value.detections.map(detection => {
+      if (!detection || typeof detection !== 'object' || Array.isArray(detection)) {
+        throw new TypeError('Detector returned a malformed detection');
+      }
+      if (typeof detection.label !== 'string' || !Number.isFinite(detection.score) ||
+          detection.score < 0 || detection.score > 1 || !detection.box || typeof detection.box !== 'object') {
+        throw new TypeError('Detector returned an invalid detection record');
+      }
+      const box = detection.box;
+      for (const key of ['xmin', 'ymin', 'xmax', 'ymax']) {
+        if (!Number.isFinite(box[key])) throw new TypeError('Detector returned invalid box coordinates');
+      }
+      if (box.xmax <= box.xmin || box.ymax <= box.ymin) throw new TypeError('Detector returned an inverted box');
+      return { label: detection.label, score: detection.score, box: { xmin: box.xmin, ymin: box.ymin, xmax: box.xmax, ymax: box.ymax } };
+    });
+    return { detections };
+  }
+  async function runVideoAnalysis(options) {
+    const { fingerprint, checkpoint, planner } = dependencies();
+    if (!options || typeof options !== 'object') throw new TypeError('Runner options are required');
+    const {
+      video, file, plan, inferFrame, store, signal,
+      onProgress = () => {}, isPaused = () => false, waitWhilePaused = async () => {},
+      captureFrame = captureVideoFrame, canvasFactory, cryptoProvider = root.crypto,
+      modelVersion, runtimeVersion, inferenceSettings = {}, runnerVersion = 1,
+      timeoutMs = DEFAULT_TIMEOUT_MS
+    } = options;
+    if (!video || typeof video.addEventListener !== 'function') throw new TypeError('A browser video element is required');
+    if (!file || typeof file.slice !== 'function') throw new TypeError('A local Blob or File is required');
+    if (typeof inferFrame !== 'function') throw new TypeError('A local inference adapter is required');
+    if (!store || typeof store.get !== 'function' || typeof store.put !== 'function') throw new TypeError('A local checkpoint store is required');
+    if (!modelVersion || typeof modelVersion !== 'string' || !runtimeVersion || typeof runtimeVersion !== 'string') {
+      throw new TypeError('Pinned modelVersion and runtimeVersion strings are required');
+    }
+    if (!Number.isFinite(video.duration) || video.duration <= 0 ||
+        Math.abs(video.duration - plan.durationUs / 1000000) > 0.25) {
+      throw new Error('Loaded video duration does not match the sample plan');
+    }
+    planner.assertPlan(plan);
+    throwIfAborted(signal);
+
+    const sourceFingerprint = await fingerprint.fingerprintSource(file, { signal });
+    const settings = { runnerVersion, modelVersion, runtimeVersion, inferenceSettings, plan: plan.checkpointPlan };
+    const settingsSignature = await sha256Text(stable(settings), cryptoProvider);
+    const planSignature = checkpoint.planSignature(plan.checkpointPlan);
+    const checkpointKey = 'checkpoint:' + makeKey(sourceFingerprint, settingsSignature, planSignature, 'all');
+    const storagePrefix = makeKey(sourceFingerprint, settingsSignature, planSignature, '');
+    let record = await store.get(checkpointKey);
+    let checkpointText;
+    if (record) {
+      if (record.sourceFingerprint !== sourceFingerprint || record.settingsSignature !== settingsSignature ||
+          record.planSignature !== planSignature || record.runnerVersion !== runnerVersion ||
+          record.modelVersion !== modelVersion || record.runtimeVersion !== runtimeVersion) {
+        throw new Error('Stored run binding does not match source, model, runtime, settings, or plan');
+      }
+      checkpointText = record.checkpointText;
+      checkpoint.validateCheckpoint(checkpointText, plan.checkpointPlan, sourceFingerprint);
+    } else {
+      checkpointText = checkpoint.serializeCheckpoint(plan.checkpointPlan, sourceFingerprint, 0);
+      record = { key: checkpointKey, sourceFingerprint, settingsSignature, planSignature, runnerVersion, modelVersion, runtimeVersion, checkpointText };
+      await store.put(record);
+    }
+    let validated = checkpoint.validateCheckpoint(checkpointText, plan.checkpointPlan, sourceFingerprint);
+    const completedCount = validated.nextChunkIndex;
+    let completedSamples = 0;
+    let uniqueTimestampSamples = 0;
+    let duplicateDecodedSamples = 0;
+    let lastTimestampUs = null;
+    const timestampSourceCounts = {};
+    const detectionsSummary = { person: 0, sportsBall: 0 };
+    for (let index = 0; index < completedCount; index++) {
+      const saved = await store.get(storagePrefix + index);
+      if (!saved || saved.chunkIndex !== index || !Array.isArray(saved.observations)) {
+        throw new Error('Checkpoint claims a missing or malformed completed chunk');
+      }
+      const expected = planner.getChunk(plan, index);
+      if (saved.observations.length !== expected.samples.length) throw new Error('Stored chunk sample count mismatch');
+      completedSamples += saved.observations.length;
+      for (const observation of saved.observations) {
+        timestampSourceCounts[observation.timestampSource] = (timestampSourceCounts[observation.timestampSource] || 0) + 1;
+        if (observation.duplicateDecodedFrame) duplicateDecodedSamples++;
+        else {
+          uniqueTimestampSamples++;
+          if (Number.isSafeInteger(observation.decodedTimestampUs)) lastTimestampUs = observation.decodedTimestampUs;
+        }
+        for (const detection of observation.detections || []) {
+          if (detection.label === 'person') detectionsSummary.person++;
+          if (detection.label === 'sports ball') detectionsSummary.sportsBall++;
+        }
+      }
+    }
+    onProgress({ status: 'running', completedSamples, totalSamples: plan.totalFrames, completedChunks: completedCount, totalChunks: plan.chunkCount });
+
+    for (let chunkIndex = completedCount; chunkIndex < plan.chunkCount; chunkIndex++) {
+      throwIfAborted(signal);
+      while (isPaused()) {
+        onProgress({ status: 'paused', completedSamples, totalSamples: plan.totalFrames, completedChunks: chunkIndex, totalChunks: plan.chunkCount });
+        await waitWhilePaused();
+        throwIfAborted(signal);
+      }
+      const chunk = planner.getChunk(plan, chunkIndex);
+      const observations = [];
+      for (const sample of chunk.samples) {
+        throwIfAborted(signal);
+        while (isPaused()) {
+          onProgress({ status: 'paused', completedSamples, totalSamples: plan.totalFrames, completedChunks: chunkIndex, totalChunks: plan.chunkCount });
+          await waitWhilePaused();
+          throwIfAborted(signal);
+        }
+        const timing = await seekVideo(video, sample.timestampSeconds, { signal, timeoutMs });
+        const decodedTimestampUs = Math.round(timing.actualTime * 1000000);
+        const duplicateDecodedFrame = lastTimestampUs !== null && decodedTimestampUs <= lastTimestampUs;
+        let detections = [];
+        let dimensions = { width: Number(video.videoWidth) || 0, height: Number(video.videoHeight) || 0 };
+        if (!duplicateDecodedFrame) {
+          const frame = await captureFrame(video, canvasFactory);
+          dimensions = { width: frame.width, height: frame.height };
+          const inference = validateInference(await inferFrame(frame, {
+            sampleIndex: sample.sampleIndex, chunkIndex,
+            requestedTimestampUs: sample.timestampUs,
+            decodedTimestampUs,
+            timestampSource: timing.timestampSource,
+            coordinateSpace: 'source-video-pixels'
+          }));
+          detections = inference.detections;
+          lastTimestampUs = decodedTimestampUs;
+          uniqueTimestampSamples++;
+          for (const detection of detections) {
+            if (detection.label === 'person') detectionsSummary.person++;
+            if (detection.label === 'sports ball') detectionsSummary.sportsBall++;
+          }
+        } else {
+          duplicateDecodedSamples++;
+        }
+        timestampSourceCounts[timing.timestampSource] = (timestampSourceCounts[timing.timestampSource] || 0) + 1;
+        observations.push({
+          sampleIndex: sample.sampleIndex,
+          requestedTimestampUs: sample.timestampUs,
+          decodedTimestampUs,
+          timestampSource: timing.timestampSource,
+          duplicateDecodedFrame,
+          width: dimensions.width,
+          height: dimensions.height,
+          detections
+        });
+        completedSamples++;
+        onProgress({ status: 'running', completedSamples, totalSamples: plan.totalFrames, completedChunks: chunkIndex, totalChunks: plan.chunkCount, currentTimestampSeconds: timing.actualTime });
+      }
+      const chunkRecord = {
+        key: storagePrefix + chunkIndex,
+        sourceFingerprint,
+        settingsSignature,
+        planSignature,
+        chunkIndex,
+        observations
+      };
+      const serializedBytes = new TextEncoder().encode(JSON.stringify(chunkRecord)).length;
+      if (serializedBytes > MAX_CHUNK_RECORD_BYTES) throw new RangeError('Chunk output exceeds the local storage size bound');
+      await store.put(chunkRecord);
+      checkpointText = checkpoint.serializeCheckpoint(plan.checkpointPlan, sourceFingerprint, chunkIndex + 1);
+      record = { ...record, checkpointText, updatedAt: new Date().toISOString() };
+      await store.put(record);
+    }
+
+    const complete = completedSamples === plan.totalFrames && validated.chunkCount === plan.chunkCount;
+    const result = {
+      status: complete ? 'complete' : 'incomplete',
+      sourceFingerprint,
+      settingsSignature,
+      planSignature,
+      modelVersion,
+      runtimeVersion,
+      processedSamples: completedSamples,
+      expectedSamples: plan.totalFrames,
+      processedFrameCoverage: plan.totalFrames ? completedSamples / plan.totalFrames : 0,
+      uniqueTimestampSamples,
+      duplicateDecodedSamples,
+      timestampSourceCounts,
+      personDetections: detectionsSummary.person,
+      ballDetections: detectionsSummary.sportsBall,
+      trackletStatus: 'not_yet_integrated',
+      identityStatus: 'not_established',
+      performanceRatingStatus: 'insufficient_evidence',
+      physicalDistanceAvailable: false
+    };
+    onProgress(result);
+    return result;
+  }
+
+  const api = { openLocalStore, createIndexedDbStore, seekVideo, captureVideoFrame, runVideoAnalysis, validateInference, makeKey };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.SoccerVideoAnalysisRunner = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
