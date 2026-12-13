@@ -291,7 +291,9 @@
         result.trackletCount + ' provisional tracklets. Results and checkpoints remain in this browser.');
     } catch (error) {
       if (error && error.name === 'AbortError') {
-        setStatus('Cancelled. Fully completed chunks remain in local browser storage and can be resumed with the same file, model, runtime and settings.');
+        setStatus(modelLoading
+          ? 'Analysis cancelled. The browser model initialization cannot be interrupted and is still running; Run will be available when it finishes.'
+          : 'Cancelled. Fully completed chunks remain in local browser storage and can be resumed with the same file, model, runtime and settings.');
       } else {
         setStatus('Sequential analysis stopped: ' + (error?.message || error), true);
       }
