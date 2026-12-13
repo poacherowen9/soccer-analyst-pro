@@ -43,14 +43,14 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
             root = Path(directory)
             info = root / "seqinfo.ini"
             info.write_text(
-                "[Sequence]\\nframeRate=25\\nseqLength=50\\nimWidth=3840\\nimHeight=1906\\n",
+                "[Sequence]\nframeRate=25\nseqLength=50\nimWidth=3840\nimHeight=1906\n",
                 encoding="utf-8",
             )
             gt = root / "117092.txt"
             gt.write_text(
-                "0,1,964.05,746.08,21.52,34.87,-1,-1,-1,-1\\n"
-                "25,1,1000,700,30,40,-1,-1,-1,-1\\n"
-                "26,2,100,100,20,30,-1,-1,-1,-1\\n",
+                "0,1,964.05,746.08,21.52,34.87,-1,-1,-1,-1\n"
+                "25,1,1000,700,30,40,-1,-1,-1,-1\n"
+                "26,2,100,100,20,30,-1,-1,-1,-1\n",
                 encoding="utf-8",
             )
             result = convert(gt, info, start_frame=0, end_frame=25, stride=25)
