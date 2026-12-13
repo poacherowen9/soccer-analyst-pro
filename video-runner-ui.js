@@ -166,6 +166,8 @@
       ['Accepted camera-shift estimates', (camera.accepted ?? 0) + ' / ' + (camera.attempted ?? 0)],
       ['Ambiguous ball associations', ball.ambiguousDetections ?? 'Not recorded'],
       ['Unassigned ball detections', ball.unassignedDetections ?? 'Not recorded'],
+      ['Source content fingerprint (SHA-256)', /^[a-f0-9]{64}$/.test(result.sourceFingerprint || '') ? result.sourceFingerprint : 'Not available'],
+      ['Processing settings signature (SHA-256)', /^[a-f0-9]{64}$/.test(result.settingsSignature || '') ? result.settingsSignature : 'Not available'],
       ['Model', result.modelVersion || 'Not recorded'],
       ['Runtime', result.runtimeVersion || 'Not recorded']
     ];
