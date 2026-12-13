@@ -28,7 +28,7 @@ def image_id_to_frame_index(image_id):
 
 
 def pitch_to_app_coordinates(x_pitch, y_pitch):
-    """Map centre-origin GSR metres (105m x 68m) to portrait pitch x/y in 0..100."""
+    """Map centre-origin GSR metres (105m x 68m) to normalized portrait pitch x/y in 0..1."""
     x_pitch, y_pitch = float(x_pitch), float(y_pitch)
     if not math.isfinite(x_pitch) or not math.isfinite(y_pitch):
         raise ValueError("pitch coordinates must be finite")
