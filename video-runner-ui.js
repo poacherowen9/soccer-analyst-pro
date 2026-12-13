@@ -420,6 +420,40 @@
     downloadFormationReportButton.disabled = true;
     analyzeFormationButton.disabled = !formationPrepared || !window.splPitchCalibration;
   }
+  function refreshFormationReadiness() {
+    const panel = byId('fullMatchFormationReadiness');
+    if (!panel || !formationPrepared) return;
+    const tracks = (lastResult?.tracklets || []).filter(track => track.observations > 0);
+    const teams = window.splTrackletTeams || {};
+    const assigned = tracks.filter(track => teams[track.id] === 'ours' || teams[track.id] === 'opp').length;
+    const calibrationReady = !!window.splPitchCalibration;
+    const checks = [
+      { label: 'Sampled frames', detail: tracks.length ? window.splSampledFrames.length + ' frames available' : 'No usable person tracklets', ready: window.splSampledFrames.length >= 2 },
+      { label: 'Team labels', detail: assigned + ' of ' + tracks.length + ' person tracklets assigned to a team', ready: tracks.length > 0 && assigned > 0 },
+      { label: 'Pitch calibration', detail: calibrationReady ? 'Four-corner calibration saved' : 'Save four visible pitch corners', ready: calibrationReady }
+    ];
+    panel.replaceChildren();
+    const heading = document.createElement('h4');
+    heading.className = 'title';
+    heading.textContent = 'Formation review readiness';
+    panel.appendChild(heading);
+    const list = document.createElement('ul');
+    list.style.cssText = 'margin:6px 0 0;padding-left:20px';
+    checks.forEach(check => {
+      const item = document.createElement('li');
+      item.textContent = (check.ready ? 'Ready: ' : 'Needed: ') + check.label + ' · ' + check.detail;
+      item.style.color = check.ready ? 'var(--success, #18794e)' : 'var(--muted, #64748b)';
+      list.appendChild(item);
+    });
+    panel.appendChild(list);
+    const note = document.createElement('p');
+    note.className = 'hint';
+    note.textContent = checks.every(check => check.ready)
+      ? 'Prerequisites are present. Review the team labels and pitch corners before running the sample-based formation analysis.'
+      : 'Complete the items above. Team labels are coach-entered and the formation output remains a sample-based geometric review, not an automatic tactical verdict.';
+    panel.appendChild(note);
+    analyzeFormationButton.disabled = !checks.every(check => check.ready);
+  }
   function renderFormationAssignments() {
     formationAssignments.replaceChildren();
     const tracks = (lastResult?.tracklets || []).filter(track => track.observations > 0);
@@ -467,6 +501,7 @@
           delete window.splTrackletTeams[track.id];
           delete window.splTrackletTeamSources[track.id];
         }
+        refreshFormationReadiness();
         saveFormationAssignments().then(() => {
           formationStatus.textContent = 'Team assignment saved locally for ' + track.id + '.';
         }).catch(error => setFormationStatus('Could not save team assignment: ' + (error?.message || error), true));
@@ -487,11 +522,16 @@
       list.appendChild(row);
     });
     formationAssignments.appendChild(list);
+    const readiness = document.createElement('div');
+    readiness.id = 'fullMatchFormationReadiness';
+    readiness.style.cssText = 'margin-top:14px;padding-top:10px;border-top:1px solid var(--line)';
+    formationAssignments.appendChild(readiness);
     if (tracks.length > 500) {
       const more = document.createElement('p'); more.className = 'hint';
       more.textContent = 'Showing first 500 of ' + tracks.length + ' tracklets. Only assigned tracklets are included in formation calculations.';
       formationAssignments.appendChild(more);
     }
+    refreshFormationReadiness();
   }
   function setFormationStatus(message, error = false) {
     formationStatus.textContent = message;
@@ -835,10 +875,12 @@
     lastFormationAnalysis = null;
     window.splFullMatchFormationAnalysis = null;
     downloadFormationReportButton.disabled = true;
-    if (window.splPitchCalibration) setFormationStatus('Pitch calibration saved. Assign the teams/roles, then run calibrated formation analysis.');
+    refreshFormationReadiness();
+    if (window.splPitchCalibration) setFormationStatus('Pitch calibration saved. Review the readiness checklist, then run calibrated formation analysis.');
   });
   byId('clearPitchCalibration')?.addEventListener('click', () => {
     analyzeFormationButton.disabled = true;
+    refreshFormationReadiness();
     lastFormationAnalysis = null;
     window.splFullMatchFormationAnalysis = null;
     downloadFormationReportButton.disabled = true;
