@@ -79,3 +79,22 @@ The report includes person/ball precision and recall, IDF1, ID switches, fragmen
 SoccerTrack v2 uses fixed panoramic full-pitch footage. It is suitable for measuring detection and identity continuity in that camera setup. It does not establish performance on broadcast footage with zooms, pans, replays or cuts. We will need a separate broadcast benchmark before making those claims.
 
 Ground truth is for evaluation only. Do not feed annotation boxes or IDs into the detector/tracker. Keep the benchmark split and model settings in the manifest, and report failures rather than silently dropping difficult frames.
+
+
+## One-click M1 preparation in Google Colab
+
+A ready-to-run notebook is available at
+[`notebooks/soccertrack_v2_m1_colab.ipynb`](../notebooks/soccertrack_v2_m1_colab.ipynb).
+To open it in Google Colab, use:
+
+`https://colab.research.google.com/github/poacherowen9/soccer-analyst-pro/blob/main/notebooks/soccertrack_v2_m1_colab.ipynb`
+
+1. Open the notebook and choose **Runtime → Run all**.
+2. When the Hugging Face login prompt appears, authorize with your own account in the notebook's private prompt. Never paste a token into chat, a notebook cell, or this repository.
+3. The notebook lists the M1 annotation and paired MOT clip candidates before downloading. It deliberately stops if it cannot identify a clip under `mot/clips/`; it will not substitute an unpaired panorama video.
+4. It downloads only the selected M1 annotation and short paired clip, creates `seqinfo.ini` from the video's measured frame rate and dimensions, and checks that the annotation frame range fits the clip.
+5. It prepares a 10-second sample and matching ground-truth JSON, then prints file hashes and a preparation summary.
+
+The notebook uses the temporary Colab runtime. It does not commit, upload, or publish the gated footage, annotation, or access token. Colab runtime storage is temporary, and the benchmark sample is not automatically run through the live site's detector. A subsequent evaluation step must run the same detector against the prepared frames and compare its outputs with the reference JSON before reporting accuracy.
+
+M1 is a training match. Keep M7 and M9 held out for final evaluation; do not tune detector thresholds against the held-out test split.
