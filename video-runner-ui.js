@@ -1,0 +1,216 @@
+'use strict';
+
+(function () {
+  const byId = id => document.getElementById(id);
+  const fileInput = byId('file');
+  const video = byId('vid');
+  const runButton = byId('runFullMatchRunner');
+  const pauseButton = byId('pauseFullMatchRunner');
+  const cancelButton = byId('cancelFullMatchRunner');
+  const status = byId('fullMatchRunnerStatus');
+  const results = byId('fullMatchRunnerResults');
+  if (!fileInput || !video || !runButton || !pauseButton || !cancelButton || !status || !results) return;
+
+  let controller = null;
+  let paused = false;
+  let pauseResolvers = [];
+  let active = false;
+  let lastResult = null;
+
+  function setStatus(message, error = false) {
+    status.textContent = message;
+    status.style.color = error ? 'var(--danger, #b42318)' : '';
+  }
+  function localSourceReady() {
+    const file = fileInput.files && fileInput.files[0];
+    return !!file && typeof video.currentSrc === 'string' &&
+      video.currentSrc.startsWith('blob:') && Number.isFinite(video.duration) &&
+      video.duration > 0 && video.readyState >= 2;
+  }
+  function refreshAvailability() {
+    runButton.disabled = active || !localSourceReady();
+    if (!active && !fileInput.files?.length) {
+      setStatus('Choose a local video file first. Embedded and remote video links are not supported by this sequential runner.');
+    } else if (!active && fileInput.files?.length && !localSourceReady()) {
+      setStatus('Waiting for the local video to finish loading and decode its first frame.');
+    } else if (!active && localSourceReady()) {
+      setStatus('Local video ready. Choose a sample interval and run the sequential analysis.');
+    }
+  }
+  function resumePausedWork() {
+    paused = false;
+    pauseButton.textContent = 'Pause';
+    const waiting = pauseResolvers.splice(0);
+    waiting.forEach(resolve => resolve());
+  }
+  function waitWhilePaused() {
+    if (!paused) return Promise.resolve();
+    return new Promise(resolve => pauseResolvers.push(resolve));
+  }
+  function downloadSummary(result) {
+    const payload = {
+      format: 'soccer-performance-lab-sequential-video-summary',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      scope: 'Sampled generic person/sports-ball detections and provisional anonymous screen-space tracklets. No roster identity, events, possession, formations or physical metrics are inferred.',
+      result
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'sequential-video-analysis-summary.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+  function renderResult(result) {
+    results.replaceChildren();
+    const rows = [
+      ['Processed samples', result.processedSamples + ' / ' + result.expectedSamples],
+      ['Inference coverage', Math.round(result.inferenceCoverage * 100) + '%'],
+      ['Unique decoded timestamps', result.uniqueTimestampSamples],
+      ['Duplicate frames skipped', result.duplicateDecodedSamples],
+      ['Timestamp-rejected samples', result.timestampRejectedSamples],
+      ['Person detections', result.personDetections],
+      ['Sports-ball detections', result.ballDetections],
+      ['Anonymous tracklets', result.trackletCount],
+      ['Tracklet evidence', 'Provisional screen-space only'],
+      ['Roster identity', 'Not established'],
+      ['Physical distance / speed', 'Not available']
+    ];
+    const table = document.createElement('table');
+    table.className = 'data-table';
+    rows.forEach(([label, value]) => {
+      const row = document.createElement('tr');
+      const heading = document.createElement('th');
+      const cell = document.createElement('td');
+      heading.textContent = label;
+      cell.textContent = String(value);
+      row.append(heading, cell);
+      table.appendChild(row);
+    });
+    results.appendChild(table);
+    const note = document.createElement('p');
+    note.className = 'hint';
+    note.textContent = 'This is a sampled review aid, not a complete match report. Generic COCO detections can miss distant or occluded players and balls. Tracklet IDs are provisional and must not be treated as player identities. No passes, shots, tackles, possession phases or formations are automatically verified.';
+    results.appendChild(note);
+    const exportButton = document.createElement('button');
+    exportButton.type = 'button';
+    exportButton.className = 'btn';
+    exportButton.textContent = 'Download summary JSON';
+    exportButton.addEventListener('click', () => downloadSummary(result));
+    results.appendChild(exportButton);
+  }
+
+  async function run() {
+    if (active) return;
+    if (!localSourceReady()) {
+      setStatus('Select a local video file and wait until it is ready before running analysis.', true);
+      return;
+    }
+    const file = fileInput.files[0];
+    const intervalSeconds = Number(byId('runnerSampleInterval').value);
+    const chunkSeconds = Number(byId('runnerChunkSeconds').value);
+    if (![1, 2, 4, 10].includes(intervalSeconds) || ![15, 30, 60].includes(chunkSeconds)) {
+      setStatus('Choose a supported sample interval and chunk size.', true);
+      return;
+    }
+
+    active = true;
+    paused = false;
+    controller = new AbortController();
+    pauseResolvers = [];
+    runButton.disabled = true;
+    pauseButton.disabled = false;
+    cancelButton.disabled = false;
+    pauseButton.textContent = 'Pause';
+    results.replaceChildren();
+    video.pause();
+
+    let store = null;
+    try {
+      if (!window.SoccerVideoAnalysisRunner || !window.SoccerVideoSamplePlanner) {
+        throw new Error('The sequential video processing modules did not load.');
+      }
+      if (!window.splDetectionPipeline) {
+        setStatus('Loading the pinned free RF-DETR Nano model/runtime in this browser. User footage remains local…');
+        const loadModel = window.loadDetectionModel;
+        if (typeof loadModel !== 'function') throw new Error('The existing on-device detector loader is unavailable.');
+        await loadModel();
+      }
+      const pipe = window.splDetectionPipeline;
+      const normalize = window.normalizeFootballDetection;
+      if (typeof pipe !== 'function' || typeof normalize !== 'function') {
+        throw new Error('The on-device detector is not ready. Load the free detector and retry.');
+      }
+      const plan = window.SoccerVideoSamplePlanner.createPlan({
+        durationSeconds: video.duration,
+        targetFps: 1 / intervalSeconds,
+        chunkSeconds
+      });
+      store = await window.SoccerVideoAnalysisRunner.openLocalStore();
+      const result = await window.SoccerVideoAnalysisRunner.runVideoAnalysis({
+        video,
+        file,
+        plan,
+        store,
+        signal: controller.signal,
+        modelVersion: 'onnx-community/rfdetr_nano-ONNX@eae21cee0687a91bcf9fa071605c48d7705d2d91',
+        runtimeVersion: '@huggingface/transformers@3.8.1/' + (window.splDetectionDevice || 'wasm'),
+        runnerVersion: 2,
+        inferenceSettings: { threshold: 0.1, percentage: true, device: window.splDetectionDevice || 'wasm' },
+        trackingOptions: { maxGapSeconds: 4.05, minConfidence: 0.3, ambiguityMargin: 0.08 },
+        onProgress(progress) {
+          if (progress.status === 'paused') {
+            setStatus('Paused after ' + progress.completedSamples + ' of ' + progress.totalSamples + ' samples. Resume to continue.');
+          } else if (progress.status === 'running') {
+            const current = progress.currentTimestampSeconds === undefined ? '' :
+              ' • at ' + Math.floor(progress.currentTimestampSeconds / 60) + ':' + String(Math.floor(progress.currentTimestampSeconds % 60)).padStart(2, '0');
+            setStatus('Processing ' + progress.completedSamples + ' / ' + progress.totalSamples +
+              ' samples • ' + progress.completedChunks + ' / ' + progress.totalChunks + ' chunks' + current);
+          }
+        },
+        isPaused: () => paused,
+        waitWhilePaused
+      });
+      lastResult = result;
+      renderResult(result);
+      setStatus('Sequential analysis complete. ' + result.processedSamples + ' samples processed; ' +
+        result.trackletCount + ' provisional tracklets. Results and checkpoints remain in this browser.');
+    } catch (error) {
+      if (error && error.name === 'AbortError') {
+        setStatus('Cancelled. Fully completed chunks remain in local browser storage and can be resumed with the same file, model, runtime and settings.');
+      } else {
+        setStatus('Sequential analysis stopped: ' + (error?.message || error), true);
+      }
+    } finally {
+      if (store) store.close();
+      resumePausedWork();
+      active = false;
+      controller = null;
+      pauseButton.disabled = true;
+      cancelButton.disabled = true;
+      runButton.disabled = !localSourceReady();
+    }
+  }
+
+  runButton.addEventListener('click', run);
+  pauseButton.addEventListener('click', () => {
+    if (!active) return;
+    if (paused) resumePausedWork();
+    else {
+      paused = true;
+      pauseButton.textContent = 'Resume';
+      setStatus('Pause requested. The current inference/sample will finish before the runner pauses.');
+    }
+  });
+  cancelButton.addEventListener('click', () => {
+    if (!controller) return;
+    controller.abort();
+    resumePausedWork();
+  });
+  fileInput.addEventListener('change', refreshAvailability);
+  video.addEventListener('loadedmetadata', refreshAvailability);
+  video.addEventListener('loadeddata', refreshAvailability);
+  refreshAvailability();
+})();
