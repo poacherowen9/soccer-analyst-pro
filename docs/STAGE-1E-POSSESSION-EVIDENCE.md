@@ -6,7 +6,7 @@ Keep possession-phase labels in the calibrated full-match formation report trace
 
 ## Formation review readiness
 
-The full-match coach-assisted workflow displays a preflight checklist before enabling formation analysis. It reports whether at least two sampled frames are available, whether person tracklets have coach-entered assignments to either team, and whether a four-corner pitch calibration has been saved. The checklist updates when team labels or pitch calibration change. It is a workflow gate, not a tactical-quality score: passing it does not establish complete tracking, correct player identity, or reliable formation inference.
+The full-match coach-assisted workflow displays a preflight checklist before enabling formation analysis. It reports whether at least two sampled frames are available, whether person tracklets have coach-entered assignments to either team, whether each team has a coach-labelled goalkeeper, and whether a four-corner pitch calibration has been saved. The checklist updates when team labels or pitch calibration change. It is a workflow gate, not a tactical-quality score: passing it does not establish complete tracking, correct player identity, or reliable formation inference. The analyzer still requires exactly 11 calibrated player positions and an identifiable goalkeeper for each team in a frame before it can produce a valid 11-player shape.
 
 ## Evidence states
 
