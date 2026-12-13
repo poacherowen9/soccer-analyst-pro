@@ -245,6 +245,62 @@
     });
     return { detections };
   }
+  async function exportRunData(store, result, plan, options = {}) {
+    const { checkpoint, planner } = dependencies();
+    const signal = options.signal;
+    if (!store || typeof store.get !== 'function') throw new TypeError('A local analysis store is required');
+    if (!result || result.status !== 'complete' || typeof result.sourceFingerprint !== 'string' ||
+        typeof result.settingsSignature !== 'string' || typeof result.planSignature !== 'string') {
+      throw new TypeError('Only a completed, bound analysis run can be exported');
+    }
+    planner.assertPlan(plan);
+    if (checkpoint.planSignature(plan.checkpointPlan) !== result.planSignature) {
+      throw new Error('Export plan does not match the completed analysis run');
+    }
+    const storagePrefix = makeKey(result.sourceFingerprint, result.settingsSignature, result.planSignature, '');
+    const metadata = {
+      sourceFingerprint: result.sourceFingerprint,
+      settingsSignature: result.settingsSignature,
+      planSignature: result.planSignature,
+      modelVersion: result.modelVersion,
+      runtimeVersion: result.runtimeVersion,
+      processedSamples: result.processedSamples,
+      expectedSamples: result.expectedSamples,
+      sampleIntervalSeconds: result.sampleIntervalSeconds,
+      sampleStartSeconds: result.sampleStartSeconds,
+      sampleEndSeconds: result.sampleEndSeconds,
+      inferenceCoverage: result.inferenceCoverage,
+      timestampToleranceUs: result.timestampToleranceUs,
+      timestampSourceCounts: result.timestampSourceCounts,
+      trackingStats: result.trackingStats,
+      tracklets: result.tracklets
+    };
+    const parts = ['{"format":"soccer-performance-lab-sampled-video-analysis","version":1,"metadata":', JSON.stringify(metadata), ',"observations":['];
+    let bytes = new TextEncoder().encode(parts.join('')).length;
+    let first = true;
+    for (let chunkIndex = 0; chunkIndex < plan.chunkCount; chunkIndex++) {
+      throwIfAborted(signal);
+      const saved = await store.get(storagePrefix + chunkIndex);
+      throwIfAborted(signal);
+      if (!saved || saved.chunkIndex !== chunkIndex || saved.sourceFingerprint !== result.sourceFingerprint ||
+          saved.settingsSignature !== result.settingsSignature || saved.planSignature !== result.planSignature ||
+          !Array.isArray(saved.observations)) throw new Error('A completed export chunk is missing or mismatched');
+      const { integrityDigest, ...savedBody } = saved;
+      const digest = await sha256Text(stable(savedBody), root.crypto);
+      if (!integrityDigest || digest !== integrityDigest) throw new Error('A completed export chunk failed its integrity check');
+      for (const observation of saved.observations) {
+        const serialized = JSON.stringify(observation);
+        const part = (first ? '' : ',') + serialized;
+        bytes += new TextEncoder().encode(part).length;
+        if (bytes > 64 * 1024 * 1024) throw new RangeError('Detailed export exceeds the 64 MiB browser export limit');
+        parts.push(part);
+        first = false;
+      }
+    }
+    parts.push(']}');
+    return new Blob(parts, { type: 'application/json' });
+  }
+
   async function runVideoAnalysis(options) {
     const { fingerprint, checkpoint, planner, tracking } = dependencies();
     if (!options || typeof options !== 'object') throw new TypeError('Runner options are required');
@@ -538,7 +594,7 @@
     return result;
   }
 
-  const api = { openLocalStore, clearLocalStore, createIndexedDbStore, seekVideo, captureVideoFrame, runVideoAnalysis, validateInference, makeKey };
+  const api = { openLocalStore, clearLocalStore, createIndexedDbStore, seekVideo, captureVideoFrame, runVideoAnalysis, exportRunData, validateInference, makeKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SoccerVideoAnalysisRunner = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
