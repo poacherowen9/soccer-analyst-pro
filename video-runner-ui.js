@@ -221,10 +221,19 @@
       '</td><td>' + (shape.largestStableGapSeconds !== null && shape.largestStableGapSeconds !== undefined && Number.isFinite(Number(shape.largestStableGapSeconds)) ? Number(shape.largestStableGapSeconds).toFixed(2) + 's' : 'Not established') +
       '</td></tr>').join('');
     const phaseComparisonRows = (formation?.phaseComparison?.teams || []).map(team => {
-      const phaseCell = phase => (phase.dominantFormation
-        ? escapeReportText(phase.dominantFormation) + ' (' + phase.sampleCount + ' samples, ' +
-          (Number(phase.dominantShare) * 100).toFixed(1) + '%, ' + escapeReportText(phase.confidence) + ')'
-        : 'Not established (' + Number(phase.sampleCount || 0) + ' samples)');
+      const phaseCell = phase => {
+        const graded = Number(phase.confidenceCounts?.High || 0) +
+          Number(phase.confidenceCounts?.Moderate || 0) + Number(phase.confidenceCounts?.Low || 0);
+        const confidenceCoverage = Number.isFinite(Number(phase.confidenceCoverage))
+          ? (Number(phase.confidenceCoverage) * 100).toFixed(1) + '% confidence-labelled'
+          : 'confidence coverage unavailable';
+        const evidence = Number(phase.sampleCount || 0) + ' samples, ' + graded + ' confidence-labelled, ' +
+          Number(phase.ungradedSamples || 0) + ' ungraded';
+        return (phase.dominantFormation
+          ? escapeReportText(phase.dominantFormation) + ' (' + evidence + ', ' +
+            (Number(phase.dominantShare) * 100).toFixed(1) + '% dominant share, ' + escapeReportText(phase.confidence) + ')'
+          : 'Not established (' + evidence + ')') + ' • ' + confidenceCoverage;
+      };
       const comparisonLabel = team.comparison === 'different_dominant_shapes' ? 'Different dominant shapes'
         : team.comparison === 'same_dominant_shape' ? 'Same dominant shape' : 'Insufficient samples';
       return '<tr><td>' + escapeReportText(team.teamLabel || team.team) +
