@@ -123,7 +123,7 @@
           cues
         };
       });
-      return { team, phases };
+      return { team, teamLabel: team === 'ours' ? 'Our team' : 'Opponent', phases };
     });
     return {
       minPlayers, minSamples, consistency,
