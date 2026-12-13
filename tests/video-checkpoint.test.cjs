@@ -1,6 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
 const checkpoint = require('../video-checkpoint.js');
 const plan = { totalFrames: 11, frameDurationUs: 40000, framesPerChunk: 4 };
 const fingerprint = 'a'.repeat(64);
@@ -70,4 +72,8 @@ assert.throws(() => checkpoint.serializeCheckpoint(plan, 'https://example.test/v
 assert.throws(() => checkpoint.serializeCheckpoint(plan, fingerprint, 4), /count/);
 const largestPlan = { totalFrames: checkpoint.MAX_CHUNKS, framesPerChunk: 1, frameDurationUs: 1 };
 assert.equal(checkpoint.validateCheckpoint(checkpoint.serializeCheckpoint(largestPlan, fingerprint, checkpoint.MAX_CHUNKS), largestPlan, fingerprint).allChunksClaimedComplete, true);
+const browserContext = vm.createContext({ TextEncoder });
+vm.runInContext('Object.hasOwn = undefined', browserContext);
+vm.runInContext(fs.readFileSync(require.resolve('../video-checkpoint.js'), 'utf8'), browserContext);
+assert.equal(vm.runInContext("SoccerVideoCheckpoint.planSignature({totalFrames:1, frameDurationUs:1, framesPerChunk:1})", browserContext), '{"totalFrames":1,"frameDurationUs":1,"framesPerChunk":1}');
 console.log('Checkpoint validation tests passed.');

@@ -11,7 +11,7 @@
     if (!value || typeof value !== 'object' || Array.isArray(value) ||
         Object.getPrototypeOf(value) !== Object.prototype ||
         Object.keys(value).length !== keys.length ||
-        keys.some(key => !Object.hasOwn(value, key))) {
+        keys.some(key => !Object.prototype.hasOwnProperty.call(value, key))) {
       throw new TypeError('Invalid ' + name + ' shape');
     }
   }
