@@ -26,27 +26,30 @@ def diagnose(reference, prediction, iou_threshold=0.5):
         raise ValueError("reference and export must have exactly the same ordered sampled timestamps")
 
     stats = {}
-    for frame_index, (expected_frame, observed_frame) in enumerate(zip(truth, frames)):
+    for expected_frame, observed_frame in zip(truth, frames):
         expected = [obj for obj in expected_frame["objects"] if obj["label"] == "person"]
         observed = [obj for obj in observed_frame["objects"] if obj["label"] == "person"]
+        expected_ids = {obj["id"] for obj in expected}
         for obj in expected:
             stats.setdefault(obj["id"], {
                 "reference_observations": 0, "matched_detections": 0,
                 "matched_with_tracklet_id": 0, "tracklet_ids": {},
                 "identity_switches": 0, "fragmentations": 0,
-                "_last_tracklet": None, "_has_matched": False, "_missed_after_match": False,
+                "_previous_tracklet": None, "_seen": False, "_interrupted": False,
             })
             stats[obj["id"]]["reference_observations"] += 1
 
+        # A failed inference frame breaks continuity, matching the main evaluator.
         if observed_frame["failed"]:
-            for obj in expected:
-                item = stats[obj["id"]]
-                if item["_has_matched"]:
-                    item["_missed_after_match"] = True
+            for item in stats.values():
+                item["_previous_tracklet"] = None
+                item["_seen"] = False
+                item["_interrupted"] = False
             continue
 
         matches = match_boxes(expected, observed, iou_threshold)
         matched_ids = set()
+        matched_tracklets = {}
         for expected_index, observed_index in matches:
             player_id = expected[expected_index]["id"]
             detection = observed[observed_index]
@@ -55,23 +58,30 @@ def diagnose(reference, prediction, iou_threshold=0.5):
             matched_ids.add(player_id)
             tracklet = detection["id"]
             if tracklet is None:
-                item["_missed_after_match"] = item["_missed_after_match"] or item["_has_matched"]
                 continue
             item["matched_with_tracklet_id"] += 1
             item["tracklet_ids"][tracklet] = item["tracklet_ids"].get(tracklet, 0) + 1
-            if item["_last_tracklet"] is not None and item["_last_tracklet"] != tracklet:
+            if item["_previous_tracklet"] is not None and item["_previous_tracklet"] != tracklet:
                 item["identity_switches"] += 1
-            if item["_missed_after_match"]:
+            if item["_interrupted"]:
                 item["fragmentations"] += 1
-            item["_last_tracklet"] = tracklet
-            item["_has_matched"] = True
-            item["_missed_after_match"] = False
+            matched_tracklets[player_id] = tracklet
 
-        expected_ids = {obj["id"] for obj in expected}
-        for player_id in expected_ids - matched_ids:
-            item = stats[player_id]
-            if item["_has_matched"]:
-                item["_missed_after_match"] = True
+        # Switches require matches in adjacent successful frames. A missed visible
+        # observation can create a fragmentation, but not an identity switch.
+        for player_id, item in stats.items():
+            if player_id not in expected_ids:
+                item["_previous_tracklet"] = None
+                item["_seen"] = False
+                item["_interrupted"] = False
+            elif player_id in matched_tracklets:
+                item["_previous_tracklet"] = matched_tracklets[player_id]
+                item["_seen"] = True
+                item["_interrupted"] = False
+            else:
+                if item["_seen"]:
+                    item["_interrupted"] = True
+                item["_previous_tracklet"] = None
 
     players = []
     for player_id, item in sorted(stats.items()):
@@ -94,7 +104,6 @@ def diagnose(reference, prediction, iou_threshold=0.5):
         "players": players,
         "interpretation": "Reference player IDs come from annotations. Metrics diagnose tracker consistency; they do not prove real-world identity.",
     }
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
