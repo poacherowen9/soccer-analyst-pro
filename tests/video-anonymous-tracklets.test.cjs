@@ -37,7 +37,7 @@ const restored = tracker.restoreState(JSON.parse(JSON.stringify(state)));
 result = tracker.updateState(restored, {
   timestampSeconds: 4,
   detections: [{ label: 'person', score: 0.9, box: box(0.8) }]
-});
+}, { maxGapSeconds: 2.5 });
 state = result.state;
 assert.equal(result.expiredTrackletCount, 1);
 assert.equal(result.detections[0].trackletId, 'T2', 'long gaps must not imply identity continuity');
