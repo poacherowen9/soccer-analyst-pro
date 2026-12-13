@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { webcrypto } = require('node:crypto');
-globalThis.crypto = webcrypto;
+assert.ok(globalThis.crypto?.subtle, 'Node runtime must expose Web Crypto');
 const planner = require('../video-sample-planner.js');
 const runner = require('../video-analysis-runner.js');
 
