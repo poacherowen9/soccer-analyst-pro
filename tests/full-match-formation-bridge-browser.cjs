@@ -66,6 +66,38 @@ const { chromium } = require('playwright');
     });
     await page.goto('http://127.0.0.1:4175/index.html');
     await page.evaluate(() => {
+      const classify = window.splApplyPossessionPhaseConfidence;
+      if (typeof classify !== 'function') throw new Error('Possession phase classifier is not exposed for tests');
+      const frames = [
+        { timestamp: 0, possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours' },
+        { timestamp: 5, possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours' },
+        { timestamp: 10, possessionSource: 'ball-proximity-estimate', possessionTeam: 'opp' },
+        { timestamp: 16, possessionSource: 'ball-proximity-estimate', possessionTeam: 'opp' },
+        { timestamp: 30, possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours' },
+        { timestamp: 41, possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours' },
+        { timestamp: 46, possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours' },
+        { timestamp: 51, possessionSource: 'explicit', possessionTeam: 'opp' },
+        { timestamp: 56, possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours' },
+        { timestamp: 61, possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours' },
+        { timestamp: 66, possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours', possessionEstimateStatus: 'contested-near-ball' }
+      ];
+      classify(frames);
+      window.__possessionPhaseTest = frames.map(frame => ({
+        status: frame.possessionPhaseStatus,
+        team: frame.possessionPhaseTeam || ''
+      }));
+    });
+    const phaseCases = await page.evaluate(() => window.__possessionPhaseTest);
+    assert.deepEqual(phaseCases.map(x => x.status), [
+      'repeated-proximity-estimate', 'repeated-proximity-estimate',
+      'repeated-proximity-estimate', 'repeated-proximity-estimate',
+      'single-sample-estimate', 'single-sample-estimate', 'single-sample-estimate',
+      'explicit', 'repeated-proximity-estimate', 'repeated-proximity-estimate', 'contested'
+    ], 'only consecutive same-team samples within the time window should form a proximity phase');
+    assert.deepEqual(phaseCases.map(x => x.team), [
+      'ours', 'ours', 'opp', 'opp', '', '', '', 'opp', 'ours', 'ours', ''
+    ]);
+    await page.evaluate(() => {
       const camera = window.SoccerVideoCameraMotion;
       camera.estimateShift = () => ({ format: camera.FORMAT, version: camera.VERSION, attempted: true, accepted: true, dx: 0.01, dy: 0, confidence: 0.95, cost: 0.1, reason: 'synthetic-test-shift' });
     });
