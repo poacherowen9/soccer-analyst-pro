@@ -50,7 +50,7 @@ def annotation_to_tracking_row(annotation, categories, fps=25.0, stride_frames=5
     if frame_index % stride_frames:
         return None
     timestamp = frame_index / fps
-    if timestamp > max_seconds:
+    if timestamp >= max_seconds:
         return None
 
     bbox = annotation.get("bbox_pitch") or {}
@@ -103,8 +103,16 @@ def annotation_to_tracking_row(annotation, categories, fps=25.0, stride_frames=5
     }
 
 
+def _is_legacy_array(path):
+    with Path(path).open("rb") as source:
+        first = source.read(1)
+    return first == b"["
+
+
 def load_category_map(path):
-    """Read the small categories array without loading the multi-GB annotations."""
+    """Read categories without loading the multi-GB annotations."""
+    if _is_legacy_array(path):
+        return {}
     try:
         import ijson
     except ImportError as error:
@@ -121,8 +129,9 @@ def iter_annotations(path):
         import ijson
     except ImportError as error:
         raise RuntimeError("Install the free 'ijson' package first: pip install ijson") from error
+    prefix = "item" if _is_legacy_array(path) else "annotations.item"
     with Path(path).open("rb") as source:
-        yield from ijson.items(source, "annotations.item")
+        yield from ijson.items(source, prefix)
 
 
 def export_gsr_csv(input_path, output_path, fps=25.0, stride_frames=5,
