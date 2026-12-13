@@ -280,7 +280,7 @@ The earlier Colab benchmark incorrectly requested match **117093** for MOT evalu
 
 The official `baselines/mot/config.yaml` defines the held-out MOT sequences as `128057_1st`, `128057_2nd`, `132831_1st`, and `132831_2nd`. The Colab notebook now uses match `128057` only, downloads raw calibration inputs + MOT assets, trims the first half using `padding_info.csv`, regenerates the official fisheye remap, and initially evaluates a 30-second first-half sample. Match `132831` is deliberately excluded because the maintainers document transposed keypoints and calibration/ground-truth contamination that still requires validation. The downloader now recognizes the actual per-half folder names (`mot/128057_1st`, `mot/128057_2nd`, etc.). This also avoids downloading the much larger GSR/BAS assets when they are not needed for image-space MOT scoring.
 
-This corrects the source-selection error; it does **not** mean the Google Drive mirror has been verified to contain either test match. If both candidates are absent from the public mirror, stop and report that source limitation rather than falling back to GSR `bbox_image` as MOT ground truth or requesting the user's acceptance of an NDA. The official SoccerTrack v2 page identifies Google Drive as a mirror that may lag the canonical gated Hugging Face source. The user has explicitly declined NDA access, so the workflow must stay on public no-NDA sources.
+This corrects the source-selection error; it does **not** mean the Google Drive mirror has been verified to contain either test match. If match 128057's raw calibration inputs or MOT annotations are absent from the public mirror, stop and report that source limitation rather than falling back to GSR `bbox_image` as MOT ground truth or requesting the user's acceptance of an NDA. The official SoccerTrack v2 page identifies Google Drive as a mirror that may lag the canonical gated Hugging Face source. The user has explicitly declined NDA access, so the workflow must stay on public no-NDA sources.
 
 Official references:
 - https://github.com/AtomScott/SoccerTrack-v2/blob/main/baselines/mot/config.yaml
@@ -320,3 +320,23 @@ Sources:
 ## Video decoding performance
 
 Both local inference runners now use a shared sequential frame reader. For regularly sampled frames (such as 5 fps from 25 fps footage), it decodes and discards intervening frames rather than issuing a random seek for every sample. It seeks only when a requested source frame moves backward. This reduces repeated decoder repositioning and makes longer match evaluation more practical without changing the sampled frames or inference results. Unit tests cover forward decoding, backward seeks, end-of-video handling, and invalid indexes.
+
+
+## MOT image-space calibration alignment
+
+The official `baselines/mot/config.yaml` explicitly requires the **calibrated (undistorted) panorama** for MOT inference. Raw fisheye MP4 frames are not in the same coordinate space as the released MOT ground-truth boxes. Scoring raw-frame detections against calibrated GT would be invalid.
+
+The held-out notebook therefore downloads only `raw/<match>` and `mot/<match>_1st`, then:
+
+1. Uses the official `padding_info.csv` fields (`Padding`, `Start Match Time`, `End Match Time`) and the same ffmpeg stream-copy trim window as SoccerTrack v2 to create the first-half video.
+2. Fits the released fisheye calibration from `<match>_keypoints.json` using the same OpenCV flags and `balance=1`, input-sized output map as `src/calibration/generate_calibration_mappings.py`.
+3. Saves `mapx.npy` and `mapy.npy`; both local inference runners apply `cv2.remap` to sampled frames before resizing/detection, so predictions are in calibrated image coordinates.
+4. Rejects calibration RMS above 50 px, an undistorted pitch spanning less than 35% of frame width, or fewer than 95% of keypoints inside the output canvas. It also checks video dimensions and FPS against the MOT `seqinfo.ini`.
+
+The calibration findings document reports a healthy 9.27 px RMS and ~71% frame-width pitch spread for match 128057. Match 132831 is excluded from this first benchmark: its pitch keypoint annotations contain two transposed image coordinates, and the maintainers note that its derived labels still need validation/regeneration. Do not use 132831 as a fallback until its MOT ground truth is confirmed to match corrected calibration.
+
+References:
+- https://github.com/AtomScott/SoccerTrack-v2/blob/main/baselines/mot/config.yaml
+- https://github.com/AtomScott/SoccerTrack-v2/blob/main/src/calibration/generate_calibration_mappings.py
+- https://github.com/AtomScott/SoccerTrack-v2/blob/main/docs/calibration-findings.md
+- https://github.com/AtomScott/SoccerTrack-v2/blob/main/data_corrections/README.md
