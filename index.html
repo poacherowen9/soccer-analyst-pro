@@ -1075,9 +1075,12 @@ function updatePitchCalibrationButtons(){
 }
 function populatePitchCalibrationFrames(){
  const select=$('pitchCalibrationFrame'),frames=window.splSampledFrames||[];select.innerHTML='';
- frames.forEach((frame,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=fmt(frame.sec)+' • '+(frame.detections||[]).filter(d=>d.label==='person').length+' people';select.appendChild(option)});
  if(!frames.length){resetPitchCalibration(true);return}
- select.disabled=false;select.value=String(frames.findIndex(frame=>(frame.detections||[]).some(d=>d.label==='person'))>=0?frames.findIndex(frame=>(frame.detections||[]).some(d=>d.label==='person')):0);
+ let indexes=frames.length<=200?frames.map((_,index)=>index):Array.from({length:200},(_,index)=>Math.round(index*(frames.length-1)/199));
+ const firstPerson=frames.findIndex(frame=>(frame.detections||[]).some(d=>d.label==='person'));
+ if(firstPerson>=0&&!indexes.includes(firstPerson)){indexes[0]=firstPerson;indexes=[...new Set(indexes)].sort((a,b)=>a-b)}
+ indexes.forEach(index=>{const frame=frames[index],option=document.createElement('option');option.value=String(index);option.textContent=fmt(frame.sec)+' • '+(frame.detections||[]).filter(d=>d.label==='person').length+' people';select.appendChild(option)});
+ select.disabled=false;select.value=String(firstPerson>=0?firstPerson:indexes[0]);
  resetPitchCalibration(false);updatePitchCalibrationPreview();
 }
 function renderPitchCalibrationOverlay(){
@@ -1086,10 +1089,24 @@ function renderPitchCalibrationOverlay(){
  points.forEach((point,index)=>{markup+='<circle cx="'+point.x.toFixed(2)+'" cy="'+point.y.toFixed(2)+'" r="1.6" fill="#facc15" stroke="#111827" stroke-width=".5"/><text x="'+(point.x+2).toFixed(2)+'" y="'+(point.y-2).toFixed(2)+'" fill="#fff" stroke="#111827" stroke-width=".35" paint-order="stroke" font-size="3.2">'+(index+1)+'</text>'});
  svg.innerHTML=markup;
 }
-function updatePitchCalibrationPreview(){
- const frames=window.splSampledFrames||[],index=Number($('pitchCalibrationFrame').value),frame=frames[index];
+async function updatePitchCalibrationPreview(){
+ const frames=window.splSampledFrames||[],index=Number($('pitchCalibrationFrame').value),frame=frames[index],preview=$('pitchCalibrationPreview');
  if(!frame){$('pitchCalibrationPreviewWrap').style.display='none';updatePitchCalibrationButtons();return}
- $('pitchCalibrationPreview').src=frame.image;$('pitchCalibrationPreviewWrap').style.display='block';renderPitchCalibrationOverlay();updatePitchCalibrationButtons();
+ try{
+  if(frame.image){preview.src=frame.image}
+  else{
+   const video=$('vid');
+   if(!video||!video.currentSrc||!window.SoccerVideoAnalysisRunner||!window.splRunnerVideoObjectUrl||video.currentSrc!==window.splRunnerVideoObjectUrl){
+    $('pitchCalibrationStatus').textContent='Reload the same local video used for sequential analysis before previewing a calibration frame.';return;
+   }
+   video.pause();
+   await window.SoccerVideoAnalysisRunner.seekVideo(video,Number(frame.sec)||0,{timeoutMs:8000});
+   const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+   const context=canvas.getContext('2d');if(!context)throw new Error('Could not create a local calibration preview.');
+   context.drawImage(video,0,0,canvas.width,canvas.height);preview.src=canvas.toDataURL('image/jpeg',0.9);
+  }
+  $('pitchCalibrationPreviewWrap').style.display='block';renderPitchCalibrationOverlay();updatePitchCalibrationButtons();
+ }catch(error){$('pitchCalibrationStatus').textContent='Could not preview this sampled frame: '+(error?.message||error)}
 }
 function solvePitchHomography(points){
  if(!Array.isArray(points)||points.length!==4)throw new Error('Select exactly four pitch corners.');
