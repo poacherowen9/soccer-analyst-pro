@@ -65,11 +65,11 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
             root = Path(directory)
             info = root / "seqinfo.ini"
             info.write_text(
-                "[Sequence]\\nframeRate=25\\nseqLength=5\\nimWidth=100\\nimHeight=50\\n",
+                "[Sequence]\nframeRate=25\nseqLength=5\nimWidth=100\nimHeight=50\n",
                 encoding="utf-8",
             )
             gt = root / "gt.txt"
-            gt.write_text("1,7,10,10,10,20,1,1,1\\n", encoding="utf-8")
+            gt.write_text("1,7,10,10,10,20,1,1,1\n", encoding="utf-8")
             result = convert(
                 gt, info, start_frame=1, end_frame=1, stride=1,
                 source_name="Independent MOT dataset",
