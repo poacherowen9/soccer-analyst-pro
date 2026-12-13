@@ -38,7 +38,7 @@ Use the MOT sequence's own paired four-minute clip, not the separate full-half v
 
 ## Make a short, aligned clip
 
-The converter reads the MOT sequence's frame rate and dimensions from `seqinfo.ini`. For a 25 fps sequence, a 10-second sample with one sample per second uses source frames 1, 26, 51, ... 226. This gives timestamps 0 through 9 seconds relative to the start of the paired MOT clip.
+The converter reads the MOT sequence's frame rate and dimensions from `seqinfo.ini`. SoccerTrack v2 M1 annotations are zero-based. For a 25 fps sequence, a 10-second sample at five samples per second uses source frames 0, 5, 10, ... 245. This gives timestamps 0 through 9.8 seconds relative to the start of the paired MOT clip.
 
 Set `MOT_CLIP` to the paired four-minute MP4 found above, then create a ten-second video sample and its ground truth:
 
@@ -48,11 +48,11 @@ ffmpeg -i "$MOT_CLIP" -ss 0 -t 10 -an -c:v libx264 -preset veryfast -crf 23 data
 python /path/to/soccer-analyst-pro/scripts/prepare_soccertrack_benchmark.py \
   --gt data/mot/117092/gt/gt.txt \
   --seqinfo data/mot/117092/seqinfo.ini \
-  --start-frame 1 --end-frame 250 --stride 25 \
+  --start-frame 0 --end-frame 249 --stride 5 \
   --out data/benchmark/reference.json
 ```
 
-Adjust the sequence paths to match the downloaded directory layout. The video sample must begin at the time represented by `--start-frame`. For a later start frame, trim with `-ss (start-frame - 1) / fps` and use the same start frame in the converter. Confirm the decoded clip frame rate and first-frame alignment before comparing results.
+Adjust the sequence paths to match the downloaded directory layout. The video sample must begin at the time represented by `--start-frame`. For a later start frame, trim with `-ss start-frame / fps` and use the same start frame in the converter. Confirm the decoded clip frame rate and first-frame alignment before comparing results.
 
 The converter:
 - reads the official MOTChallenge `gt.txt` and `seqinfo.ini`;
@@ -67,7 +67,7 @@ Run it with `python scripts/prepare_soccertrack_benchmark.py --help` for all opt
 ## Evaluate
 
 1. Open the short clip in Soccer Performance Lab and run the browser detector/tracker.
-2. Use the exact same sampling timestamps as the generated reference. At 25 fps with stride 25, the reference timestamps are 0, 1, 2, ... seconds.
+2. Use the exact same sampling timestamps as the generated reference. At 25 fps with stride 5, the reference timestamps are 0, 0.2, 0.4, ... 9.8 seconds.
 3. Export the app's frame-detection JSON.
 4. Put the reference and prediction JSON files beside a local evaluation manifest. Follow the manifest schema in `scripts/evaluate_video_tracking.py`; set the match split to `train`, record the video SHA-256, app/model/runtime revisions and dataset revision, and keep the manifest local.
 5. Run `python scripts/evaluate_video_tracking.py path/to/manifest.json`.
@@ -95,6 +95,6 @@ To open it in Google Colab, use:
 4. It downloads only the selected M1 annotation and short paired clip, creates `seqinfo.ini` from the video's measured frame rate and dimensions, and checks that the annotation frame range fits the clip.
 5. It prepares a 10-second sample and matching ground-truth JSON, then prints file hashes and a preparation summary.
 
-The notebook uses the temporary Colab runtime. It does not commit, upload, or publish the gated footage, annotation, or access token. Colab runtime storage is temporary, and the benchmark sample is not automatically run through the live site's detector. A subsequent evaluation step must run the same detector against the prepared frames and compare its outputs with the reference JSON before reporting accuracy.
+The notebook uses the temporary Colab runtime. It does not commit, upload, or publish the gated footage, annotation, or access token. It samples at five frames per second, runs a free local torchvision Faster R-CNN MobileNetV3 COCO baseline for people and sports balls, applies provisional IoU/centre-distance tracklet association, and evaluates the predictions against the matching reference timestamps. The first detector run downloads the public model weights into the Colab runtime. The model is generic rather than soccer-specialist; its scores are a baseline, not a claim of production tracking accuracy. M1 is training data, so these measurements are development diagnostics only.
 
 M1 is a training match. Keep M7 and M9 held out for final evaluation; do not tune detector thresholds against the held-out test split.
