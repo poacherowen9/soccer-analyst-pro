@@ -72,6 +72,23 @@ const { chromium } = require('playwright');
       window.splDetectionPipeline = async () => players;
     });
     await page.goto('http://127.0.0.1:4175/index.html');
+    const formationStability = await page.evaluate(() => {
+      const summarize = window.splSummarizeStableFormationRuns;
+      if (typeof summarize !== 'function') throw new Error('Formation stability analyzer is not exposed');
+      const sample = (timestamp, formation = '4-4-2') => ({ timestamp, phase: 'In possession', formation });
+      const dense = summarize([sample(0), sample(1), sample(2), sample(3)]);
+      const sparse = summarize([sample(0), sample(10), sample(20)]);
+      const sustained = summarize(Array.from({ length: 31 }, (_, index) => sample(index)));
+      return {
+        dense: { episodes: dense.episodes, maxGap: dense.runs[0]?.maxSampleGapSeconds },
+        sparse: { episodes: sparse.episodes, transientFrames: sparse.transientFrames, cadenceCompatible: sparse.cadenceCompatible },
+        sustained: { episodes: sustained.sustainedEpisodes, duration: sustained.sustainedRuns[0]?.durationSeconds }
+      };
+    });
+    assert.deepEqual(formationStability.dense, { episodes: 1, maxGap: 1 });
+    assert.deepEqual(formationStability.sparse, { episodes: 0, transientFrames: 3, cadenceCompatible: false });
+    assert.deepEqual(formationStability.sustained, { episodes: 1, duration: 30 },
+      'a sustained formation requires dense same-shape samples over at least 30 seconds');
     await page.evaluate(() => {
       const classify = window.splApplyPossessionPhaseConfidence;
       if (typeof classify !== 'function') throw new Error('Possession phase classifier is not exposed for tests');
