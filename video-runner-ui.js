@@ -258,6 +258,28 @@
       (phaseComparisonRows
         ? '<div class="table-wrap"><table><caption>Dominant sampled shapes by possession phase</caption><thead><tr><th scope="col">Team</th><th scope="col">In possession</th><th scope="col">In-possession evidence</th><th scope="col">Out of possession</th><th scope="col">Out-of-possession evidence</th><th scope="col">Comparison</th></tr></thead><tbody>' + phaseComparisonRows + '</tbody></table></div>'
         : '<p>No explicit or repeated-estimate phase samples were available for comparison.</p>');
+    const tacticalPatternRows = (formation?.tacticalPatterns?.teams || []).flatMap(team =>
+      ['in', 'out'].flatMap(phase => {
+        const data = team.phases?.[phase];
+        if (!data) return [];
+        return (data.cues || []).map(cue => '<tr><td>' + escapeReportText(team.teamLabel || team.team) +
+          '</td><td>' + (phase === 'in' ? 'In possession' : 'Out of possession') +
+          '</td><td>' + escapeReportText(cue.label) +
+          '</td><td>' + Number(cue.qualifyingSamples || 0) + ' / ' + Number(data.sampleCount || 0) +
+          ' (' + (Number(cue.share || 0) * 100).toFixed(1) + '%)' +
+          '</td><td>' + escapeReportText(String(cue.status || 'not assessed').replace(/_/g, ' ')) +
+          '</td><td>' + escapeReportText(cue.explanation || '') + '</td></tr>');
+      })
+    ).join('');
+    const tacticalPatternSection = '<h3>Repeated tactical shape cues</h3>' +
+      '<p>' + escapeReportText(formation?.tacticalPatterns?.note || 'No tactical cue evidence is available.') +
+      ' A cue requires at least ' + Number(formation?.tacticalPatterns?.minSamples ?? 3) +
+      ' eligible samples and consistency in ' +
+      (Number(formation?.tacticalPatterns?.consistency ?? 0.6) * 100).toFixed(0) +
+      '% of the phase observations.</p>' +
+      (tacticalPatternRows
+        ? '<div class="table-wrap"><table><caption>Geometric cues from calibrated sampled positions</caption><thead><tr><th scope="col">Team</th><th scope="col">Phase</th><th scope="col">Cue</th><th scope="col">Qualifying samples</th><th scope="col">Evidence status</th><th scope="col">Definition</th></tr></thead><tbody>' + tacticalPatternRows + '</tbody></table></div>'
+        : '<p>No eligible phase samples are available for tactical shape cues.</p>');
     const formationTimelineRows = (formation?.teamTimelines || []).flatMap(team =>
       (team.samples || []).map(sample => ({ ...sample, teamLabel: team.teamLabel || team.team || 'Unlabelled team' }))
     ).sort((a, b) => Number(a.timestamp) - Number(b.timestamp) || String(a.teamLabel).localeCompare(String(b.teamLabel)))
@@ -294,6 +316,7 @@
         '<p>Possession evidence: explicit labels ' + escapeReportText(formation.explicitFrames ?? 0) + ', repeated proximity-estimated phase samples ' + escapeReportText(formation.phaseEstimated ?? 0) + ', isolated estimates ' + escapeReportText(formation.singleEstimateFrames ?? 0) + ', contested samples ' + escapeReportText(formation.contestedFrames ?? 0) + ', and otherwise unconfirmed samples ' + escapeReportText(formation.unconfirmedFrames ?? 0) + '.</p>' +
         (formationRows ? '<div class="table-wrap"><table class="formation-table"><caption>Coach-reviewed sample-based formation evidence</caption><thead><tr><th scope="col">Team</th><th scope="col">Possession phase</th><th scope="col">Estimated shape</th><th scope="col">Shape samples / eligible</th><th scope="col">Sample share</th><th scope="col">Geometry confidence</th><th scope="col">Evidence grades</th><th scope="col">Consistent frames</th><th scope="col">Consistent / sustained runs</th><th scope="col">Longest sustained run</th><th scope="col">Largest gap within stable run</th></tr></thead><tbody>' + formationRows + '</tbody></table></div>' : '<p>No valid 11-player shape patterns were recorded.</p>')
         + phaseComparisonSection
+        + tacticalPatternSection
         + formationTimelineSection
       : '<h2>Formation review</h2><p>Not completed. Run the coach-assisted formation review and calibrate the pitch to add this section.</p>';
     const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
