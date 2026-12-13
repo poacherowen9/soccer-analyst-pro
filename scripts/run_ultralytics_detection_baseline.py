@@ -164,6 +164,7 @@ def run(weights_path, video_path, reference_path, output_path, confidence=0.25,
                 "confidence": person["confidence"],
             })
         predictions.append({
+            "sourceFrame": source_frame,
             "timestampSeconds": float(frame_info["timestampSeconds"]),
             "detections": detections,
         })
