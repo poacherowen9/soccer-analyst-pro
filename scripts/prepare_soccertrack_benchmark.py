@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert SoccerTrack v2 MOTChallenge ground truth into evaluator reference JSON.
+"""Convert MOTChallenge ground truth into evaluator reference JSON.
 
 MOT frame IDs are normally 1-based, while OpenCV video frame indexes are 0-based.
 The converter detects the base from a frame-0 annotation, or accepts an explicit
@@ -45,7 +45,8 @@ def infer_frame_index_base(gt_path):
 
 
 def convert(gt_path, seqinfo_path, start_frame=None, end_frame=None, stride=25,
-            frame_index_base=None):
+            frame_index_base=None, source_name="SoccerTrack v2 MOTChallenge annotations",
+            license_name="CC BY 4.0"):
     fps, width, height, sequence_length = load_sequence_info(seqinfo_path)
     if frame_index_base is None:
         frame_index_base = infer_frame_index_base(gt_path)
@@ -110,8 +111,8 @@ def convert(gt_path, seqinfo_path, start_frame=None, end_frame=None, stride=25,
     return {
         "format": "soccer-performance-lab-ground-truth",
         "version": 1,
-        "source": "SoccerTrack v2 MOTChallenge annotations",
-        "license": "CC BY 4.0",
+        "source": str(source_name),
+        "license": str(license_name),
         "fps": fps,
         "width": width,
         "height": height,
@@ -132,11 +133,16 @@ def main():
     parser.add_argument("--stride", type=int, default=25, help="Sample every N source frames (default: 25)")
     parser.add_argument("--frame-index-base", type=int, choices=(0, 1), default=None,
                         help="Override auto-detection; MOTChallenge normally uses 1")
+    parser.add_argument("--source-name", default="SoccerTrack v2 MOTChallenge annotations",
+                        help="Reference source label stored in the output JSON")
+    parser.add_argument("--license", dest="license_name", default="CC BY 4.0",
+                        help="Dataset license label stored in the output JSON; use an accurate value")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     try:
         result = convert(args.gt, args.seqinfo, args.start_frame, args.end_frame,
-                         args.stride, args.frame_index_base)
+                         args.stride, args.frame_index_base,
+                         args.source_name, args.license_name)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         print(f"Wrote {len(result['frames'])} reference frames to {args.out}")
