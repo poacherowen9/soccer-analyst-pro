@@ -189,6 +189,15 @@
       request.onblocked = () => reject(new Error('Local analysis storage upgrade is blocked by another tab'));
     });
   }
+  function clearLocalStore(indexedDBProvider = root.indexedDB) {
+    if (!indexedDBProvider) return Promise.reject(new Error('IndexedDB unavailable'));
+    return new Promise((resolve, reject) => {
+      const request = indexedDBProvider.deleteDatabase(DB_NAME);
+      request.onsuccess = () => resolve(true);
+      request.onerror = () => reject(request.error || new Error('Could not clear local analysis storage'));
+      request.onblocked = () => reject(new Error('Close other Soccer Performance Lab tabs before clearing local analysis data'));
+    });
+  }
   function createIndexedDbStore(db) {
     function request(method, value) {
       return new Promise((resolve, reject) => {
@@ -495,7 +504,7 @@
     return result;
   }
 
-  const api = { openLocalStore, createIndexedDbStore, seekVideo, captureVideoFrame, runVideoAnalysis, validateInference, makeKey };
+  const api = { openLocalStore, clearLocalStore, createIndexedDbStore, seekVideo, captureVideoFrame, runVideoAnalysis, validateInference, makeKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SoccerVideoAnalysisRunner = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
