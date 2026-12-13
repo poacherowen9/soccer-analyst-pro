@@ -415,6 +415,63 @@ canvas{max-width:100%}
 @media(prefers-reduced-motion:no-preference){.card,.dashboard-launch,.btn{transition:background .18s,border-color .18s,box-shadow .18s,transform .18s}}
 @media print{html,body{background:#fff!important;color:#111!important}.card,.panel,.dashboard-launch{background:#fff!important;color:#111!important;box-shadow:none!important;border-color:#ccc!important}th,td{background:#fff!important;color:#111!important}}
 
+
+/* Tactical pad: high-contrast matchday canvas */
+#page-tactics .pitch{
+ background-color:#174d3b!important;
+ background-image:
+  linear-gradient(90deg,rgba(255,255,255,.035) 50%,transparent 50%),
+  repeating-linear-gradient(0deg,transparent 0 9.85%,rgba(235,248,239,.13) 9.85% 10%),
+  repeating-linear-gradient(90deg,transparent 0 9.85%,rgba(235,248,239,.13) 9.85% 10%),
+  radial-gradient(ellipse at 50% 50%,rgba(55,133,94,.38),transparent 72%)!important;
+ background-size:20% 100%,100% 100%,100% 100%,100% 100%!important;
+ border:2px solid rgba(224,244,231,.82)!important;
+ box-shadow:0 18px 38px rgba(0,0,0,.28),inset 0 0 0 1px rgba(5,25,18,.3)!important;
+}
+#page-tactics .circle{border-color:rgba(240,250,242,.78)!important;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+#page-tactics .halfMark{border-color:rgba(240,250,242,.72)!important}
+#page-tactics .marker{
+ width:29px;height:29px;border:2px solid #f5f8fc!important;
+ background:linear-gradient(145deg,#e9f4ff,#a9c9e7)!important;
+ color:#10243a!important;font-size:10px;font-weight:900;
+ box-shadow:0 3px 9px rgba(0,0,0,.35),0 0 0 1px rgba(8,20,33,.38);
+ transition:box-shadow .14s,filter .14s;
+}
+#page-tactics .marker.opp{
+ background:linear-gradient(145deg,#ffe6a0,#f2b84e)!important;
+ color:#382509!important;border-color:#fff2cf!important;
+}
+#page-tactics .marker.sel{
+ outline:3px solid #b5f36b!important;outline-offset:3px;
+ box-shadow:0 0 0 6px rgba(181,243,107,.18),0 5px 14px rgba(0,0,0,.4);
+ z-index:5;
+}
+#page-tactics .marker:focus-visible,#page-tactics .ball-marker:focus-visible{outline:3px solid #b5f36b;outline-offset:3px}
+#page-tactics .ball-marker{border-color:#14263a!important;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+#page-tactics .card .card{background:linear-gradient(145deg,#17283b,#122033)!important}
+#page-tactics .card hr{border-color:#2c4056!important}
+#page-tactics .actions [data-draw]{border-color:#3b526a!important}
+#page-tactics .actions [data-draw].active,#page-tactics .actions [data-draw][aria-pressed=true]{border-color:#b5f36b!important;color:#d5f6ae!important;background:#263d36!important}
+#page-tactics #tacticalCounts{padding:7px 10px;border:1px solid #30465c;border-radius:8px;background:#122235;color:#b9c9d8!important}
+#page-tactics #shapeResult,#page-tactics #shapeSnapshots,#page-tactics #sequenceStatus{line-height:1.7}
+#page-opposition .session{background:linear-gradient(145deg,#142235,#101c2b)!important;border-color:#293d53!important}
+#page-opposition .session h4{color:#edf3fa!important}
+#page-opposition .session-meta{color:#91a5ba!important}
+#page-opposition .tag{background:#233a4e!important;color:#d1e9b2!important;border:1px solid #3c566a}
+#page-opposition .session .hint{color:#9cafc2!important}
+@media(max-width:850px){
+ #page-tactics .grid.two{grid-template-columns:minmax(0,1fr)}
+ #page-tactics .pitch{width:min(100%,460px)}
+ #page-tactics .head .actions{width:100%}
+}
+@media(max-width:560px){
+ #page-tactics .pitch{width:100%;aspect-ratio:.72}
+ #page-tactics .marker{width:27px;height:27px}
+ #page-tactics .card>.row{align-items:flex-start;flex-wrap:wrap}
+ #page-tactics .card>.row select{max-width:calc(50% - 6px)!important;flex:1}
+ #page-tactics .actions .btn{flex:1 1 auto}
+}
+
 </style></head><body><div class="app">
 <aside class="side" id="side"><div class="brand"><div class="logo">S</div><div><b>SOCCER PERFORMANCE LAB</b><small>ANALYSIS • DEVELOPMENT • RECRUITING</small></div></div>
 <div class="group"><div class="label">Overview</div><button class="nav active" data-page="home">▦ &nbsp;Dashboard</button></div>
