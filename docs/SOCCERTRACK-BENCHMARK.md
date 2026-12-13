@@ -141,7 +141,7 @@ python scripts/download_soccertrack_drive_match.py \
   --assets video mot gsr bas --dry-run
 ```
 
-Remove `--dry-run` to download those selected files. The default match is 117093, held out from the existing 117092 development baseline. The helper uses the public Drive folder and does not request credentials. It deliberately excludes raw calibration files unless requested separately. The official project page notes that the Drive mirror can lag behind the canonical Hugging Face release. If the mirror does not list `mot/117093`, the downloader now reports the missing asset categories and selected paths, then stops before claiming a benchmark is available. This is a dataset-mirror limitation, not a Colab configuration problem. Do not replace the missing MOT reference with GSR `bbox_image` boxes: the SoccerTrack v2 maintainers explicitly state that image-space MOT scoring must use the MOT annotations.
+Remove `--dry-run` to download those selected files. The default match is 128057, the validated held-out MOT test match used by the Colab notebook. The helper uses the public Drive folder and does not request credentials. The notebook downloads raw calibration inputs and only the first-half MOT sequence. Match 117093 is in the GSR/BAS development population, not the MOT test split. The official project page notes that the Drive mirror can lag behind the canonical Hugging Face release. If the mirror does not list `raw/128057` or `mot/128057_1st`, the downloader reports the missing asset categories and selected paths, then stops before claiming a benchmark is available. This is a dataset-mirror limitation, not a Colab configuration problem. Do not replace the missing MOT reference with GSR `bbox_image` boxes: the SoccerTrack v2 maintainers explicitly state that image-space MOT scoring must use the MOT annotations.
 
 MUVY remains a supplementary detection-only stress test for varied spectator camera angles:
 
@@ -215,8 +215,8 @@ Ground truth is for evaluation only. Do not feed annotation boxes or IDs into th
 
 ## One-click held-out match preparation in Google Colab
 
-A no-login notebook for public Google Drive match 117093 is available at
-`notebooks/soccertrack_v2_heldout_117093_colab.ipynb`. It downloads only the selected match assets, creates a 10-second reference-aligned sample, and compares greedy versus motion-predictive local tracking against the official MOT annotations. No Hugging Face token or NDA is required. It keeps all footage and outputs in the temporary Colab runtime and does not upload them.
+A no-login notebook for the official held-out sequence `128057_1st` is available at
+`notebooks/soccertrack_v2_heldout_117093_colab.ipynb`. It downloads raw calibration inputs + the first-half MOT annotations, trims the raw panorama with the official padding metadata, regenerates the official fisheye remap, validates FPS/dimensions against `seqinfo.ini`, and compares greedy, motion, and ByteTrack on a 30-second sample. Match 132831 is excluded until its documented calibration/ground-truth issue is resolved. No Hugging Face token or NDA is required. It keeps footage and outputs in the temporary Colab runtime and does not upload them.
 
 ## Legacy M1 preparation in Google Colab
 
