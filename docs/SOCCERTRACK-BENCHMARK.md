@@ -141,7 +141,7 @@ python scripts/download_soccertrack_drive_match.py \
   --assets video mot gsr bas --dry-run
 ```
 
-Remove `--dry-run` to download those selected files. The default match is 117093, held out from the existing 117092 development baseline. The helper uses the public Drive folder and does not request credentials. It deliberately excludes raw calibration files unless requested separately.
+Remove `--dry-run` to download those selected files. The default match is 117093, held out from the existing 117092 development baseline. The helper uses the public Drive folder and does not request credentials. It deliberately excludes raw calibration files unless requested separately. The official project page notes that the Drive mirror can lag behind the canonical Hugging Face release. If the mirror does not list `mot/117093`, the downloader now reports the missing asset categories and selected paths, then stops before claiming a benchmark is available. This is a dataset-mirror limitation, not a Colab configuration problem. Do not replace the missing MOT reference with GSR `bbox_image` boxes: the SoccerTrack v2 maintainers explicitly state that image-space MOT scoring must use the MOT annotations.
 
 MUVY remains a supplementary detection-only stress test for varied spectator camera angles:
 
