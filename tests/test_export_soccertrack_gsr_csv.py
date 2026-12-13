@@ -90,6 +90,21 @@ class SoccerTrackGsrCsvTests(unittest.TestCase):
             "track-44",
         )
 
+    def test_actual_released_coco_schema_uses_attributes_team(self):
+        annotation = {
+            "id": "300000001", "image_id": "3000001", "track_id": 1,
+            "supercategory": "object", "category_id": 1,
+            "attributes": {"role": "player", "jersey": "12",
+                           "team": "left", "player_id": 170959},
+            "bbox_pitch": {"x_bottom_middle": -23.0999,
+                           "y_bottom_middle": -21.76},
+        }
+        row = annotation_to_tracking_row(annotation, {1: "person"})
+        self.assertIsNotNone(row)
+        self.assertEqual(row["team"], "home")
+        self.assertEqual(row["player_id"], "170959")
+        self.assertEqual(row["jersey"], "12")
+
     def test_exports_ball_as_special_tracking_row(self):
         annotation = {
             "image_id": "3000001", "category_id": 3,
