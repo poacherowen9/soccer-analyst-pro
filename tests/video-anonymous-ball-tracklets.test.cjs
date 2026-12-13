@@ -1,0 +1,54 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const tracker = require('../video-anonymous-ball-tracklets.js');
+const box = (x, y = 0.4, w = 0.02, h = 0.02) => ({ xmin: x, ymin: y, xmax: x + w, ymax: y + h });
+
+let state = tracker.createState();
+let first = tracker.updateState(state, {
+  timestampSeconds: 0,
+  detections: [
+    { label: 'person', score: 0.99, box: box(0.1) },
+    { label: 'sports ball', score: 0.95, box: box(0.4) },
+    { label: 'sports ball', score: 0.05, box: box(0.7) }
+  ]
+});
+state = first.state;
+assert.equal(first.detections[0].trackletId, undefined, 'people must not enter ball tracking');
+assert.equal(first.detections[1].trackletId, 'B1');
+assert.equal(first.detections[1].associationStatus, 'new_anonymous_ball_tracklet');
+assert.equal(first.detections[2].associationStatus, 'low_confidence_unassigned');
+
+const second = tracker.updateState(state, {
+  timestampSeconds: 1,
+  detections: [{ label: 'sports ball', score: 0.9, box: box(0.405) }]
+});
+state = second.state;
+assert.equal(second.detections[0].trackletId, 'B1');
+assert.equal(second.detections[0].associationStatus, 'provisional_ball_match');
+assert.equal(tracker.finalize(state)[0].identityStatus, 'anonymous_ball_tracklet');
+assert.equal(tracker.finalize(state)[0].physicalDistanceAvailable, false);
+
+const afterGap = tracker.updateState(state, {
+  timestampSeconds: 3,
+  detections: [{ label: 'sports ball', score: 0.9, box: box(0.405) }]
+});
+assert.equal(afterGap.detections[0].trackletId, 'B2',
+  'a gap beyond the configured short tracking window must start a new anonymous tracklet');
+assert.equal(afterGap.expiredTrackletCount, 1);
+
+const bounded = tracker.updateState(tracker.createState(), {
+  timestampSeconds: 0,
+  detections: Array.from({ length: tracker.MAX_ACTIVE_TRACKLETS + 1 }, (_, index) => ({
+    label: 'sports ball', score: 0.9,
+    box: box(index * 0.035)
+  }))
+});
+assert.equal(bounded.state.active.length, tracker.MAX_ACTIVE_TRACKLETS);
+assert.equal(bounded.detections.at(-1).associationStatus, 'tracklet_capacity_unassigned',
+  'new ball tracks must respect the active tracklet memory bound');
+
+assert.throws(() => tracker.updateState(state, { timestampSeconds: 1, detections: [] }), /strictly increasing/);
+assert.throws(() => tracker.updateState(tracker.createState(), { timestampSeconds: 0, detections: [] }, { maxGapSeconds: 0 }), /maxGapSeconds/);
+
+console.log('Anonymous ball tracklet tests passed.');
