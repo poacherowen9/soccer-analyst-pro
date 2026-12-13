@@ -93,5 +93,26 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
             self.assertEqual(result["frameIndexBase"], 0)
 
 
+    def test_preserves_zero_confidence_mot_ignore_boxes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            info = root / "seqinfo.ini"
+            info.write_text(
+                "[Sequence]\\nframeRate=25\\nseqLength=5\\nimWidth=100\\nimHeight=50\\n",
+                encoding="utf-8",
+            )
+            gt = root / "gt.txt"
+            gt.write_text(
+                "1,7,10,10,10,20,1,1,1\\n"
+                "1,99,30,10,10,20,0,1,0.2\\n",
+                encoding="utf-8",
+            )
+            result = convert(gt, info, start_frame=1, end_frame=1, stride=1)
+            objects = result["frames"][0]["objects"]
+            self.assertEqual(len(objects), 2)
+            self.assertFalse(objects[0]["ignore"])
+            self.assertTrue(objects[1]["ignore"])
+
+
 if __name__ == "__main__":
     unittest.main()
