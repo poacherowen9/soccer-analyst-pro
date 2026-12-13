@@ -54,14 +54,13 @@ class PlayerTrackingDiagnosticTests(unittest.TestCase):
         self.assertEqual(player["tracklet_id_coverage"], .5)
         self.assertEqual(player["unique_tracklet_ids"], 1)
 
-    def test_failed_inference_frame_counts_as_gap(self):
+    def test_failed_inference_frame_resets_tracking_continuity(self):
         reference, prediction = fixture()
         prediction["frames"][1]["detectionError"] = "test failure"
         result = diagnostic.diagnose(reference, prediction)
         player = result["players"][0]
         self.assertEqual(player["detection_recall"], 2 / 3)
-        self.assertEqual(player["fragmentations"], 1)
-
+        self.assertEqual(player["fragmentations"], 0)
 
     def test_adjacent_tracklet_change_counts_as_identity_switch(self):
         reference, prediction = fixture()
