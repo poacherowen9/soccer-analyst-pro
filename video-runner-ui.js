@@ -271,12 +271,30 @@
           '</td><td>' + escapeReportText(cue.explanation || '') + '</td></tr>');
       })
     ).join('');
+    const tacticalPhaseMetricRows = (formation?.tacticalPatterns?.teams || []).flatMap(team =>
+      ['in', 'out'].map(phase => {
+        const data = team.phases?.[phase];
+        const metrics = data?.metrics || {};
+        const metric = value => value === null || value === undefined || !Number.isFinite(Number(value))
+          ? 'Not available' : Number(value).toFixed(1);
+        return '<tr><td>' + escapeReportText(team.teamLabel || team.team) +
+          '</td><td>' + (phase === 'in' ? 'In possession' : 'Out of possession') +
+          '</td><td>' + Number(data?.sampleCount || 0) +
+          '</td><td>' + Number(data?.explicitSamples || 0) + ' / ' + Number(data?.estimatedSamples || 0) +
+          '</td><td>' + metric(metrics.widthMeters) +
+          '</td><td>' + metric(metrics.depthMeters) +
+          '</td><td>' + metric(metrics.spreadMeters) +
+          '</td><td>' + metric(metrics.nearestPlayerToBallMeters) +
+          '</td><td>' + metric(metrics.playersWithin12mOfBall) + '</td></tr>';
+      })
+    ).join('');
     const tacticalPatternSection = '<h3>Repeated tactical shape cues</h3>' +
       '<p>' + escapeReportText(formation?.tacticalPatterns?.note || 'No tactical cue evidence is available.') +
       ' A cue requires at least ' + Number(formation?.tacticalPatterns?.minSamples ?? 3) +
       ' eligible samples and consistency in ' +
       (Number(formation?.tacticalPatterns?.consistency ?? 0.6) * 100).toFixed(0) +
-      '% of the phase observations.</p>' +
+      '% of the phase observations. Distances are approximate pitch metres.</p>' +
+      '<div class="table-wrap"><table><caption>Median team shape and ball-proximity metrics</caption><thead><tr><th scope="col">Team</th><th scope="col">Phase</th><th scope="col">Eligible samples</th><th scope="col">Explicit / estimated</th><th scope="col">Width (m)</th><th scope="col">Depth (m)</th><th scope="col">Spread (m)</th><th scope="col">Nearest player to ball (m)</th><th scope="col">Players within 12m</th></tr></thead><tbody>' + tacticalPhaseMetricRows + '</tbody></table></div>' +
       (tacticalPatternRows
         ? '<div class="table-wrap"><table><caption>Geometric cues from calibrated sampled positions</caption><thead><tr><th scope="col">Team</th><th scope="col">Phase</th><th scope="col">Cue</th><th scope="col">Qualifying samples</th><th scope="col">Evidence status</th><th scope="col">Definition</th></tr></thead><tbody>' + tacticalPatternRows + '</tbody></table></div>'
         : '<p>No eligible phase samples are available for tactical shape cues.</p>');
