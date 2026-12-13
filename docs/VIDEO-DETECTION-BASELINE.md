@@ -42,6 +42,14 @@ The sequential runner now optionally extracts a compact 12-bin upper-body colour
 
 The full-match review can now cluster anonymous tracklets into two provisional upper-body colour groups using a deterministic two-medoid Hellinger-distance procedure. It requires at least four tracklets with two or more observations, at least two supporting tracklets per group, and a minimum separation threshold. Tracklets too far from either group or too close to both are left unassigned. The group labels A and B are intentionally arbitrary: the coach must choose which cluster is their team before applying suggestions. Coach-entered labels are never overwritten, and appearance suggestions are saved with a distinct source marker so they remain distinguishable from manual assignments. This is a kit-colour aid, not verified team identification; similar kits, officials, keepers, lighting and occlusion can still confuse it.
 
+## With-ball versus without-ball comparison
+
+The formation analysis now compares each team's dominant sampled shape in possession and out of possession. Only explicit phase labels and repeated ball-proximity estimates are eligible; phase-not-confirmed samples are excluded. Estimated samples remain counted and labelled separately from explicit samples. Each phase needs at least three valid 11-player shape samples before the comparison is marked ready. The result distinguishes same dominant shape, different dominant shapes and insufficient evidence. It is a sample-based comparison, not a verified continuous tactical phase model.
+
+## Timestamped formation timeline
+
+The formation output and coach report include each team's timestamped sample, phase, estimated shape, geometry confidence and temporal-evidence status. A sample is marked as part of a consistent run only when it belongs to a run of at least three same-phase, same-shape samples with no gap above 4.05 seconds. Otherwise it remains a snapshot or an unestablished formation.
+
 ## Important limitations
 
 This baseline does **not** yet provide:
