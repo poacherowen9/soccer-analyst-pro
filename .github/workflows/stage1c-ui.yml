@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [work/stage1c-local-runner-port]
 concurrency:
-  group: stage1c-ui-${{ github.event.pull_request.number || github.ref }}
+  group: stage1c-ui-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 permissions:
   contents: read
