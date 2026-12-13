@@ -301,3 +301,17 @@ ByteTrack is included because the official SoccerTrack v2 MOT baseline uses Byte
 
 
 **ByteTrack confidence handling:** the Colab comparison uses a shared 0.10 detector confidence floor for the custom YOLO runs, allowing ByteTrack's second-stage low-score association to see candidate boxes. The bundled `bytetrack.yaml` then applies its own high/low track thresholds. Greedy and motion receive the same candidate detections; ByteTrack can suppress boxes that do not become active tracks, so its detection precision/recall may differ. Interpret identity metrics separately and do not select a winner from one 10-second sample.
+
+
+### TeamTrack public download route and licensing check
+
+A further source check found that the official TeamTrack project page links both a public Google Drive folder and the Kaggle dataset. The repository README says the release includes MOTChallenge-format video/annotation sequences under `teamtrack-mot`, including `soccer_side` and `soccer_top`. Its public project page reports 4,374,900 boxes across soccer, basketball, and handball. The existing MOT converter/evaluator can consume a sequence once its `gt.txt`, `seqinfo.ini`, and video are locally available.
+
+However, the repository's root `LICENSE` is the software license and does not itself establish the rights for the dataset media/annotations. A public Zenodo record (DOI `10.5281/zenodo.8303931`) lists a CC BY 4.0 license and contains soccer archives, but it is titled "TeamTrack Dataset Anonymous Upload", lists the creator as Anonymous, and describes itself as a temporary re-upload. That is not strong enough provenance to override the missing dataset-specific license statement in the official repository.
+
+Therefore TeamTrack is now a **publicly downloadable candidate with unresolved dataset-rights provenance**, not an approved benchmark source for this project. Do not download it into the benchmark pipeline, redistribute it, or claim CC BY rights until the original dataset authors confirm the dataset license or the official Kaggle/Drive metadata provides a clear dataset-specific license. This avoids mistaking the MIT code license for a video/data license.
+
+Sources:
+- Official project page (dataset size, download links, benchmark): https://atomscott.github.io/TeamTrack/
+- Official repository README (MOTChallenge layout): https://github.com/AtomScott/TeamTrack
+- Zenodo mirror (CC BY 4.0 metadata, anonymous creator): https://zenodo.org/records/8303931
