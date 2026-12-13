@@ -39,7 +39,8 @@ def diagnose(reference, prediction, iou_threshold=0.5):
             stats[obj["id"]]["reference_observations"] += 1
 
         if observed_frame["failed"]:
-            for item in stats.values():
+            for obj in expected:
+                item = stats[obj["id"]]
                 if item["_has_matched"]:
                     item["_missed_after_match"] = True
             continue
@@ -66,8 +67,10 @@ def diagnose(reference, prediction, iou_threshold=0.5):
             item["_has_matched"] = True
             item["_missed_after_match"] = False
 
-        for player_id, item in stats.items():
-            if player_id not in matched_ids and item["_has_matched"]:
+        expected_ids = {obj["id"] for obj in expected}
+        for player_id in expected_ids - matched_ids:
+            item = stats[player_id]
+            if item["_has_matched"]:
                 item["_missed_after_match"] = True
 
     players = []
