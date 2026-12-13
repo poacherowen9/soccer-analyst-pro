@@ -298,3 +298,6 @@ The local Ultralytics runner now supports three association modes when a local Y
 
 ByteTrack is included because the official SoccerTrack v2 MOT baseline uses ByteTrack for its test halves. This makes it a useful external baseline alongside the two project-specific methods. The notebook runs all three modes for a custom YOLO checkpoint; if the generic torchvision fallback is used, it compares greedy and motion only because that runner does not implement ByteTrack. This is an additional candidate, not an assumed winner. Compare all methods on the same detector, frame samples, and held-out reference before changing any default.
 
+
+
+**ByteTrack confidence handling:** the Colab comparison uses a shared 0.10 detector confidence floor for the custom YOLO runs, allowing ByteTrack's second-stage low-score association to see candidate boxes. The bundled `bytetrack.yaml` then applies its own high/low track thresholds. Greedy and motion receive the same candidate detections; ByteTrack can suppress boxes that do not become active tracks, so its detection precision/recall may differ. Interpret identity metrics separately and do not select a winner from one 10-second sample.
