@@ -62,7 +62,7 @@ class IdsseTrackingExportTests(unittest.TestCase):
                 y_dim=SimpleNamespace(min=0, max=68),
             ))
 
-    def test_exports_both_teams_ball_and_explicit_live_possession(self):
+    def test_exports_both_teams_and_ball_without_unverified_possession(self):
         home = SimpleNamespace(ground=SimpleNamespace(value="home"))
         away = SimpleNamespace(ground=SimpleNamespace(value="away"))
         p1 = FakePlayer("home-9", home, 9)
@@ -82,13 +82,14 @@ class IdsseTrackingExportTests(unittest.TestCase):
         self.assertEqual(rows[0]["team"], "home")
         self.assertEqual(rows[0]["player_id"], "home-9")
         self.assertEqual(rows[0]["jersey"], "9")
-        self.assertEqual(rows[0]["possession_team"], "home")
+        self.assertEqual(rows[0]["possession_team"], "")
         self.assertEqual((rows[0]["x"], rows[0]["y"]), (0.25, 0.5))
         self.assertEqual(rows[1]["team"], "away")
-        self.assertEqual(rows[1]["possession_team"], "home")
+        self.assertEqual(rows[1]["possession_team"], "")
         self.assertEqual(rows[2]["player_id"], "ball")
         self.assertEqual(rows[2]["team"], "ball")
         self.assertEqual(rows[2]["role"], "ball")
+        self.assertEqual(rows[2]["possession_team"], "")
 
     def test_does_not_invent_possession_when_ball_is_dead(self):
         home = SimpleNamespace(ground="home")
@@ -143,6 +144,7 @@ class IdsseTrackingExportTests(unittest.TestCase):
             self.assertEqual(sidecar["provider_game_id"], "TEST-MATCH")
             self.assertEqual(sidecar["sample_rate_hz"], 5)
             self.assertEqual(sidecar["license"], "CC BY 4.0")
+            self.assertIn("Not exported", sidecar["possession"])
             self.assertTrue(output.with_suffix(".csv.metadata.json").is_file())
 
     def test_requires_at_least_one_player_row(self):
