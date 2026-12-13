@@ -121,12 +121,12 @@ class IdsseTrackingExportTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "tracking.csv"
-            sidecar = export_dataset(dataset, output, start_seconds=1, end_seconds=2)
+            sidecar = export_dataset(\n                dataset, output, start_seconds=1, end_seconds=2,\n                match_id="IDSSE-TEST", target_fps=5\n            )
             with output.open(newline="", encoding="utf-8") as source:
                 rows = list(csv.DictReader(source))
             self.assertEqual(len(rows), 2)
             self.assertEqual(rows[0]["timestamp"], "1.000")
-            self.assertEqual(sidecar["match_id"], "TEST-MATCH")
+            self.assertEqual(sidecar["match_id"], "IDSSE-TEST")\n            self.assertEqual(sidecar["provider_game_id"], "TEST-MATCH")\n            self.assertEqual(sidecar["sample_rate_hz"], 5)
             self.assertEqual(sidecar["license"], "CC BY 4.0")
             self.assertTrue(output.with_suffix(".csv.metadata.json").is_file())
 
