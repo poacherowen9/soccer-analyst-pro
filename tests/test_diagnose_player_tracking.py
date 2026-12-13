@@ -62,6 +62,24 @@ class PlayerTrackingDiagnosticTests(unittest.TestCase):
         self.assertEqual(player["detection_recall"], 2 / 3)
         self.assertEqual(player["fragmentations"], 1)
 
+
+    def test_player_absent_from_reference_is_not_counted_as_tracking_gap(self):
+        reference = {"frames": [
+            {"timestampSeconds": 0, "objects": [person("A")]},
+            {"timestampSeconds": 1, "objects": []},
+            {"timestampSeconds": 2, "objects": [person("A")]},
+        ]}
+        prediction = {"format": "soccer-performance-lab-frame-detections", "version": 1,
+                      "frames": [
+                          {"timestampSeconds": 0, "detections": [detection("T1")]},
+                          {"timestampSeconds": 1, "detections": []},
+                          {"timestampSeconds": 2, "detections": [detection("T1")]},
+                      ]}
+        player = diagnostic.diagnose(reference, prediction)["players"][0]
+        self.assertEqual(player["detection_recall"], 1)
+        self.assertEqual(player["fragmentations"], 0)
+        self.assertEqual(player["identity_switches"], 0)
+
     def test_rejects_mismatched_timestamps_and_invalid_iou(self):
         reference, prediction = fixture()
         bad = copy.deepcopy(prediction)
