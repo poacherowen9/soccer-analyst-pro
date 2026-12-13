@@ -166,6 +166,7 @@
       '</td><td>' + escapeReportText(shape.count ?? 0) + ' / ' + escapeReportText(shape.eligible ?? 0) +
       '</td><td>' + (Number.isFinite(Number(shape.share)) ? Number(shape.share).toFixed(1) + '%' : 'Not available') +
       '</td><td>' + escapeReportText(shape.confidence || 'Not recorded') +
+      '</td><td>High ' + escapeReportText(shape.evidence?.High ?? 0) + ', Moderate ' + escapeReportText(shape.evidence?.Moderate ?? 0) + ', Low ' + escapeReportText(shape.evidence?.Low ?? 0) +
       '</td><td>' + escapeReportText(shape.consistentRuns ?? 0) + ' / ' + escapeReportText(shape.sustainedRuns ?? 0) +
       '</td></tr>').join('');
     const formationSection = formation
@@ -173,7 +174,8 @@
         escapeReportText(formation.frameCount ?? 0) + ' sampled frames and identified ' +
         escapeReportText(formationShapes.length) +
         ' team/phase shape pattern(s). These are sample-based geometric observations, not a definitive tactical verdict.</p>' +
-        (formationRows ? '<table><tr><th>Team</th><th>Possession phase</th><th>Estimated shape</th><th>Shape samples / eligible</th><th>Sample share</th><th>Geometry confidence</th><th>Consistent / sustained runs</th></tr>' + formationRows + '</table>' : '<p>No valid 11-player shape patterns were recorded.</p>')
+        '<p>Possession evidence: explicit labels ' + escapeReportText(formation.explicitFrames ?? 0) + ', repeated proximity-estimated phase samples ' + escapeReportText(formation.phaseEstimated ?? 0) + ', isolated estimates ' + escapeReportText(formation.singleEstimateFrames ?? 0) + ', contested samples ' + escapeReportText(formation.contestedFrames ?? 0) + ', and otherwise unconfirmed samples ' + escapeReportText(formation.unconfirmedFrames ?? 0) + '.</p>' +
+        (formationRows ? '<table><tr><th>Team</th><th>Possession phase</th><th>Estimated shape</th><th>Shape samples / eligible</th><th>Sample share</th><th>Geometry confidence</th><th>Evidence grades</th><th>Consistent / sustained runs</th></tr>' + formationRows + '</table>' : '<p>No valid 11-player shape patterns were recorded.</p>')
       : '<h2>Formation review</h2><p>Not completed. Run the coach-assisted formation review and calibrate the pitch to add this section.</p>';
     const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Full-match sampled analysis report</title>' +
