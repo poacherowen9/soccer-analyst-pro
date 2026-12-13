@@ -43,6 +43,13 @@ class SoccerTrackColabNotebookTests(unittest.TestCase):
         self.assertIn("nothing was uploaded to GitHub", self.code)
         self.assertNotIn("git push", self.code.lower())
 
+    def test_notebook_runs_local_detector_and_evaluator(self):
+        self.assertIn("STRIDE = max(1, round(fps / 5))", self.code)
+        self.assertIn("run_local_detection_baseline.py", self.code)
+        self.assertIn("evaluate_video_tracking.py", self.code)
+        self.assertIn("m1_evaluation_report.json", self.code)
+        self.assertIn("Faster R-CNN", self.code)
+
 
 if __name__ == "__main__":
     unittest.main()
