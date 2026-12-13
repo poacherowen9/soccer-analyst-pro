@@ -88,6 +88,32 @@ const { chromium } = require('playwright');
       }));
     });
     const phaseCases = await page.evaluate(() => window.__possessionPhaseTest);
+    const evidenceSummary = await page.evaluate(() => {
+      const summarize = window.splSummarizeVideoPossessionEvidence;
+      if (typeof summarize !== 'function') throw new Error('Possession evidence summary is not exposed for tests');
+      return summarize([
+        { possessionSource: 'explicit', possessionTeam: 'ours' },
+        { possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours', possessionPhaseStatus: 'repeated-proximity-estimate' },
+        { possessionSource: 'ball-proximity-estimate', possessionTeam: 'opp', possessionPhaseStatus: 'single-sample-estimate' },
+        { possessionEstimateStatus: 'contested-near-ball', possessionPhaseStatus: 'contested' },
+        { possessionPhaseStatus: 'unknown' }
+      ]);
+    });
+    assert.deepEqual(evidenceSummary, {
+      ballFrames: 0,
+      explicitFrames: 1,
+      phaseEstimated: 1,
+      singleEstimateFrames: 1,
+      contestedFrames: 1,
+      unconfirmedFrames: 1
+    }, 'possession evidence categories must be mutually exclusive and account for every sample');
+    assert.equal(
+      evidenceSummary.explicitFrames + evidenceSummary.phaseEstimated +
+      evidenceSummary.singleEstimateFrames + evidenceSummary.contestedFrames +
+      evidenceSummary.unconfirmedFrames,
+      5,
+      'possession evidence categories must sum to the total sample count'
+    );
     assert.deepEqual(phaseCases.map(x => x.status), [
       'repeated-proximity-estimate', 'repeated-proximity-estimate',
       'repeated-proximity-estimate', 'repeated-proximity-estimate',
