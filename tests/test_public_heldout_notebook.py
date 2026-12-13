@@ -19,6 +19,8 @@ class PublicHeldoutNotebookTests(unittest.TestCase):
         self.assertIn("prepare_first_half", source)
         self.assertIn("--mapx", source)
         self.assertIn("--mapy", source)
+        self.assertEqual(source.count("--mapx"), 2)
+        self.assertEqual(source.count("--mapy"), 2)
         self.assertIn("track_buffer: 6", source)
         self.assertIn("--tracker-config", source)
         self.assertIn("132831", source)
