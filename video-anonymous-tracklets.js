@@ -55,9 +55,11 @@
       ids.add(track.id);
       maxId = Math.max(maxId, Number(track.id.slice(1)));
     }
-    if (state.nextId <= maxId || (state.lastTimestampSeconds !== null &&
+    const allTracks = [...state.active, ...state.completed];
+    if (state.nextId <= maxId || (allTracks.length > 0 && state.lastTimestampSeconds === null) ||
+        (state.lastTimestampSeconds !== null &&
         (!Number.isFinite(state.lastTimestampSeconds) || state.lastTimestampSeconds < 0 ||
-         [...state.active, ...state.completed].some(track => track.lastTimestampSeconds > state.lastTimestampSeconds)))) {
+         allTracks.some(track => track.lastTimestampSeconds > state.lastTimestampSeconds)))) {
       throw new TypeError('Inconsistent tracklet state sequence');
     }
     for (const key of ['frames', 'acceptedPersonDetections', 'malformedDetections', 'lowConfidenceDetections', 'ambiguousDetections', 'unassignedDetections']) {
