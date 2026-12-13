@@ -26,9 +26,9 @@ class SoccerTrackGsrCsvTests(unittest.TestCase):
         self.assertEqual(image_id_to_frame_index(5), 5)
 
     def test_pitch_coordinates_map_to_portrait_website_pitch(self):
-        self.assertEqual(pitch_to_app_coordinates(0, 0), (50.0, 50.0))
+        self.assertEqual(pitch_to_app_coordinates(0, 0), (0.5, 0.5))
         self.assertEqual(pitch_to_app_coordinates(-52.5, -34), (0.0, 0.0))
-        self.assertEqual(pitch_to_app_coordinates(52.5, 34), (100.0, 100.0))
+        self.assertEqual(pitch_to_app_coordinates(52.5, 34), (1.0, 1.0))
 
     def test_exports_player_with_team_and_jersey(self):
         annotation = {
@@ -41,7 +41,7 @@ class SoccerTrackGsrCsvTests(unittest.TestCase):
         self.assertEqual(row["team"], "home")
         self.assertEqual(row["player_id"], "player-9")
         self.assertEqual(row["jersey"], "9")
-        self.assertEqual((row["x"], row["y"]), (50.0, 50.0))
+        self.assertEqual((row["x"], row["y"]), (0.5, 0.5))
 
     def test_can_swap_left_and_right_team_labels(self):
         annotation = {
@@ -114,8 +114,8 @@ class SoccerTrackGsrCsvTests(unittest.TestCase):
         row = annotation_to_tracking_row(annotation, {})
         self.assertEqual(row["team"], "home")
         self.assertEqual(row["player_id"], "legacy-2")
-        self.assertEqual(row["x"], round((-5.0 + 34.0) / 68.0 * 100, 4))
-        self.assertEqual(row["y"], round((10.0 + 52.5) / 105.0 * 100, 4))
+        self.assertEqual(row["x"], round((-5.0 + 34.0) / 68.0, 6))
+        self.assertEqual(row["y"], round((10.0 + 52.5) / 105.0, 6))
 
     def test_exports_ball_as_special_tracking_row(self):
         annotation = {
