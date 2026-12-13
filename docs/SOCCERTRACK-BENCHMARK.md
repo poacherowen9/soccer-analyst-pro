@@ -272,3 +272,17 @@ The runner creates mild, moderate and severe scenarios with controlled missed de
 **Interpretation boundary:** these are synthetic association stress tests, not detector evaluations, not independent validation, and not real-footage accuracy claims. The synthetic detections start from the reference boxes, so they cannot reveal detector domain shift, missed small players, camera motion, broadcast cuts, or annotation bias. Use the harness to find algorithm weaknesses and regressions; only manually reviewed, held-out real match footage can support a real-world accuracy claim. The greedy tracker remains the browser/default baseline until that evidence exists.
 
 The public SoccerNet tracking benchmark remains a potential source of additional football-specific association evaluation, but its official documentation distinguishes public tracking annotations from gated raw tracking video. Do not claim a complete video-based benchmark can be run without the required footage or access. The official tracking README describes MOT-style 10-column CSV annotations and separate train/test/challenge splits. <https://github.com/SoccerNet/sn-tracking> <https://www.soccer-net.org/data>
+
+
+## Held-out MOT match selection correction
+
+The earlier Colab benchmark incorrectly requested match **117093** for MOT evaluation. That match is in the dataset's GSR/BAS development population, not the official MOT held-out test split, so the public mirror correctly had no matching MOT sequence for that request. Do not keep retrying 117093 for MOT.
+
+The official `baselines/mot/config.yaml` defines the held-out MOT sequences as `128057_1st`, `128057_2nd`, `132831_1st`, and `132831_2nd`. The Colab notebook now tries match `128057` first and `132831` second, downloads only video + MOT assets, and initially evaluates a 10-second first-half sample. The downloader now recognizes the actual per-half folder names (`mot/128057_1st`, `mot/128057_2nd`, etc.). This also avoids downloading the much larger GSR/BAS assets when they are not needed for image-space MOT scoring.
+
+This corrects the source-selection error; it does **not** mean the Google Drive mirror has been verified to contain either test match. If both candidates are absent from the public mirror, stop and report that source limitation rather than falling back to GSR `bbox_image` as MOT ground truth or requesting the user's acceptance of an NDA. The official SoccerTrack v2 page identifies Google Drive as a mirror that may lag the canonical gated Hugging Face source. The user has explicitly declined NDA access, so the workflow must stay on public no-NDA sources.
+
+Official references:
+- https://github.com/AtomScott/SoccerTrack-v2/blob/main/baselines/mot/config.yaml
+- https://github.com/AtomScott/SoccerTrack-v2/blob/main/docs/format-mot.md
+- https://atomscott.github.io/SoccerTrack-v2/
