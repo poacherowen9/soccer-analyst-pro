@@ -120,6 +120,10 @@
       ['Video sample window', (result.sampleStartSeconds ?? 0) + 's to ' + (result.sampleEndSeconds ?? 0) + 's'],
       ['Sampling interval', (result.sampleIntervalSeconds ?? 'Not recorded') + ' seconds'],
       ['Processed samples', (result.processedSamples ?? 0) + ' / ' + (result.expectedSamples ?? 0)],
+      ['Timestamp sources', Object.entries(result.timestampSourceCounts || {}).map(([source, count]) => source + ': ' + count).join(' • ') || 'Not recorded'],
+      ['Unique decoded timestamps', result.uniqueTimestampSamples ?? 'Not recorded'],
+      ['Duplicate frames skipped', result.duplicateDecodedSamples ?? 'Not recorded'],
+      ['Timestamp-rejected samples', result.timestampRejectedSamples ?? 'Not recorded'],
       ['Inference coverage', Number.isFinite(result.inferenceCoverage) ? Math.round(result.inferenceCoverage * 100) + '%' : 'Not available'],
       ['Person detections', result.personDetections ?? 0],
       ['Sports-ball detections', result.ballDetections ?? 0],
@@ -149,6 +153,12 @@
     }
     if (Number(result.processedSamples) < Number(result.expectedSamples)) {
       qualityNotes.push('Not all planned samples were processed. This report covers only the successfully processed samples.');
+    }
+    if (Number(result.timestampRejectedSamples) > 0) {
+      qualityNotes.push('One or more decoded samples were rejected because their timestamps were invalid or non-increasing. Temporal coverage may be incomplete.');
+    }
+    if (Number(result.duplicateDecodedSamples) > 0) {
+      qualityNotes.push('Duplicate decoded frames were skipped to avoid counting the same timestamp more than once.');
     }
     if (!(Number(result.trackletCount) > 0)) {
       qualityNotes.push('No anonymous person tracklets were produced. Player-level review is unavailable for this run.');
