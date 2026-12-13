@@ -2,7 +2,7 @@
 
 (function (root) {
   const FORMAT = 'soccer-performance-lab-anonymous-tracklets';
-  const VERSION = 2;
+  const VERSION = 3;
   const MAX_TRACKLETS = 50000;
   const MAX_ASSIGNMENT_TRACKS = 100;
 
