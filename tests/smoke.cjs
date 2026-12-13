@@ -1203,7 +1203,7 @@ const fs = require('fs');
   if (await page.locator('#pitch .marker').count() !== 11) throw new Error('Saved custom formation did not recreate 11 markers');
   await page.locator('#formation').selectOption('4-2-3-1');
   const draggableMarker = page.locator('#pitch .marker').nth(9);
-  await draggableMarker.scrollIntoViewIfNeeded();
+  await draggableMarker.evaluate(el => el.scrollIntoView({block:'center',inline:'center',behavior:'instant'}));
   const draggedMarkerId = await draggableMarker.getAttribute('data-marker-id');
   const markerBeforeDrag = await draggableMarker.evaluate(el => ({left:el.style.left,top:el.style.top}));
   const markerBox = await draggableMarker.boundingBox();
