@@ -848,6 +848,8 @@ async function loadDetectionModel(){let button=$('loadDetectionModel');button.di
  for(let j=1;j<=n;j++){const row=p[j]-1,col=j-1;if(row>=0&&row<rows&&col<cols&&matrix[row][col]<unmatchedCost)result[row]=col}
  return result;
 }
+window.splMinimumCostTrackAssignment=minimumCostTrackAssignment;
+window.splTrackletAssociationGeometry=trackletAssociationGeometry;
 async function estimateCameraMotionShifts(frames){
  const width=64,height=36,edges=[];
  for(const frame of frames){
