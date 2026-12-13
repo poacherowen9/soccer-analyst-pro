@@ -180,7 +180,7 @@
       '</td><td>High ' + escapeReportText(shape.evidence?.High ?? 0) + ', Moderate ' + escapeReportText(shape.evidence?.Moderate ?? 0) + ', Low ' + escapeReportText(shape.evidence?.Low ?? 0) +
       '</td><td>' + escapeReportText(shape.consistentFrames ?? 0) +
       '</td><td>' + escapeReportText(shape.consistentRuns ?? 0) + ' / ' + escapeReportText(shape.sustainedRuns ?? 0) +
-      '</td><td>' + (Number.isFinite(Number(shape.longestSustained)) ? Number(shape.longestSustained).toFixed(1) + 's' : 'Not available') +
+      '</td><td>' + (shape.longestSustained !== null && shape.longestSustained !== undefined && Number.isFinite(Number(shape.longestSustained)) ? Number(shape.longestSustained).toFixed(1) + 's' : 'Not available') +
       '</td></tr>').join('');
     const formationSection = formation
       ? '<h2>Coach-assisted formation review</h2><p>Reviewed ' +
