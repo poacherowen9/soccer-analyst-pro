@@ -156,6 +156,7 @@ tr:hover td{background:#fbfcff}
 <div class="field"><label for="runnerSampleInterval">Sample interval</label><select id="runnerSampleInterval"><option value="1">Every 1 second</option><option value="2">Every 2 seconds</option><option value="4" selected>Every 4 seconds</option><option value="10">Every 10 seconds (overview only)</option></select></div>
 <div class="field"><label for="runnerChunkSeconds">Processing chunk</label><select id="runnerChunkSeconds"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">60 seconds</option></select></div>
 </div>
+<p class="hint">Ball tracklet hypotheses are only attempted at the 1-second sample interval. At wider intervals, the system explicitly withholds ball-path associations rather than implying continuity it cannot support.</p>
 <div class="row" style="flex-wrap:wrap">
 <button class="btn primary" id="runFullMatchRunner" disabled>Run sequential analysis</button>
 <button class="btn" id="pauseFullMatchRunner" disabled>Pause</button>
