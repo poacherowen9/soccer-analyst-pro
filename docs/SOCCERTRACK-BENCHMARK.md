@@ -216,7 +216,7 @@ Ground truth is for evaluation only. Do not feed annotation boxes or IDs into th
 ## One-click held-out match preparation in Google Colab
 
 A no-login notebook for the official held-out sequence `128057_1st` is available at
-`notebooks/soccertrack_v2_heldout_117093_colab.ipynb`. It downloads raw calibration inputs + the first-half MOT annotations, trims the raw panorama with the official padding metadata, regenerates the official fisheye remap, validates FPS/dimensions against `seqinfo.ini`, and compares greedy, motion, and ByteTrack on a 30-second sample. Match 132831 is excluded until its documented calibration/ground-truth issue is resolved. No Hugging Face token or NDA is required. It keeps footage and outputs in the temporary Colab runtime and does not upload them.
+`notebooks/soccertrack_v2_heldout_128057_colab.ipynb`. It downloads raw calibration inputs + the first-half MOT annotations, trims the raw panorama with the official padding metadata, regenerates the official fisheye remap, validates FPS/dimensions against `seqinfo.ini`, and compares greedy, motion, and ByteTrack on a 30-second sample. Match 132831 is excluded until its documented calibration/ground-truth issue is resolved. No Hugging Face token or NDA is required. It keeps footage and outputs in the temporary Colab runtime and does not upload them.
 
 ## Legacy M1 preparation in Google Colab
 
