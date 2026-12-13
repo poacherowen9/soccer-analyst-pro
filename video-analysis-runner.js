@@ -228,7 +228,8 @@
       }
       const expected = planner.getChunk(plan, index);
       if (saved.observations.length !== expected.samples.length) throw new Error('Stored chunk sample count mismatch');
-      const savedIntegrity = await sha256Text(stable({ ...saved, integrityDigest: undefined }), cryptoProvider).catch(() => null);
+      const { integrityDigest, ...savedBody } = saved;
+      const savedIntegrity = await sha256Text(stable(savedBody), cryptoProvider);
       if (!saved.integrityDigest || saved.integrityDigest !== savedIntegrity) throw new Error('Stored chunk integrity check failed');
       saved.observations.forEach((observation, offset) => {
         const sample = expected.samples[offset];
@@ -335,7 +336,6 @@
       for (let chunkIndex = 0; chunkIndex < plan.chunkCount; chunkIndex++) {
         throwIfAborted(signal);
         const saved = await store.get(storagePrefix + chunkIndex);
-        const expected = planner.getChunk(plan, chunkIndex);
         for (let offset = 0; offset < saved.observations.length; offset++) {
           const observation = saved.observations[offset];
           if (observation.duplicateDecodedFrame) continue;
