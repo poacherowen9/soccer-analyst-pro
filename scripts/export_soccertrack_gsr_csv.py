@@ -34,11 +34,13 @@ def pitch_to_app_coordinates(x_pitch, y_pitch):
         raise ValueError("pitch coordinates must be finite")
     # The website's tactical board uses the 68m width horizontally and 105m
     # length vertically. Attack direction can be selected in the UI.
-    app_x = (y_pitch + 34.0) / 68.0 * 100.0
-    app_y = (x_pitch + 52.5) / 105.0 * 100.0
-    if not (0 <= app_x <= 100 and 0 <= app_y <= 100):
+    app_x = (y_pitch + 34.0) / 68.0
+    app_y = (x_pitch + 52.5) / 105.0
+    if not (0 <= app_x <= 1 and 0 <= app_y <= 1):
         return None
-    return round(app_x, 4), round(app_y, 4)
+    # Emit 0..1 values: the website importer reliably expands these to 0..100,
+    # including players very close to the pitch origin/boundaries.
+    return round(app_x, 6), round(app_y, 6)
 
 
 def annotation_to_tracking_row(annotation, categories, fps=25.0, stride_frames=5,
