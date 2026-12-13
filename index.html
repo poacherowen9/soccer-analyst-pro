@@ -480,8 +480,8 @@ function applyPossessionPhaseConfidence(frames,maxGapSeconds=10){
  (Array.isArray(frames)?frames:[]).forEach(frame=>{
   if(frame.possessionSource==='explicit'&&(frame.possessionTeam==='ours'||frame.possessionTeam==='opp')){confirm();frame.possessionPhaseTeam=frame.possessionTeam;frame.possessionPhaseStatus='explicit';return}
   if(frame.possessionSource==='ball-proximity-estimate'&&(frame.possessionTeam==='ours'||frame.possessionTeam==='opp')){
-   const timestamp=Number(frame.timestamp);
-   if(!Number.isFinite(timestamp)||timestamp<0){confirm();frame.possessionPhaseTeam='';frame.possessionPhaseStatus='unknown';return}
+   const timestamp=frame.timestamp;
+   if(typeof timestamp!=='number'||!Number.isFinite(timestamp)||timestamp<0){confirm();frame.possessionPhaseTeam='';frame.possessionPhaseStatus='unknown';return}
    const last=run[run.length-1],gap=last?timestamp-Number(last.timestamp):0;
    if(last&&(last.possessionTeam!==frame.possessionTeam||!Number.isFinite(gap)||gap<=0||gap>gapLimit))confirm();
    run.push(frame);frame.possessionPhaseTeam='';frame.possessionPhaseStatus='single-sample-estimate';return;
