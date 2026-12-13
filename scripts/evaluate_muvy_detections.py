@@ -14,7 +14,7 @@ from pathlib import Path
 
 from evaluate_video_tracking import match_boxes, validate_frames
 
-PERSON_CLASSES = {"player", "goalkeeper", "referee"}
+PERSON_CLASSES = {"player", "goalkeeper", "referee", "person playing"}
 BALL_CLASSES = {"sports ball", "sports_ball"}
 
 
@@ -50,12 +50,14 @@ def load_muvy_reference(info_path, detections_path, stride=1):
             if not stripped or stripped.lower().startswith("frame_id"):
                 continue
             parts = stripped.split()
-            # The source format writes the two-word class "sports ball"
-            # without quoting, so those rows contain nine tokens.
-            if len(parts) == 9 and parts[2:4] == ["sports", "ball"]:
-                class_name, confidence_index, box_start = "sports ball", 4, 5
+            # MUVY uses both one-token labels (e.g. goalkeeper) and
+            # two-token labels (e.g. "person playing", "sports ball").
+            if len(parts) == 9:
+                class_name = " ".join(parts[2:4])
+                confidence_index, box_start = 4, 5
             elif len(parts) == 8:
-                class_name, confidence_index, box_start = parts[2], 3, 4
+                class_name = parts[2]
+                confidence_index, box_start = 3, 4
             else:
                 raise ValueError(f"detections_info row {line_number} has an unsupported field layout")
             try:
