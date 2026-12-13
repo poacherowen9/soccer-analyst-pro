@@ -1,0 +1,47 @@
+name: Stage 1C runner foundation tests
+on:
+  push:
+    branches: [work/stage1c-local-runner-port]
+  pull_request:
+    branches: [work/stage1b-canonical-fingerprint]
+permissions:
+  contents: read
+jobs:
+  stage1c:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate planner syntax and tests
+        run: |
+          node --check video-sample-planner.js
+          node --check tests/video-sample-planner.test.cjs
+          node --check video-anonymous-tracklets.js
+          node --check tests/video-anonymous-tracklets.test.cjs
+          node --check video-analysis-runner.js
+          node --check tests/video-analysis-runner.test.cjs
+          node --check video-fingerprint.js
+          node --check video-checkpoint.js
+          node --check tests/video-analysis-runner-browser.cjs
+          node --check tests/video-analysis-decoder-browser.cjs
+      - name: Run deterministic sample planner tests
+        run: node tests/video-sample-planner.test.cjs
+      - name: Run anonymous tracklet tests
+        run: node tests/video-anonymous-tracklets.test.cjs
+      - name: Run browser-local runner tests
+        run: node tests/video-analysis-runner.test.cjs
+      - name: Install pinned Playwright browser test dependency
+        run: |
+          npm install --prefix /tmp/spl-test-deps --no-save --no-audit --no-fund playwright@1.57.0
+          /tmp/spl-test-deps/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run browser IndexedDB and local Blob integration test
+        run: |
+          python3 -m http.server 4174 --bind 127.0.0.1 >/tmp/spl-stage1c-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4174/tests/runner-browser-fixture.html >/dev/null && break || sleep 1; done
+          NODE_PATH=/tmp/spl-test-deps/node_modules node tests/video-analysis-runner-browser.cjs
+          NODE_PATH=/tmp/spl-test-deps/node_modules node tests/video-analysis-decoder-browser.cjs
