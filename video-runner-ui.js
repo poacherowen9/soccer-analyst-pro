@@ -190,6 +190,7 @@
         throw new Error('The manual tracklet review and pitch calibration panels are unavailable on this page.');
       }
       window.renderTrackletReview();
+      if (typeof window.renderDetectedFrameGallery === 'function') window.renderDetectedFrameGallery();
       window.populatePitchCalibrationFrames();
       const review = document.getElementById('trackletReview');
       if (review && typeof review.scrollIntoView === 'function') review.scrollIntoView({ behavior: 'smooth', block: 'start' });
