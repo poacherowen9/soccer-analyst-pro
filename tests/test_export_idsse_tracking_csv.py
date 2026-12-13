@@ -33,19 +33,19 @@ class FakeTime:
 class IdsseTrackingExportTests(unittest.TestCase):
     def setUp(self):
         self.dimensions = SimpleNamespace(
-            x_dim=SimpleNamespace(min=0.0, max=105.0),
-            y_dim=SimpleNamespace(min=0.0, max=68.0),
+            x_dim=SimpleNamespace(min=-52.5, max=52.5),
+            y_dim=SimpleNamespace(min=-34.0, max=34.0),
         )
         self.start = FakeTime(0)
 
     def test_maps_metric_pitch_axes_to_portrait_normalized_coordinates(self):
-        self.assertEqual(pitch_to_app_coordinates(0, 0, self.dimensions), (0.0, 0.0))
-        self.assertEqual(pitch_to_app_coordinates(105, 68, self.dimensions), (1.0, 1.0))
-        self.assertEqual(pitch_to_app_coordinates(52.5, 34, self.dimensions), (0.5, 0.5))
+        self.assertEqual(pitch_to_app_coordinates(-52.5, -34, self.dimensions), (0.0, 0.0))
+        self.assertEqual(pitch_to_app_coordinates(52.5, 34, self.dimensions), (1.0, 1.0))
+        self.assertEqual(pitch_to_app_coordinates(0, 0, self.dimensions), (0.5, 0.5))
 
     def test_rejects_nonfinite_or_out_of_pitch_coordinates(self):
         self.assertIsNone(pitch_to_app_coordinates(float("nan"), 2, self.dimensions))
-        self.assertIsNone(pitch_to_app_coordinates(106, 2, self.dimensions))
+        self.assertIsNone(pitch_to_app_coordinates(53, 2, self.dimensions))
         with self.assertRaisesRegex(ValueError, "positive"):
             pitch_to_app_coordinates(1, 1, SimpleNamespace(
                 x_dim=SimpleNamespace(min=1, max=1),
@@ -62,10 +62,10 @@ class IdsseTrackingExportTests(unittest.TestCase):
             ball_state=SimpleNamespace(value="alive"),
             ball_owning_team=home,
             players_data={
-                p1: SimpleNamespace(coordinates=SimpleNamespace(x=52.5, y=17)),
-                p2: SimpleNamespace(coordinates=SimpleNamespace(x=52.5, y=51)),
+                p1: SimpleNamespace(coordinates=SimpleNamespace(x=0, y=-17)),
+                p2: SimpleNamespace(coordinates=SimpleNamespace(x=0, y=17)),
             },
-            ball_coordinates=SimpleNamespace(x=52.5, y=34),
+            ball_coordinates=SimpleNamespace(x=0, y=0),
         )
         rows = frame_to_rows(frame, self.dimensions, self.start)
         self.assertEqual(len(rows), 3)
@@ -87,8 +87,8 @@ class IdsseTrackingExportTests(unittest.TestCase):
             time=FakeTime(1),
             ball_state=SimpleNamespace(value="dead"),
             ball_owning_team=home,
-            players_data={player: SimpleNamespace(coordinates=SimpleNamespace(x=20, y=20))},
-            ball_coordinates=SimpleNamespace(x=20, y=20),
+            players_data={player: SimpleNamespace(coordinates=SimpleNamespace(x=0, y=0))},
+            ball_coordinates=SimpleNamespace(x=0, y=0),
         )
         rows = frame_to_rows(frame, self.dimensions, self.start)
         self.assertTrue(rows)
@@ -104,9 +104,9 @@ class IdsseTrackingExportTests(unittest.TestCase):
                 ball_state=SimpleNamespace(value="alive"),
                 ball_owning_team=home,
                 players_data={player: SimpleNamespace(
-                    coordinates=SimpleNamespace(x=30, y=20)
+                    coordinates=SimpleNamespace(x=-10, y=-10)
                 )},
-                ball_coordinates=SimpleNamespace(x=31, y=21),
+                ball_coordinates=SimpleNamespace(x=-9, y=-9),
             )
         period = SimpleNamespace(start_time=self.start)
         dataset = SimpleNamespace(
