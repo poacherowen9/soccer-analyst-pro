@@ -19,6 +19,7 @@
   let lastResult = null;
   let lastPlan = null;
   let lastFile = null;
+  let lastVideoObjectUrl = null;
 
   function setStatus(message, error = false) {
     status.textContent = message;
@@ -130,7 +131,7 @@
         reviewButton.className = 'btn';
         reviewButton.textContent = 'View first appearance';
         reviewButton.addEventListener('click', async () => {
-          if (!localSourceReady() || fileInput.files[0] !== lastFile) {
+          if (!localSourceReady() || videoObject !== lastVideoObjectUrl) {
             setStatus('Reload the original local video file before reviewing this tracklet.', true);
             return;
           }
@@ -268,6 +269,7 @@
       lastResult = result;
       lastPlan = plan;
       lastFile = file;
+      lastVideoObjectUrl = videoObject;
       renderResult(result);
       setStatus('Sequential analysis complete. ' + result.processedSamples + ' samples processed; ' +
         result.trackletCount + ' provisional tracklets. Results and checkpoints remain in this browser.');
@@ -312,6 +314,7 @@
       lastResult = null;
       lastPlan = null;
       lastFile = null;
+      lastVideoObjectUrl = null;
       setStatus('All local sequential analysis data and checkpoints have been cleared from this browser.');
     } catch (error) {
       setStatus('Could not clear local analysis data: ' + (error?.message || error), true);
