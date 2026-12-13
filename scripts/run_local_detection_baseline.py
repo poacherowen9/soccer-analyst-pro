@@ -77,6 +77,7 @@ def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600,
     if fps <= 0:
         raise RuntimeError("Video has invalid FPS")
     predictions, tracks, next_id = [], {}, 1
+    next_frame_index = 0
     motion_tracker = None
     if tracker == "motion":
         sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -84,8 +85,10 @@ def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600,
         motion_tracker = MotionTracker(max_age=max_age)
     for frame_info in frames:
         source_frame = int(frame_info["sourceFrame"])
-        cap.set(cv2.CAP_PROP_POS_FRAMES, source_frame)
-        ok, bgr = cap.read()
+        from video_frame_reader import read_frame_at
+        ok, bgr, next_frame_index = read_frame_at(
+            cap, source_frame, next_frame_index, cv2.CAP_PROP_POS_FRAMES
+        )
         if not ok:
             cap.release()
             raise RuntimeError(f"Could not read source frame {source_frame}")
