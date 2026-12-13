@@ -87,6 +87,21 @@ python scripts/sweep_detection_thresholds.py \
 
 The sweep reports person and sports-ball precision, recall and F1 alongside IDF1, identity switches, fragmentations and tracklet-ID coverage. It filters the saved detections by their recorded confidence; it does not rerun the model or repair missed detections and identity switches. Use it to inspect the precision/recall trade-off on a development/validation match, then rerun inference at a selected threshold before producing a final benchmark export. Do not tune against held-out test matches. Keep the original export unchanged.
 
+
+## Per-player tracking diagnostics
+
+To inspect which annotated players are missed or assigned inconsistent tracklets, run the per-player diagnostic on the same aligned reference and browser prediction export:
+
+```bash
+python scripts/diagnose_player_tracking.py \
+  path/to/reference.json path/to/predictions.json \
+  --iou 0.5 --out path/to/player-diagnostics.json
+```
+
+The output reports, for each reference player ID, detection recall, the share of matched detections that carry a tracklet ID, the number of distinct tracklet IDs, dominant-tracklet purity, observed tracklet changes, and fragmentation after a missed visible observation. Players are only counted as missed on timestamps where they appear in the reference annotations. This avoids treating a player who is legitimately outside the annotated frame as a tracking failure.
+
+Use this as a diagnostic, not as proof of a real player's identity. The reference IDs are ground-truth annotation labels; they are never supplied to the detector or tracker. Results are only comparable when the reference and prediction exports have identical ordered timestamps and use the same frames. The tool requires the version 1 Soccer Performance Lab frame-detection export.
+
 ## What this benchmark does and does not prove
 
 SoccerTrack v2 uses fixed panoramic full-pitch footage. It is suitable for measuring detection and identity continuity in that camera setup. It does not establish performance on broadcast footage with zooms, pans, replays or cuts. We will need a separate broadcast benchmark before making those claims.
