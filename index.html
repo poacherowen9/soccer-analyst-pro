@@ -870,6 +870,92 @@ canvas{max-width:100%}
  #page-matches .form-grid{grid-template-columns:minmax(0,1fr)}
 }
 
+
+
+/* Dashboard + opposition workspace finishing pass */
+#page-home .dashboard-launch{
+ background:linear-gradient(145deg,#17283b,#111f30)!important;
+ color:#e8eef6!important;
+ border:1px solid #344a61!important;
+ box-shadow:0 9px 22px rgba(0,0,0,.15)!important;
+ border-radius:13px!important;
+}
+#page-home .dashboard-launch:hover{
+ background:linear-gradient(145deg,#1d344a,#142438)!important;
+ border-color:#66839c!important;
+ box-shadow:0 14px 28px rgba(0,0,0,.24)!important;
+ transform:translateY(-2px);
+}
+#page-home .launch-copy b{color:#f0f5fb!important}
+#page-home .launch-copy small{color:#aebed0!important}
+#page-home .launch-arrow{color:#c5ee91!important}
+#page-home .grid.stats>.card{
+ background:linear-gradient(150deg,#17283b,#111f30)!important;
+ border:1px solid #344a61!important;
+}
+#page-home .grid.stats .value{color:#c5ee91!important}
+#page-home .grid.stats .statlabel{color:#9fb2c6!important}
+#page-home .grid.two>.card .title{color:#f0f5fb!important}
+#page-home .empty{
+ background:#101e2e!important;color:#aebed0!important;
+ border:1px dashed #40566d!important;border-radius:10px!important;
+}
+#page-opposition .head{
+ background:radial-gradient(circle at 88% 10%,rgba(116,166,199,.16),transparent 34%),linear-gradient(118deg,#14263a,#101b2b 72%,#172d40)!important;
+ border:1px solid #30465c!important;border-radius:15px!important;
+ padding:22px 24px!important;margin-bottom:16px!important;
+ box-shadow:0 14px 32px rgba(0,0,0,.2)!important;
+}
+#page-opposition .head h2{color:#f2f6fb!important}
+#page-opposition .head .muted{color:#a9bbcd!important}
+#page-opposition .grid>.card{
+ background:linear-gradient(150deg,#17283b,#121f30)!important;
+ color:#e8eef6!important;border:1px solid #344a61!important;
+ border-radius:13px!important;box-shadow:0 8px 22px rgba(0,0,0,.13)!important;
+}
+#page-opposition .card h3,#page-opposition .card h4,
+#page-opposition .title{color:#f0f5fb!important}
+#page-opposition .muted,#page-opposition .hint{color:#aebed0!important}
+#page-opposition .field label{color:#c5d2df!important;font-weight:700}
+#page-opposition input,#page-opposition select,#page-opposition textarea{
+ background:#0b1725!important;color:#edf3fa!important;
+ border:1px solid #3a5068!important;border-radius:8px!important;
+ color-scheme:dark;
+}
+#page-opposition input::placeholder,#page-opposition textarea::placeholder{
+ color:#8296ab!important;opacity:1;
+}
+#page-opposition input:focus,#page-opposition select:focus,
+#page-opposition textarea:focus{
+ outline:0!important;border-color:#a7e36b!important;
+ box-shadow:0 0 0 3px rgba(167,227,107,.13)!important;
+}
+#page-opposition option{background:#101d2c!important;color:#edf3fa!important}
+#page-opposition .btn:not(.primary){
+ background:#20344a!important;color:#e8eef6!important;border-color:#40566d!important;
+}
+#page-opposition .btn.primary{
+ background:linear-gradient(135deg,#c0f77b,#91d955)!important;
+ border-color:#a8e66a!important;color:#102033!important;
+}
+#page-opposition #oppCoverage{
+ background:linear-gradient(135deg,#1b3044,#17283a)!important;
+ color:#d7e3ef!important;border-color:#3a536b!important;
+}
+#page-opposition #opposition .session{
+ background:linear-gradient(145deg,#17283b,#111f30)!important;
+ color:#e8eef6!important;border:1px solid #344a61!important;
+ border-radius:11px!important;
+}
+#page-opposition #opposition .session h4{color:#f0f5fb!important}
+#page-opposition #opposition .session p,
+#page-opposition #opposition .session .hint{color:#aebed0!important}
+@media(max-width:700px){
+ #page-opposition .head{padding:17px!important}
+ #page-opposition .form-grid{grid-template-columns:minmax(0,1fr)}
+ #page-home .dashboard-launch{min-height:88px}
+}
+
 </style></head><body><div class="app">
 <aside class="side" id="side"><div class="brand"><div class="logo">S</div><div><b>SOCCER PERFORMANCE LAB</b><small>ANALYSIS • DEVELOPMENT • RECRUITING</small></div></div>
 <div class="group"><div class="label">Overview</div><button class="nav active" data-page="home">▦ &nbsp;Dashboard</button></div>
