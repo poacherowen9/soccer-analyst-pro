@@ -103,7 +103,7 @@ const { chromium } = require('playwright');
     for await (const chunk of reportStream) reportChunks.push(chunk);
     const reportHtml = Buffer.concat(reportChunks).toString('utf8');
     assert.match(reportHtml, /Data-quality checks/);
-    assert.match(reportHtml, /does not establish complete tracking or tactical accuracy/i);
+    assert.match(reportHtml, /do not establish complete tracking or tactical accuracy/i);
     assert.match(reportHtml, /Interpretation and limitations/);
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download detailed sampled detections' }).click();
