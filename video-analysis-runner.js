@@ -100,6 +100,56 @@
     if (video.readyState >= 2 && Math.abs(video.currentTime - target) <= 0.0005) {
       return { requestedTime: timestampSeconds, actualTime: Number(video.currentTime), timestampSource: 'already-decoded-current-time' };
     }
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      const actualTime = await new Promise((resolve, reject) => {
+        let callbackId = null, timer, seeked = false, pendingMediaTime = null;
+        const cleanup = () => {
+          clearTimeout(timer);
+          video.removeEventListener('seeked', onSeeked);
+          video.removeEventListener('error', onError);
+          if (signal) signal.removeEventListener('abort', onAbort);
+          if (callbackId !== null && typeof video.cancelVideoFrameCallback === 'function') {
+            try { video.cancelVideoFrameCallback(callbackId); } catch {}
+          }
+        };
+        const finish = value => { cleanup(); resolve(value); };
+        const onError = () => { cleanup(); reject(new Error('Video decoder reported an error while seeking')); };
+        const onAbort = () => { cleanup(); reject(abortError()); };
+        const onSeeked = () => {
+          seeked = true;
+          if (Number.isFinite(pendingMediaTime) && Math.abs(pendingMediaTime - target) <= 0.25) {
+            finish(pendingMediaTime);
+          } else {
+            requestFrame();
+          }
+        };
+        const requestFrame = () => {
+          try {
+            callbackId = video.requestVideoFrameCallback((_now, metadata) => {
+              callbackId = null;
+              const mediaTime = Number(metadata && metadata.mediaTime);
+              if (!Number.isFinite(mediaTime) || mediaTime < 0) {
+                requestFrame();
+                return;
+              }
+              if (seeked) finish(mediaTime);
+              else {
+                pendingMediaTime = mediaTime;
+                requestFrame();
+              }
+            });
+          } catch (error) { cleanup(); reject(error); }
+        };
+        video.addEventListener('seeked', onSeeked, { once: true });
+        video.addEventListener('error', onError, { once: true });
+        if (signal) signal.addEventListener('abort', onAbort, { once: true });
+        timer = setTimeout(() => { cleanup(); reject(new Error('Timed out waiting for a presented video frame')); }, timeoutMs);
+        requestFrame();
+        video.currentTime = target;
+      });
+      throwIfAborted(signal);
+      return { requestedTime: timestampSeconds, actualTime, timestampSource: 'request-video-frame-callback' };
+    }
     const wait = waitEvent(video, 'seeked', timeoutMs, signal);
     video.currentTime = target;
     await wait;
@@ -107,7 +157,7 @@
     if (video.error) throw new Error('Video decoder reported an error');
     const actualTime = Number(video.currentTime);
     if (!Number.isFinite(actualTime) || actualTime < 0) throw new Error('Video decoder returned an invalid media time');
-    return { requestedTime: timestampSeconds, actualTime, timestampSource: 'seeked-current-time' };
+    return { requestedTime: timestampSeconds, actualTime, timestampSource: 'seeked-current-time-fallback' };
   }
   function captureVideoFrame(video, canvasFactory) {
     const width = Number(video.videoWidth), height = Number(video.videoHeight);
