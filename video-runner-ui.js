@@ -116,6 +116,26 @@
   function downloadCoachOverview(result) {
     const camera = result.cameraMotionStats || {};
     const ball = result.ballTrackingStats || {};
+    const trackletGradeCounts = { consistent: 0, reviewRecommended: 0, limited: 0, unclassified: 0 };
+    if (Array.isArray(result.tracklets) && typeof window.splTrackletQualitySummary === 'function') {
+      result.tracklets.forEach(track => {
+        try {
+          const grade = window.splTrackletQualitySummary(track)?.evidenceGrade;
+          if (grade === 'consistent sampled detections') trackletGradeCounts.consistent++;
+          else if (grade === 'review recommended') trackletGradeCounts.reviewRecommended++;
+          else if (grade === 'limited evidence') trackletGradeCounts.limited++;
+          else trackletGradeCounts.unclassified++;
+        } catch (error) {
+          trackletGradeCounts.unclassified++;
+        }
+      });
+    } else {
+      trackletGradeCounts.unclassified = Array.isArray(result.tracklets) ? result.tracklets.length : 0;
+    }
+    const trackletEvidenceSummary = Array.isArray(result.tracklets)
+      ? 'Consistent: ' + trackletGradeCounts.consistent + '; review recommended: ' + trackletGradeCounts.reviewRecommended +
+        '; limited evidence: ' + trackletGradeCounts.limited + '; unclassified: ' + trackletGradeCounts.unclassified
+      : 'Not available';
     const rows = [
       ['Video sample window', (result.sampleStartSeconds ?? 0) + 's to ' + (result.sampleEndSeconds ?? 0) + 's'],
       ['Sampling interval', (result.sampleIntervalSeconds ?? 'Not recorded') + ' seconds'],
@@ -129,6 +149,7 @@
       ['Person detections', result.personDetections ?? 0],
       ['Sports-ball detections', result.ballDetections ?? 0],
       ['Anonymous person tracklets', result.trackletCount ?? (result.tracklets || []).length],
+      ['Tracklet evidence grades', trackletEvidenceSummary],
       ['Anonymous ball tracklets', result.ballTrackletCount ?? (result.ballTracklets || []).length],
       ['Accepted camera-shift estimates', (camera.accepted ?? 0) + ' / ' + (camera.attempted ?? 0)],
       ['Ambiguous ball associations', ball.ambiguousDetections ?? 'Not recorded'],
