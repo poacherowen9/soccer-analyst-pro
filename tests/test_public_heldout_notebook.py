@@ -16,6 +16,7 @@ class PublicHeldoutNotebookTests(unittest.TestCase):
         self.assertIn("128057", source)
         self.assertIn("132831", source)
         self.assertIn("MOT_TEST_MATCHES", source)
+        self.assertIn("round(30 * fps)", source)
         self.assertNotIn("MATCH_ID = '117093'", source)
         self.assertIn("117093 is not in the MOT test split", source)
         self.assertIn("run_local_detection_baseline.py", source)
