@@ -27,3 +27,8 @@ The browser integration test uses generated synthetic video and a stub detector.
 ## Privacy and release constraints
 
 All processing and derived data remain in the browser. No footage, annotations, credentials, or tracking exports are uploaded. No paid API, subscription, hosted inference, or gated dataset access is required. Keep the implementation experimental, reviewable, draft, and unmerged pending authorized real-match validation and human review.
+## Readable report output
+
+The browser-local HTML report includes threshold-based processing warnings and, when the coach-assisted formation review has been completed, a shape-evidence table. Each row reports team label, possession phase, estimated formation, observed shape samples versus eligible samples, sample share, geometric confidence, and consistent/sustained run counts. These fields describe sampled geometric evidence only; they are not tactical certainty. All coach-entered labels and shape values are HTML-escaped before insertion into the report.
+
+The report remains a summary export. Detailed detections and the coach-assisted formation report are separate local exports. A clean set of threshold checks does not establish complete tracking or tactical accuracy.
