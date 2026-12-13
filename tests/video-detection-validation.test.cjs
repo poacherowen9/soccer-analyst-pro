@@ -24,16 +24,16 @@ for (const score of [null, undefined, '', ' ', true, NaN, Infinity, -0.1, 1.01])
   assert.equal(validation.normalizeDetection({ ...validPerson, score }), null,
     'invalid confidence values must be rejected rather than coerced');
 }
-for (const box of [
-  { xmin: -1, ymin: 0, xmax: 10, ymax: 10 },
-  { xmin: 0, ymin: 0, xmax: 101, ymax: 10 },
-  { xmin: 10, ymin: 10, xmax: 10, ymax: 20 },
-  { xmin: 0, ymin: 20, xmax: 10, ymax: 10 },
-  { xmin: 0, ymin: 0, xmax: 10, ymax: 10 }
+for (const [box, expectedValid] of [
+  [{ xmin: -1, ymin: 0, xmax: 10, ymax: 10 }, false],
+  [{ xmin: 0, ymin: 0, xmax: 101, ymax: 10 }, false],
+  [{ xmin: 10, ymin: 10, xmax: 10, ymax: 20 }, false],
+  [{ xmin: 0, ymin: 20, xmax: 10, ymax: 10 }, false],
+  [{ xmin: 0, ymin: 0, xmax: 10, ymax: 10 }, true]
 ]) {
   const result = validation.normalizeDetection({ ...validPerson, box });
-  if (box.xmax === 10 && box.ymax === 10) assert.ok(result, 'valid boundary-aligned boxes remain accepted');
-  else assert.equal(result, null, 'out-of-range or zero-area boxes must be rejected');
+  assert.equal(Boolean(result), expectedValid,
+    expectedValid ? 'valid boundary-aligned boxes remain accepted' : 'out-of-range or zero-area boxes must be rejected');
 }
 assert.equal(validation.normalizeDetection({ ...validPerson, label: 'spectator' }), null);
 assert.equal(validation.normalizeDetection({ ...validPerson, box: null }), null);
