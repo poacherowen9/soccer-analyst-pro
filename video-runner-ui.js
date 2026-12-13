@@ -493,9 +493,11 @@
     suggestButton.type = 'button';
     suggestButton.className = 'btn';
     suggestButton.textContent = 'Suggest two team groups';
+    suggestButton.id = 'suggestAppearanceTeamGroups';
     suggestButton.disabled = !tracks.some(track => Array.isArray(track.appearance));
     const ourCluster = document.createElement('select');
     ourCluster.style.maxWidth = '190px';
+    ourCluster.id = 'teamAppearanceOurCluster';
     ourCluster.disabled = true;
     [['A','Group A is our team'],['B','Group B is our team']].forEach(([value,label]) => {
       const option = document.createElement('option'); option.value = value; option.textContent = label; ourCluster.appendChild(option);
@@ -504,6 +506,7 @@
     applyButton.type = 'button';
     applyButton.className = 'btn primary';
     applyButton.textContent = 'Apply reviewed suggestions';
+    applyButton.id = 'applyAppearanceTeamSuggestions';
     applyButton.disabled = true;
     const suggestionStatus = document.createElement('p');
     suggestionStatus.id = 'teamAppearanceSuggestionStatus';
