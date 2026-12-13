@@ -100,7 +100,7 @@ class MuvyDetectionEvaluationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "same ordered sampled timestamps"):
                 evaluate_muvy(reference, prediction)
             annotations.write_text("1 d0 player 0.9 10 10\n", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "8 whitespace-separated"):
+            with self.assertRaisesRegex(ValueError, "unsupported field layout"):
                 load_muvy_reference(info, annotations)
 
 
