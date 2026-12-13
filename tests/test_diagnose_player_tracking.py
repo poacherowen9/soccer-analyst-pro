@@ -42,7 +42,7 @@ class PlayerTrackingDiagnosticTests(unittest.TestCase):
         player = result["players"][0]
         self.assertEqual(player["reference_player_id"], "A")
         self.assertAlmostEqual(player["detection_recall"], 2 / 3)
-        self.assertEqual(player["identity_switches"], 1)
+        self.assertEqual(player["identity_switches"], 0)
         self.assertEqual(player["fragmentations"], 1)
         self.assertEqual(player["unique_tracklet_ids"], 2)
         self.assertEqual(player["dominant_tracklet_purity"], .5)
@@ -62,6 +62,14 @@ class PlayerTrackingDiagnosticTests(unittest.TestCase):
         self.assertEqual(player["detection_recall"], 2 / 3)
         self.assertEqual(player["fragmentations"], 1)
 
+
+    def test_adjacent_tracklet_change_counts_as_identity_switch(self):
+        reference, prediction = fixture()
+        prediction["frames"][1]["detections"] = [detection("T2")]
+        prediction["frames"][2]["detections"] = [detection("T2")]
+        player = diagnostic.diagnose(reference, prediction)["players"][0]
+        self.assertEqual(player["identity_switches"], 1)
+        self.assertEqual(player["fragmentations"], 0)
 
     def test_player_absent_from_reference_is_not_counted_as_tracking_gap(self):
         reference = {"frames": [
