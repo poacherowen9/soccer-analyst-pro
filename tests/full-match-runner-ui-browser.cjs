@@ -132,6 +132,10 @@ const { chromium } = require('playwright');
     await page.locator('#runnerSampleInterval').selectOption('2');
     await page.locator('#runFullMatchRunner').click();
     await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Processing'), null, { timeout: 10000 });
+    assert.equal(await page.locator('#file').isDisabled(), true,
+      'the local video source must remain locked during an active analysis run');
+    assert.equal(await page.locator('#url').isDisabled(), true,
+      'URL source controls must remain locked during an active analysis run');
     await page.locator('#cancelFullMatchRunner').click();
     await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Cancelled.'), null, { timeout: 10000 });
     await page.waitForFunction(() => !document.getElementById('runFullMatchRunner')?.disabled);
