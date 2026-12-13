@@ -31,6 +31,9 @@
     if (!options || typeof options !== 'object' || Array.isArray(options)) {
       throw new TypeError('Invalid options');
     }
+    if (Object.keys(options).some(key => key !== 'signal')) {
+      throw new TypeError('Unknown fingerprint option');
+    }
     const signal = options.signal;
     if (signal != null && (typeof signal !== 'object' || typeof signal.aborted !== 'boolean')) {
       throw new TypeError('Invalid abort signal');
