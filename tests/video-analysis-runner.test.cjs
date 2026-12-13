@@ -126,6 +126,20 @@ function baseOptions(overrides = {}) {
   assert.notEqual(changedModel.settingsSignature, first.settingsSignature);
   assert.equal(setup.inferenceCalls, 4, 'a changed model must not reuse old detections');
 
+  const changedSourceFile = new Blob([new Uint8Array(128 * 1024).fill(23)], { type: 'video/mp4' });
+  const changedSourceVideo = new FakeVideo(2);
+  const changedSource = await runner.runVideoAnalysis({
+    ...setup.options,
+    file: changedSourceFile,
+    video: changedSourceVideo
+  });
+  assert.notEqual(changedSource.sourceFingerprint, first.sourceFingerprint,
+    'different video bytes must produce a different source fingerprint');
+  assert.equal(changedSource.settingsSignature, first.settingsSignature,
+    'the source-isolation test must keep detector and processing settings identical');
+  assert.equal(setup.inferenceCalls, 6,
+    'a different video must trigger fresh inference even when model and settings match');
+
   const abort = new AbortController();
   abort.abort();
   await assert.rejects(
