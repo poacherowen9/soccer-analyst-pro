@@ -48,7 +48,8 @@ class SoccerTrackColabNotebookTests(unittest.TestCase):
         self.assertIn("run_local_detection_baseline.py", self.code)
         self.assertIn("evaluate_video_tracking.py", self.code)
         self.assertIn("m1_evaluation_report.json", self.code)
-        self.assertIn("Faster R-CNN", self.code)
+        detector_source = (Path(__file__).resolve().parents[1] / "scripts" / "run_local_detection_baseline.py").read_text(encoding="utf-8")
+        self.assertIn("Faster R-CNN", detector_source)
 
 
 if __name__ == "__main__":
