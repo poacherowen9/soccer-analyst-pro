@@ -147,10 +147,12 @@ assert.equal(appearanceMatched.detections[0].trackletId, 'T1',
 assert.equal(appearanceMatched.detections[1].trackletId, 'T2',
   'appearance-assisted association should preserve the second nearby track');
 assert.ok(tracker.appearanceDistance(redAppearance, blueAppearance) > 0.9);
-assert.throws(() => tracker.updateState(tracker.createState(), {
+const malformedAppearance = tracker.updateState(tracker.createState(), {
   timestampSeconds: 0,
   detections: [{ label: 'person', score: 0.9, box: box(0.2), appearance: [1, 0] }]
-}), /invalid_detection/);
+});
+assert.equal(malformedAppearance.detections[0].reviewReason, 'invalid_detection',
+  'malformed appearance vectors must be excluded from tracking');
 
 assert.deepEqual(tracker.minimumCostAssignment([[0, 0.49], [0.49, 1e6]], 0.5), [0, -1],
   'person assignment must prefer one costly match plus one unmatched track over two costly matches');
