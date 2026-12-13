@@ -54,6 +54,28 @@ const { chromium } = require('playwright');
     await page.goto('http://127.0.0.1:4175/index.html');
     const escapedReportText = await page.evaluate(() => window.splEscapeReportText('<script>alert("x")</script> & coach\'s note'));
     assert.equal(escapedReportText, '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; coach&#39;s note', 'report text must be HTML-escaped before insertion');
+    const trackingRowValidation = await page.evaluate(() => {
+      const normalize = window.splNormalizeTrackingRows;
+      if (typeof normalize !== 'function') throw new Error('Tracking row normalizer is not exposed for tests');
+      const row = { timestamp: 0, player_id: 'P1', team: 'ours', x: 0, y: 0 };
+      const rejects = value => {
+        try { normalize([value]); return false; } catch (error) { return /Invalid tracking row/.test(error.message); }
+      };
+      return {
+        validZero: normalize([row])[0].players[0],
+        blankX: rejects({ ...row, x: '' }),
+        whitespaceY: rejects({ ...row, y: '   ' }),
+        nullX: rejects({ ...row, x: null }),
+        blankTimestamp: rejects({ ...row, timestamp: '' }),
+        whitespaceTimestamp: rejects({ ...row, timestamp: '  ' }),
+        nullTimestamp: rejects({ ...row, timestamp: null })
+      };
+    });
+    assert.equal(trackingRowValidation.validZero.x, 0, 'a measured numeric zero coordinate must remain valid');
+    assert.equal(trackingRowValidation.validZero.y, 0, 'a measured numeric zero coordinate must remain valid');
+    for (const key of ['blankX', 'whitespaceY', 'nullX', 'blankTimestamp', 'whitespaceTimestamp', 'nullTimestamp']) {
+      assert.equal(trackingRowValidation[key], true, key + ' must be rejected instead of being coerced to zero');
+    }
     await page.locator('[data-page="video"]').click();
     const externalRequests = [];
     page.on('request', request => {
