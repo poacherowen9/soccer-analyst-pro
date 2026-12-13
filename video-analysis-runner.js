@@ -14,8 +14,9 @@
     const planner = root.SoccerVideoSamplePlanner || (typeof require === 'function' ? require('./video-sample-planner.js') : null);
     const tracking = root.SoccerVideoAnonymousTracklets || (typeof require === 'function' ? require('./video-anonymous-tracklets.js') : null);
     const ballTracking = root.SoccerVideoAnonymousBallTracklets || (typeof require === 'function' ? require('./video-anonymous-ball-tracklets.js') : null);
-    if (!fingerprint || !checkpoint || !planner || !tracking || !ballTracking) throw new Error('Fingerprint, checkpoint, planner, and anonymous person/ball tracklet modules must be loaded first.');
-    return { fingerprint, checkpoint, planner, tracking, ballTracking };
+    const cameraMotion = root.SoccerVideoCameraMotion || (typeof require === 'function' ? require('./video-camera-motion.js') : null);
+    if (!fingerprint || !checkpoint || !planner || !tracking || !ballTracking || !cameraMotion) throw new Error('Fingerprint, checkpoint, planner, camera-motion, and anonymous person/ball tracklet modules must be loaded first.');
+    return { fingerprint, checkpoint, planner, tracking, ballTracking, cameraMotion };
   }
   function abortError() {
     const error = new Error('Video analysis cancelled');
@@ -278,7 +279,9 @@
       tracklets: result.tracklets,
       ballTrackingStatus: result.ballTrackingStatus,
       ballTrackingStats: result.ballTrackingStats,
-      ballTracklets: result.ballTracklets
+      ballTracklets: result.ballTracklets,
+      cameraMotionStatus: result.cameraMotionStatus,
+      cameraMotionStats: result.cameraMotionStats
     };
     const parts = ['{"format":"soccer-performance-lab-sampled-video-analysis","version":1,"metadata":', JSON.stringify(metadata), ',"observations":['];
     let bytes = new TextEncoder().encode(parts.join('')).length;
@@ -308,7 +311,7 @@
   }
 
   async function runVideoAnalysis(options) {
-    const { fingerprint, checkpoint, planner, tracking, ballTracking } = dependencies();
+    const { fingerprint, checkpoint, planner, tracking, ballTracking, cameraMotion } = dependencies();
     if (!options || typeof options !== 'object') throw new TypeError('Runner options are required');
     const {
       video, file, plan, inferFrame, store, signal,
@@ -341,8 +344,10 @@
     const sourceFingerprint = await fingerprint.fingerprintSource(file, { signal });
     const ballTrackingOptions = { maxGapSeconds: 1.25, minConfidence: 0.15, startConfidence: 0.4, ambiguityMargin: 0.12 };
     const ballTrackingEnabled = plan.frameDurationUs <= 1050000;
+    const cameraMotionOptions = { width: cameraMotion.WIDTH, height: cameraMotion.HEIGHT, maxCost: 24, minConfidence: 0.06 };
     const settings = { runnerVersion, modelVersion, runtimeVersion, trackingVersion: tracking.VERSION, trackingOptions,
-      ballTrackingVersion: ballTracking.VERSION, ballTrackingOptions, ballTrackingEnabled, inferenceSettings, timestampToleranceUs, plan };
+      ballTrackingVersion: ballTracking.VERSION, ballTrackingOptions, ballTrackingEnabled,
+      cameraMotionVersion: cameraMotion.VERSION, cameraMotionOptions, inferenceSettings, timestampToleranceUs, plan };
     const settingsSignature = await sha256Text(stable(settings), cryptoProvider);
     const planSignature = checkpoint.planSignature(plan.checkpointPlan);
     const checkpointKey = 'checkpoint:' + makeKey(sourceFingerprint, settingsSignature, planSignature, 'all');
@@ -374,6 +379,8 @@
     let lastTimestampUs = null;
     const timestampSourceCounts = {};
     const detectionsSummary = { person: 0, sportsBall: 0 };
+    let previousCameraEdge = null;
+    const cameraMotionStats = { attempted: 0, accepted: 0, rejected: 0 };
     for (let index = 0; index < completedCount; index++) {
       const saved = await store.get(storagePrefix + index);
       throwIfAborted(signal);
@@ -387,6 +394,7 @@
       const { integrityDigest, ...savedBody } = saved;
       const savedIntegrity = await sha256Text(stable(savedBody), cryptoProvider);
       if (!saved.integrityDigest || saved.integrityDigest !== savedIntegrity) throw new Error('Stored chunk integrity check failed');
+      if (index === completedCount - 1 && saved.cameraEdgeTail) previousCameraEdge = cameraMotion.validateEdgeMap(saved.cameraEdgeTail);
       saved.observations.forEach((observation, offset) => {
         const sample = expected.samples[offset];
         if (!observation || observation.sampleIndex !== sample.sampleIndex ||
@@ -418,6 +426,11 @@
           if (observation.sampleStatus === 'inferred') inferredSamples++;
           if (observation.sampleStatus === 'timestamp_out_of_tolerance') timestampRejectedSamples++;
         }
+        if (observation.cameraShift?.attempted) {
+          cameraMotionStats.attempted++;
+          if (observation.cameraShift.accepted) cameraMotionStats.accepted++;
+          else cameraMotionStats.rejected++;
+        }
         for (const detection of observation.detections || []) {
           if (detection.label === 'person') detectionsSummary.person++;
           if (detection.label === 'sports ball') detectionsSummary.sportsBall++;
@@ -448,6 +461,7 @@
         const timestampDriftUs = decodedTimestampUs - sample.timestampUs;
         let detections = [];
         let sampleStatus = duplicateDecodedFrame ? 'duplicate_decoded_frame' : 'timestamp_out_of_tolerance';
+        let cameraShift = { format: cameraMotion.FORMAT, version: cameraMotion.VERSION, attempted: false, accepted: false, dx: 0, dy: 0, confidence: 0, cost: null, reason: 'sample_not_decoded' };
         let dimensions = { width: Number(video.videoWidth) || 0, height: Number(video.videoHeight) || 0 };
         if (!duplicateDecodedFrame) {
           uniqueTimestampSamples++;
@@ -455,6 +469,16 @@
           if (Math.abs(timestampDriftUs) <= timestampToleranceUs) {
           const frame = await captureFrame(video, canvasFactory);
           dimensions = { width: frame.width, height: frame.height };
+          const currentCameraEdge = cameraMotion.extractEdgeMap(frame.canvas);
+          if (currentCameraEdge && previousCameraEdge) {
+            cameraShift = cameraMotion.estimateShift(previousCameraEdge, currentCameraEdge);
+            cameraMotionStats.attempted++;
+            if (cameraShift.accepted) cameraMotionStats.accepted++;
+            else cameraMotionStats.rejected++;
+          } else {
+            cameraShift = { format: cameraMotion.FORMAT, version: cameraMotion.VERSION, attempted: false, accepted: false, dx: 0, dy: 0, confidence: 0, cost: null, reason: currentCameraEdge ? 'initial_reference_frame' : 'edge_extraction_unavailable' };
+          }
+          if (currentCameraEdge) previousCameraEdge = currentCameraEdge;
           const inference = validateInference(await waitWithAbort(inferFrame(frame, {
             sampleIndex: sample.sampleIndex, chunkIndex,
             requestedTimestampUs: sample.timestampUs,
@@ -485,6 +509,7 @@
           timestampSource: timing.timestampSource,
           sampleStatus,
           duplicateDecodedFrame,
+          cameraShift,
           width: dimensions.width,
           height: dimensions.height,
           detections
@@ -498,7 +523,8 @@
         settingsSignature,
         planSignature,
         chunkIndex,
-        observations
+        observations,
+        cameraEdgeTail: previousCameraEdge
       };
       const serializedBytes = new TextEncoder().encode(stable(chunkRecord)).length;
       if (serializedBytes > MAX_CHUNK_RECORD_BYTES) throw new RangeError('Chunk output exceeds the local storage size bound');
@@ -550,7 +576,8 @@
           });
           const update = tracking.updateState(trackingState, {
             timestampSeconds: observation.decodedTimestampUs / 1000000,
-            detections: normalized
+            detections: normalized,
+            cameraShift: observation.cameraShift
           }, trackingOptions);
           trackingState = update.state;
           sourceIndices.forEach((sourceIndex, index) => {
@@ -588,7 +615,8 @@
           if (ballTrackingEnabled) {
             const ballUpdate = ballTracking.updateState(ballTrackingState, {
               timestampSeconds: observation.decodedTimestampUs / 1000000,
-              detections: normalizedBalls
+              detections: normalizedBalls,
+              cameraShift: observation.cameraShift
             }, ballTrackingOptions);
             ballTrackingState = ballUpdate.state;
             ballSourceIndices.forEach((sourceIndex, index) => {
@@ -640,6 +668,8 @@
       ballTracklets: ballTracks,
       ballTrackingStats: ballTrackingState.stats,
       ballTrackingStatus: complete ? (ballTrackingEnabled ? 'provisional_anonymous_screen_space_ball_tracklets' : 'not_attempted_sampling_interval_too_wide') : 'not_available_until_complete',
+      cameraMotionStatus: cameraMotionStats.attempted ? 'heuristic_low_resolution_global_translation' : 'not_available',
+      cameraMotionStats,
       trackletStatus: complete ? 'provisional_anonymous_screen_space_tracklets' : 'not_available_until_complete',
       identityStatus: 'not_established',
       performanceRatingStatus: 'insufficient_evidence',
