@@ -8,7 +8,8 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from export_idsse_tracking_csv import (
-    frame_to_rows, pitch_to_app_coordinates, export_dataset,\n    kloppy_sampling_ratio,
+    frame_to_rows, pitch_to_app_coordinates, export_dataset,
+    kloppy_sampling_ratio,
 )
 
 
