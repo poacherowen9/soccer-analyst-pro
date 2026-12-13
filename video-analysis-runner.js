@@ -448,13 +448,13 @@
           if (Math.abs(timestampDriftUs) <= timestampToleranceUs) {
           const frame = await captureFrame(video, canvasFactory);
           dimensions = { width: frame.width, height: frame.height };
-          const inference = validateInference(await inferFrame(frame, {
+          const inference = validateInference(await waitWithAbort(inferFrame(frame, {
             sampleIndex: sample.sampleIndex, chunkIndex,
             requestedTimestampUs: sample.timestampUs,
             decodedTimestampUs,
             timestampSource: timing.timestampSource,
             coordinateSpace: 'source-video-pixels', signal
-          }), frame.width, frame.height);
+          }), signal), frame.width, frame.height);
           throwIfAborted(signal);
           detections = inference.detections;
           sampleStatus = 'inferred';
