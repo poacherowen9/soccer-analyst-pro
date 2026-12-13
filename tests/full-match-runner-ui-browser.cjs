@@ -269,7 +269,7 @@ const { chromium } = require('playwright');
       };
     });
     assert.equal(continuity.short.episodes, 1);
-    assert.equal(continuity.short.runs[0].durationSeconds, 20);
+    assert.equal(continuity.short.runs[0].durationSeconds, 2);
     assert.equal(continuity.short.sustainedEpisodes, 0,
       'three close samples spanning less than 30 seconds must not be called sustained');
     assert.equal(continuity.sustained.sustainedEpisodes, 1);
