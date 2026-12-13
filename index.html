@@ -957,6 +957,119 @@ canvas{max-width:100%}
  #page-home .dashboard-launch{min-height:88px}
 }
 
+
+
+/* Tactical board and matchday: coach-ready work surfaces */
+#page-tactics .head,#page-matchday .head{
+ background:radial-gradient(circle at 88% 10%,rgba(116,166,199,.16),transparent 34%),linear-gradient(118deg,#14263a,#101b2b 72%,#172d40)!important;
+ border:1px solid #30465c!important;border-radius:15px!important;
+ padding:22px 24px!important;margin-bottom:16px!important;
+ box-shadow:0 14px 32px rgba(0,0,0,.2)!important;
+}
+#page-tactics .head h2,#page-matchday .head h2{color:#f2f6fb!important}
+#page-tactics .head .muted,#page-matchday .head .muted{color:#a9bbcd!important}
+#page-tactics .card,#page-matchday .card{
+ background:linear-gradient(150deg,#17283b,#121f30)!important;
+ color:#e8eef6!important;border:1px solid #344a61!important;
+ border-radius:13px!important;box-shadow:0 8px 22px rgba(0,0,0,.13)!important;
+}
+#page-tactics .card h3,#page-tactics .card h4,
+#page-matchday .card h3,#page-matchday .card h4,
+#page-tactics .title,#page-matchday .title{color:#f0f5fb!important}
+#page-tactics .muted,#page-tactics .hint,
+#page-matchday .muted,#page-matchday .hint{color:#aebed0!important}
+#page-tactics .field label,#page-matchday .field label{
+ color:#c5d2df!important;font-weight:700;
+}
+#page-tactics input,#page-tactics select,#page-tactics textarea,
+#page-matchday input,#page-matchday select,#page-matchday textarea{
+ background:#0b1725!important;color:#edf3fa!important;
+ border:1px solid #3a5068!important;border-radius:8px!important;
+ color-scheme:dark;
+}
+#page-tactics input::placeholder,#page-tactics textarea::placeholder,
+#page-matchday input::placeholder,#page-matchday textarea::placeholder{
+ color:#8296ab!important;opacity:1;
+}
+#page-tactics input:focus,#page-tactics select:focus,#page-tactics textarea:focus,
+#page-matchday input:focus,#page-matchday select:focus,#page-matchday textarea:focus{
+ outline:0!important;border-color:#a7e36b!important;
+ box-shadow:0 0 0 3px rgba(167,227,107,.13)!important;
+}
+#page-tactics option,#page-matchday option{
+ background:#101d2c!important;color:#edf3fa!important;
+}
+#page-tactics .btn:not(.primary),#page-matchday .btn:not(.primary){
+ background:#20344a!important;color:#e8eef6!important;
+ border:1px solid #40566d!important;
+}
+#page-tactics .btn:not(.primary):hover,#page-matchday .btn:not(.primary):hover{
+ background:#29445e!important;border-color:#66819b!important;
+}
+#page-tactics .btn.primary,#page-matchday .btn.primary{
+ background:linear-gradient(135deg,#c0f77b,#91d955)!important;
+ border-color:#a8e66a!important;color:#102033!important;
+}
+#page-tactics .btn.danger,#page-matchday .btn.danger{
+ background:#38252d!important;color:#ffc2c9!important;
+ border-color:#71414b!important;
+}
+#page-tactics .btn.danger:hover,#page-matchday .btn.danger:hover{
+ background:#4a2b35!important;border-color:#a85c69!important;
+}
+#page-tactics .pitch{
+ border-radius:12px!important;overflow:hidden;
+ box-shadow:0 18px 38px rgba(0,0,0,.28),inset 0 0 0 1px rgba(5,25,18,.3)!important;
+}
+#page-tactics #markerInfo,#page-tactics #sequenceStatus,
+#page-tactics #shapeResult,#page-tactics #shapeSnapshots,
+#page-matchday #mdLineupStatus,#page-matchday #mdSummary,
+#page-matchday #mdEvents,#page-matchday #mdRatings{
+ color:#c2d0de!important;line-height:1.7;
+}
+#page-tactics #boards,#page-tactics #sequenceList,
+#page-matchday #matchdays{
+ color:#dce6f0!important;
+}
+#page-matchday #mdSummary{
+ background:linear-gradient(135deg,#1b3044,#17283a)!important;
+ border:1px solid #3a536b!important;border-left:3px solid #a7e36b!important;
+ border-radius:10px!important;padding:12px 14px!important;
+}
+#page-matchday #mdEvents .row,
+#page-matchday #mdRatings .row{
+ border-color:#344a61!important;padding:9px 0!important;
+}
+#page-matchday #mdEvents b,#page-matchday #mdRatings b{
+ color:#f0f5fb!important;
+}
+#page-matchday #mdEvents small,#page-matchday #mdRatings small{
+ color:#aebed0!important;
+}
+#page-matchday #matchdays .session{
+ background:linear-gradient(145deg,#17283b,#111f30)!important;
+ color:#e8eef6!important;border:1px solid #344a61!important;
+ border-radius:11px!important;padding:15px!important;margin:10px 0!important;
+}
+#page-matchday #matchdays .session h4{color:#f0f5fb!important}
+#page-matchday #matchdays .session p{color:#c0cedc!important}
+#page-matchday #matchdays .session-meta span{
+ color:#b9c9d8!important;background:#20344a!important;
+ border:1px solid #40566d!important;border-radius:6px!important;
+ padding:4px 7px!important;
+}
+#page-matchday #mdStartingXI,#page-matchday #mdSubs{
+ min-height:130px;
+}
+@media(max-width:700px){
+ #page-tactics .head,#page-matchday .head{padding:17px!important}
+ #page-tactics .grid.two,#page-matchday .grid.two{grid-template-columns:minmax(0,1fr)}
+ #page-tactics .card>.row{flex-wrap:wrap}
+ #page-tactics .card>.row select{max-width:calc(50% - 6px)!important;flex:1}
+ #page-matchday .form-grid{grid-template-columns:minmax(0,1fr)}
+ #page-matchday #matchdays .session>.row{flex-wrap:wrap}
+}
+
 </style></head><body><div class="app">
 <aside class="side" id="side"><div class="brand"><div class="logo">S</div><div><b>SOCCER PERFORMANCE LAB</b><small>ANALYSIS • DEVELOPMENT • RECRUITING</small></div></div>
 <div class="group"><div class="label">Overview</div><button class="nav active" data-page="home">▦ &nbsp;Dashboard</button></div>
