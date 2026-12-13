@@ -472,6 +472,154 @@ canvas{max-width:100%}
  #page-tactics .actions .btn{flex:1 1 auto}
 }
 
+
+
+/* Consistent dark treatment for training planner */
+#page-training,
+#page-training .training-overview-grid,
+#page-training .training-builder,
+#page-training .professional-library-panel,
+#page-training #training-library-panel,
+#page-training .card,
+#page-training .panel,
+#page-training .session,
+#page-training .drill-panel,
+#page-training .drill-check>div,
+#page-training .pro-concept-card,
+#page-training .training-builder>.form-grid .field{
+ background:#111e2e!important;
+ color:#e8eef6!important;
+ border-color:#30445b!important;
+}
+#page-training .training-builder>.form-grid .field{background:#17283b!important}
+#page-training #trainingList>.session,
+#page-training #proLibraryGrid>.pro-concept-card{
+ background:linear-gradient(145deg,#17283b,#122033)!important;
+ color:#e8eef6!important;border-color:#344a61!important;
+}
+#page-training #trainingList>.session h4,
+#page-training #trainingList>.session strong,
+#page-training #proLibraryGrid .pro-card-heading,
+#page-training .training-builder h3,
+#page-training .training-builder h4,
+#page-training .professional-library-panel h3,
+#page-training .card h3,
+#page-training .card h4,
+#page-training .title{color:#f0f5fb!important}
+#page-training #trainingList>.session>p,
+#page-training #trainingList details p,
+#page-training #proLibraryGrid .pro-card-outcome,
+#page-training #proLibraryGrid .pro-card-source,
+#page-training .planner-intro,
+#page-training .planner-footnote,
+#page-training .hint,
+#page-training .muted,
+#page-training small{color:#aebed0!important}
+#page-training #trainingList summary,
+#page-training #proLibraryGrid .pro-card-tags{color:#c5ee91!important}
+#page-training .training-builder>.form-grid .field label,
+#page-training label{color:#c1cfdd!important}
+#page-training .training-builder input,
+#page-training .training-builder select,
+#page-training .training-builder textarea,
+#page-training input,
+#page-training select,
+#page-training textarea{
+ background:#0b1725!important;color:#edf3fa!important;
+ border-color:#3a5068!important;
+}
+#page-training option{background:#101d2c!important;color:#edf3fa!important}
+#page-training input::placeholder,
+#page-training textarea::placeholder{color:#8295aa!important}
+#page-training .training-builder>.actions{
+ background:rgba(15,28,43,.96)!important;
+ border-color:#344a61!important;
+ box-shadow:0 8px 24px rgba(0,0,0,.28)!important;
+}
+#page-training .training-commandbar,
+#page-training .session-hero{color:#f5f8fc!important}
+#page-training .professional-library-panel .btn,
+#page-training .training-builder .btn{color:#e8eef6}
+#page-training .session-timeline button{background:#17283b!important;color:#dce7f2!important;border-color:#354b62!important}
+#page-training .session-timeline button.active{background:#263b35!important;color:#dff7c5!important;border-color:#a9e66b!important}
+#page-training .inspiration-stage{background:#17283b!important;color:#e8eef6!important;border:1px solid #344a61!important}
+#page-training hr,#page-training .divider{border-color:#30445b!important}
+
+/* Finish the training workspace surfaces, including generated practice plans */
+#page-training .training-commandbar{
+ background:radial-gradient(circle at 88% 8%,rgba(73,132,166,.34),transparent 34%),linear-gradient(120deg,#14283d,#102033 68%,#183448)!important;
+ border:1px solid #30485f!important;box-shadow:0 18px 38px rgba(0,0,0,.24)!important;
+}
+#page-training .training-kpi{background:rgba(255,255,255,.045)!important;border-color:#3a5066!important}
+#page-training .training-shortcuts .btn{background:#1a2b3e!important;border-color:#40566d!important;color:#eef4fb!important}
+#page-training .training-shortcuts .btn.primary{background:linear-gradient(135deg,#c0f77b,#91d955)!important;color:#102033!important;border-color:#a8e66a!important}
+#page-training .planner-footnote{background:#17283a!important;color:#b9c8d7!important;border-color:#344a60!important}
+#page-training .plan-note{color:#9eafc1!important}
+#page-training #generatedSession .drill-panel,
+#page-training #generatedSession .session-delivery,
+#page-training #generatedSession .coach-delivery-guide,
+#page-training #generatedSession .delivery-history,
+#page-training #generatedSession .delivery-check,
+#page-training #generatedSession .delivery-stage-check,
+#page-training #generatedSession .coach-sequence article,
+#page-training #generatedSession .coach-points,
+#page-training #generatedSession .coach-transition,
+#page-training #generatedSession .delivery-progress-track,
+#page-training #generatedSession .practice-editor,
+#page-training #generatedSession .practice-stage-headline strong{
+ background:#17283b!important;color:#e8eef6!important;border-color:#344a61!important;
+}
+#page-training #generatedSession .drill-badge{background:#263b35!important;color:#d7f4b6!important}
+#page-training #generatedSession .drill-detail{border-color:#344a61!important}
+#page-training #generatedSession .drill-detail b,
+#page-training #generatedSession .coach-points>b,
+#page-training #generatedSession .coach-transition>b,
+#page-training #generatedSession .coach-guide-heading>b,
+#page-training #generatedSession .practice-stage-headline b,
+#page-training #generatedSession .delivery-progress strong{color:#e8eef6!important}
+#page-training #generatedSession .drill-detail p,
+#page-training #generatedSession .coach-sequence article p,
+#page-training #generatedSession .coach-transition p,
+#page-training #generatedSession .delivery-history-entry p,
+#page-training #generatedSession .delivery-stage-check small,
+#page-training #generatedSession .practice-diagram .muted{color:#aebed0!important}
+#page-training #generatedSession .coach-sequence article>span{background:#294536!important;color:#c8f19f!important}
+#page-training #generatedSession .coach-points ul{color:#d1dce8!important}
+#page-training #generatedSession .delivery-check input,
+#page-training #generatedSession .delivery-stage-check input{accent-color:#a9e66b}
+#page-training #generatedSession .delivery-stage textarea,
+#page-training #generatedSession .practice-editor textarea{background:#0b1725!important;color:#edf3fa!important;border-color:#3a5068!important}
+#page-training #generatedSession .practice-stage-headline span,
+#page-training #generatedSession .practice-editor summary{color:#c5ee91!important}
+#page-training #generatedSession .practice-diagram .diagram-edit-toggle[aria-pressed="true"]{background:#263b35!important;border-color:#a9e66b!important;color:#d7f4b6!important}
+#page-training #generatedSession .inspiration-stage{
+ background:linear-gradient(145deg,#17283b,#122033)!important;border-color:#344a61!important;color:#e8eef6!important;
+}
+#page-training #generatedSession .session-timeline button{background:#17283b!important;border-color:#344a61!important;color:#e8eef6!important}
+#page-training #generatedSession .session-timeline button span{color:#aebed0!important}
+#page-training #generatedSession .session-timeline button.active{background:#263b35!important;border-color:#a9e66b!important;color:#e5f8d2!important}
+#page-training #generatedSession .phase-strip{background:#26374a!important}
+#page-training #generatedSession .phase-strip span{border-color:#17283b!important}
+#page-training #generatedSession .delivery-progress-track{background:#26374a!important}
+#page-training #generatedSession .delivery-progress-track span{background:linear-gradient(90deg,#8acb54,#c0f77b)!important}
+#page-training #generatedSession .session-delivery>.row,
+#page-training #generatedSession .delivery-block,
+#page-training #generatedSession .delivery-stage,
+#page-training #generatedSession .delivery-history-entry{border-color:#344a61!important}
+#page-training #generatedSession .notice{background:#17283a!important;color:#c5d3e1!important;border-color:#344a60!important}
+#page-training #generatedSession .card{background:linear-gradient(145deg,#17283b,#122033)!important;color:#e8eef6!important;border-color:#344a61!important}
+#page-training #generatedSession .card .kpi{background:#1b2d42!important;border:1px solid #344a61!important}
+#page-training #generatedSession .card .kpi strong,
+#page-training #generatedSession .card .kpi span{color:#e8eef6!important}
+#page-training #generatedSession .card .kpi p{color:#aebed0!important}
+#page-training .training-overview-grid .session{background:#17283b!important;color:#e8eef6!important;border-color:#344a61!important}
+#page-training .training-overview-grid .session h4{color:#edf3fa!important}
+#page-training .training-overview-grid .session p,
+#page-training .training-overview-grid .session-meta{color:#aebed0!important}
+#page-training .training-overview-grid .session .pill{background:#263b35!important;color:#d7f4b6!important;border-color:#45634c!important}
+#page-training .empty{background:#17283b!important;color:#b9c8d7!important;border-color:#344a61!important}
+
+
 </style></head><body><div class="app">
 <aside class="side" id="side"><div class="brand"><div class="logo">S</div><div><b>SOCCER PERFORMANCE LAB</b><small>ANALYSIS • DEVELOPMENT • RECRUITING</small></div></div>
 <div class="group"><div class="label">Overview</div><button class="nav active" data-page="home">▦ &nbsp;Dashboard</button></div>
