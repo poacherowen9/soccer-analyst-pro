@@ -8,7 +8,7 @@ Bridge the sequential runner's local per-sample detections and anonymous trackle
 - Convert source-pixel detection boxes to the existing app's percentage-coordinate convention.
 - Preserve decoded timestamps and tracklet IDs.
 - Convert accepted per-sample low-resolution global-translation estimates to the existing calibration-shift convention. Rejected estimates contribute zero shift; do not describe this as full camera-motion compensation.
-- Generate reference-frame images on demand from the same selected local video for the existing four-corner pitch calibration preview.
+- Generate reference-frame previews on demand by seeking the same selected local video. Do not persist or upload preview images.
 
 ## Coach review
 - Require explicit Our team / Opponent assignment for every tracklet used in formation calculations.
