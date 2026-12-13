@@ -7,6 +7,11 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
+    const externalRequests = [];
+    page.on('request', request => {
+      const url = request.url();
+      if (!url.startsWith('http://127.0.0.1:4174/') && !url.startsWith('blob:') && !url.startsWith('data:')) externalRequests.push(url);
+    });
     await page.goto('http://127.0.0.1:4174/tests/runner-browser-fixture.html');
     const result = await page.evaluate(async () => {
       if (!HTMLCanvasElement.prototype.captureStream || typeof MediaRecorder !== 'function' ||
@@ -89,7 +94,8 @@ const { chromium } = require('playwright');
       assert.equal(result.inferenceCalls, result.inferredSamples);
       assert.equal(result.trackingStatus, 'provisional_anonymous_screen_space_tracklets');
       assert.ok(result.timestampSources['request-video-frame-callback'] >= 1);
-      console.log('Real local WebM decoder and presented-frame timestamp test passed.');
+      assert.deepEqual(externalRequests, [], 'local analysis must not request external services or transmit media');
+      console.log('Real local WebM decoder, presented-frame timestamp, and no-external-request tests passed.');
     }
   } finally {
     await browser.close();
