@@ -27,7 +27,8 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
                 encoding="utf-8",
             )
             result = convert(gt, info, start_frame=1, end_frame=51, stride=25)
-            self.assertEqual([frame["sourceFrame"] for frame in result["frames"]], [1, 26, 51])
+            self.assertEqual([frame["sourceFrame"] for frame in result["frames"]], [0, 25, 50])
+            self.assertEqual(result["frameIndexBase"], 1)
             self.assertEqual([frame["timestampSeconds"] for frame in result["frames"]], [0, 1, 2])
             self.assertEqual(result["frames"][0]["objects"][0]["id"], "7")
             self.assertEqual(result["frames"][0]["objects"][0]["boxPercent"],
@@ -74,6 +75,22 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
             gt.write_text("not,a,valid,row\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "fewer than 9"):
                 convert(gt, info)
+
+
+    def test_explicit_zero_based_sequence_with_missing_frame_zero(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            info = root / "seqinfo.ini"
+            info.write_text(
+                "[Sequence]\\nframeRate=25\\nseqLength=20\\nimWidth=100\\nimHeight=50\\n",
+                encoding="utf-8",
+            )
+            gt = root / "gt.txt"
+            gt.write_text("5,1,10,10,10,10,1,1,1\\n", encoding="utf-8")
+            result = convert(gt, info, start_frame=5, end_frame=5, stride=1,
+                             frame_index_base=0)
+            self.assertEqual(result["frames"][0]["sourceFrame"], 5)
+            self.assertEqual(result["frameIndexBase"], 0)
 
 
 if __name__ == "__main__":
