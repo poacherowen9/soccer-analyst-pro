@@ -1,0 +1,132 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { webcrypto } = require('node:crypto');
+globalThis.crypto = webcrypto;
+const planner = require('../video-sample-planner.js');
+const runner = require('../video-analysis-runner.js');
+
+class FakeVideo extends EventTarget {
+  constructor(duration) {
+    super();
+    this.duration = duration;
+    this.currentTime = 0;
+    this.currentSrc = 'blob:https://local.test/video';
+    this.readyState = 2;
+    this.videoWidth = 640;
+    this.videoHeight = 360;
+    this.error = null;
+  }
+  set currentTime(value) {
+    this._currentTime = value;
+    queueMicrotask(() => this.dispatchEvent(new Event('seeked')));
+  }
+  get currentTime() { return this._currentTime || 0; }
+}
+
+function memoryStore() {
+  const records = new Map();
+  return {
+    records,
+    async get(key) { return records.get(key) ? structuredClone(records.get(key)) : null; },
+    async put(record) { records.set(record.key, structuredClone(record)); }
+  };
+}
+function frame() {
+  return {
+    width: 640,
+    height: 360,
+    canvas: { getContext: () => ({ drawImage() {} }) }
+  };
+}
+function baseOptions(overrides = {}) {
+  const file = new Blob([new Uint8Array(128 * 1024)], { type: 'video/mp4' });
+  const plan = planner.createPlan({ durationSeconds: 2, targetFps: 1, chunkSeconds: 5 });
+  const video = new FakeVideo(2);
+  const store = memoryStore();
+  let inferenceCalls = 0;
+  return {
+    file, plan, video, store,
+    get inferenceCalls() { return inferenceCalls; },
+    options: {
+      file, plan, video, store, cryptoProvider: webcrypto,
+      modelVersion: 'model@sha256:abc', runtimeVersion: 'runtime@1.2.3',
+      captureFrame: async () => frame(),
+      inferFrame: async (_frame, provenance) => {
+        inferenceCalls++;
+        return { detections: [{
+          label: 'person', score: 0.9,
+          box: { xmin: 10, ymin: 10, xmax: 30, ymax: 80 }
+        }], provenance };
+      },
+      ...overrides
+    }
+  };
+}
+
+(async () => {
+  const setup = baseOptions();
+  const first = await runner.runVideoAnalysis(setup.options);
+  assert.equal(first.status, 'complete');
+  assert.equal(first.processedSamples, 2);
+  assert.equal(first.expectedSamples, 2);
+  assert.equal(first.processedFrameCoverage, 1);
+  assert.equal(first.personDetections, 2);
+  assert.equal(first.trackletStatus, 'not_yet_integrated');
+  assert.equal(first.identityStatus, 'not_established');
+  assert.equal(first.performanceRatingStatus, 'insufficient_evidence');
+  assert.equal(setup.inferenceCalls, 2);
+
+  const resumed = await runner.runVideoAnalysis(setup.options);
+  assert.equal(resumed.status, 'complete');
+  assert.equal(setup.inferenceCalls, 2, 'completed chunks must not be inferred again');
+
+  const changedModel = await runner.runVideoAnalysis({
+    ...setup.options, modelVersion: 'model@sha256:def'
+  });
+  assert.notEqual(changedModel.settingsSignature, first.settingsSignature);
+  assert.equal(setup.inferenceCalls, 4, 'a changed model must not reuse old detections');
+
+  const abort = new AbortController();
+  abort.abort();
+  await assert.rejects(
+    runner.runVideoAnalysis({ ...setup.options, store: memoryStore(), signal: abort.signal }),
+    error => error.name === 'AbortError'
+  );
+
+  await assert.rejects(
+    runner.runVideoAnalysis({ ...setup.options, video: { ...setup.video, currentSrc: 'https://example.com/video.mp4' } }),
+    /Blob URL/
+  );
+
+  const badDetector = baseOptions({
+    inferFrame: async () => ({ detections: [{ label: 'person', score: 2, box: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 } }] })
+  });
+  await assert.rejects(runner.runVideoAnalysis(badDetector.options), /invalid detection/);
+
+  const quota = baseOptions({
+    store: { async get() { return null; }, async put() { throw new Error('QuotaExceededError'); } }
+  });
+  await assert.rejects(runner.runVideoAnalysis(quota.options), /QuotaExceededError/);
+
+  const tampered = baseOptions();
+  const complete = await runner.runVideoAnalysis(tampered.options);
+  const checkpointRecord = [...tampered.store.records.values()].find(record => record.checkpointText);
+  checkpointRecord.settingsSignature = '0'.repeat(64);
+  tampered.store.records.set(checkpointRecord.key, checkpointRecord);
+  await assert.rejects(runner.runVideoAnalysis(tampered.options), /binding/);
+
+  const changedInterval = baseOptions();
+  const partialPlan = planner.createPlan({ durationSeconds: 2, startSeconds: 0.5, endSeconds: 1.5, targetFps: 1, chunkSeconds: 5 });
+  const originalPlan = planner.createPlan({ durationSeconds: 2, startSeconds: 0, endSeconds: 1, targetFps: 1, chunkSeconds: 5 });
+  assert.notDeepEqual(partialPlan, originalPlan, 'different intervals must produce distinct run bindings');
+
+  const capped = baseOptions({
+    inferFrame: async () => ({ detections: Array.from({ length: 501 }, () => ({
+      label: 'person', score: 0.5, box: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 }
+    })) })
+  });
+  await assert.rejects(runner.runVideoAnalysis(capped.options), /bounded detections/);
+
+  console.log('Browser-local video runner tests passed.');
+})().catch(error => { console.error(error); process.exitCode = 1; });
