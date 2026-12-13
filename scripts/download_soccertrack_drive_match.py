@@ -35,7 +35,7 @@ def select_match_files(files, match_id, assets):
     return [item for item in files if belongs_to_match(item.path, match_id, assets)]
 
 
-def download_match(match_id, output, assets=("video", "mot", "gsr", "bas"),
+def download_match(match_id, output, assets=("raw", "mot"),
                    folder_url=DRIVE_FOLDER_URL, dry_run=False):
     try:
         import gdown
