@@ -129,6 +129,89 @@ input:focus,select:focus,textarea:focus{border-color:#a6e66b!important;box-shado
 a{color:#b9e984}hr{border-color:#2a3d52}
 @media print{body,html{background:#fff!important;color:#111!important}header{background:#fff!important;color:#111!important}.card,.panel,.corner,.score,.stat{background:#fff!important;color:#111!important;box-shadow:none!important;border-color:#ccc!important}h1,h2,h3,label,.muted{color:#111!important}}
 
+
+
+/* Player performance: readable evidence, comparison and history surfaces */
+.intro h2{color:#f0f5fb!important;letter-spacing:-.8px}
+.intro p{color:#aebed0!important;line-height:1.7}
+.intro .btn{border-color:#40566d!important;background:#20344a!important;color:#e8eef6!important}
+.intro .btn:hover{background:#29445e!important}
+.card{background:linear-gradient(150deg,#17283b,#121f30)!important;border-color:#344a61!important}
+.card:hover{border-color:#506b84!important;box-shadow:0 12px 28px rgba(0,0,0,.2)!important}
+.card h3{color:#f0f5fb!important}
+.field label{color:#c5d2df!important}
+.field input,.field select,.score select{
+ background:#0b1725!important;color:#edf3fa!important;
+ border:1px solid #3a5068!important;border-radius:8px!important;
+ color-scheme:dark;
+}
+.field input::placeholder{color:#8296ab!important;opacity:1}
+.field input:focus,.field select:focus,.score select:focus{
+ outline:0!important;border-color:#a7e36b!important;
+ box-shadow:0 0 0 3px rgba(167,227,107,.13)!important;
+}
+.score{background:linear-gradient(145deg,#1b3044,#142438)!important;border-color:#3a536b!important}
+.score label{color:#e3edf7!important}
+.score select option{background:#101d2c;color:#edf3fa}
+.btn:not(.primary){background:#20344a!important;color:#e8eef6!important;border-color:#40566d!important}
+.btn:not(.primary):hover{background:#29445e!important;border-color:#66819b!important}
+.btn.primary{background:linear-gradient(135deg,#c0f77b,#91d955)!important;border-color:#a8e66a!important;color:#102033!important}
+.hero{border-color:#38536a!important}
+.hero small,.hero .rating span{color:#c3d2e1!important}
+.rating{color:#f4f8fc!important}
+.chart-wrap{background:#101e2e;border:1px solid #30465c;border-radius:11px;padding:12px}
+.legend-item{color:#c1cedb!important;border-color:#344a61!important}
+.legend-item b{color:#eff5fb!important}
+.insight{background:linear-gradient(145deg,#1b382f,#162d29)!important;border-color:#365b49!important;color:#e1f2e8!important}
+.insight.weak{background:linear-gradient(145deg,#382f23,#2b251d)!important;border-color:#665039!important;color:#f2e3ca!important}
+.insight b{color:#f2f6fa!important}
+.chip{background:#263b4d!important;color:#cce8ae!important}
+.weak .chip{background:#4a3927!important;color:#f2d4a5!important}
+.stat{background:linear-gradient(145deg,#1b3044,#142438)!important;border-color:#3a536b!important}
+.stat b{color:#c7f18f!important}
+.stat span{color:#aebed0!important}
+.notice{background:#1b3044!important;border:1px solid #3a536b!important;border-left:3px solid #a7e36b!important;color:#d7e3ef!important}
+.history-item{border-color:#344a61!important;color:#c1cedb!important}
+.history-item strong,.history-item b{color:#f0f5fb!important}
+#history,#trendChart,#indicatorEvidenceOutput,#statOutput{
+ color:#dce6f0!important;
+}
+#history .empty,#indicatorEvidenceOutput .empty{
+ color:#aebed0!important;
+}
+.status{color:#aebed0!important}
+@media(max-width:850px){
+ .chart-wrap{grid-template-columns:minmax(0,1fr)}
+ .chart{max-width:320px}
+}
+@media(max-width:520px){
+ .intro h2{font-size:23px}
+ .chart-wrap{padding:8px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+
+
+@media print{
+ html,body{background:#fff!important;color:#111!important}
+ .shell{max-width:none!important;padding:0!important}
+ .top,.hero{background:#fff!important;color:#111!important;box-shadow:none!important;border:0!important}
+ .top h1,.top p,.top a,.intro h2,.intro p,.hero small,.rating,.rating span,
+ h1,h2,h3,.card h3,.field label,.score label,.legend-item,.legend-item b,
+ .muted,.hint,.status,.history-item,.history-item b,.stat span,.stat b{
+  color:#111!important;
+ }
+ .card,.score,.chart-wrap,.stat,.insight,.insight.weak,.notice{
+  background:#fff!important;color:#111!important;
+  border:1px solid #ccc!important;box-shadow:none!important;
+ }
+ .chip,.weak .chip{background:#eee!important;color:#111!important}
+ input,select,textarea,.field input,.field select,.score select{
+  background:#fff!important;color:#111!important;border-color:#aaa!important;
+ }
+ .actions,.intro .btn{display:none!important}
+}
+
 </style></head><body><main class="shell">
 <header class="top"><div class="brand"><div class="logo">S</div><div><div class="eyebrow">Soccer Performance Lab</div><h1>Player Performance Intelligence</h1><p>Match evaluation · strengths · development priorities</p></div></div><a href="./">← Back to main workspace</a></header>
 <section class="intro"><div><h2>Build a player match profile</h2><p>Turn coach-observed performance into a transparent match rating, a six-domain radial profile, and clear priorities for the next training block.</p></div><a class="btn" href="./">Main workspace</a></section>
