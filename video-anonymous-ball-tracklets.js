@@ -233,7 +233,7 @@
       physicalDistanceAvailable: false, eventInferenceAvailable: false
     }));
   }
-  const api = { FORMAT, VERSION, MAX_TRACKLETS, MAX_ACTIVE_TRACKLETS, createState, updateState, finalize };
+  const api = { FORMAT, VERSION, MAX_TRACKLETS, MAX_ACTIVE_TRACKLETS, createState, updateState, finalize, assignment };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SoccerVideoAnonymousBallTracklets = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
