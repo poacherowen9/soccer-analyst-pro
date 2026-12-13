@@ -177,5 +177,26 @@ class VideoEvaluationTests(unittest.TestCase):
                              (manifest_dir / "inside.json").resolve())
 
 
+    def test_ignore_regions_suppress_only_unmatched_predictions_and_id_false_positives(self):
+        ignored_region = {**person("ignore-region", 30), "ignore": True}
+        reference = {"frames": [
+            {"timestampSeconds": 0, "objects": [person("tracked-player", 10), ignored_region]}
+        ]}
+        prediction = {"format": "soccer-performance-lab-frame-detections", "version": 1,
+                      "frames": [{"timestampSeconds": 0, "detections": [
+                          detection("T1", 10), detection("inside-ignore", 30),
+                          detection("real-false-positive", 70),
+                      ]}]}
+        result = evaluator.evaluate(reference, prediction, 0.5)
+        people = result["detection"]["person"]
+        self.assertEqual((people["tp"], people["fp"], people["fn"]), (1, 1, 0))
+        self.assertEqual(people["ignored_ground_truth_boxes"], 1)
+        self.assertEqual(people["ignored_predictions"], 1)
+        tracking = result["person_tracking"]
+        self.assertEqual(tracking["id_true_positives"], 1)
+        self.assertEqual(tracking["id_false_positives"], 1)
+        self.assertEqual(tracking["id_false_negatives"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
