@@ -135,16 +135,31 @@
       assignment(costs, settings.unmatchedCost).forEach((column, row) => {
         if (column < 0) return;
         const pair = geometry[row][column];
-        const alternatives = costs[row].filter((_, index) => index !== column).concat(costs.map((values, index) => index === row ? 1e6 : values[column]));
-        const competing = Math.min(Infinity, ...alternatives);
         const track = active[row], item = candidates[column];
-        if (Number.isFinite(competing) && competing < settings.unmatchedCost &&
-            Math.abs(competing - costs[row][column]) <= settings.ambiguityMargin) {
-          item.raw.associationStatus = 'ambiguous_unassigned';
-          item.raw.competingAssociationCost = Number(competing.toFixed(4));
-          usedDetections.add(item.index);
+        if (usedTracks.has(track.id) || usedDetections.has(item.index)) return;
+        const competingDetectionCost = Math.min(Infinity, ...costs[row].filter((_, index) => index !== column));
+        const competingTrackCost = Math.min(Infinity, ...costs.map((values, index) => index === row ? Infinity : values[column]));
+        const ambiguousPair = [competingDetectionCost, competingTrackCost].some(competing =>
+          Number.isFinite(competing) && competing < settings.unmatchedCost &&
+          Math.abs(competing - costs[row][column]) <= settings.ambiguityMargin);
+        if (ambiguousPair) {
+          const markAmbiguous = candidate => {
+            candidate.raw.associationStatus = 'ambiguous_unassigned';
+            candidate.raw.competingDetectionCost = Number.isFinite(competingDetectionCost) ? Number(competingDetectionCost.toFixed(4)) : null;
+            candidate.raw.competingTrackCost = Number.isFinite(competingTrackCost) ? Number(competingTrackCost.toFixed(4)) : null;
+            usedDetections.add(candidate.index);
+            ambiguous.add(candidate.index);
+          };
+          markAmbiguous(item);
+          candidates.forEach((candidate, candidateIndex) => {
+            if (candidateIndex !== column && costs[row][candidateIndex] < settings.unmatchedCost &&
+                Math.abs(costs[row][candidateIndex] - costs[row][column]) <= settings.ambiguityMargin) markAmbiguous(candidate);
+          });
+          active.forEach((otherTrack, trackIndex) => {
+            if (trackIndex !== row && costs[trackIndex][column] < settings.unmatchedCost &&
+                Math.abs(costs[trackIndex][column] - costs[row][column]) <= settings.ambiguityMargin) usedTracks.add(otherTrack.id);
+          });
           usedTracks.add(track.id);
-          ambiguous.add(item.index);
           return;
         }
         const previous = center(track.lastBox), next = center(item.raw.box);
