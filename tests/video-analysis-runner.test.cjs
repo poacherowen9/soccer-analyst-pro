@@ -67,6 +67,9 @@ function baseOptions(overrides = {}) {
         return { detections: [{
           label: 'person', score: 0.9,
           box: { xmin: 10, ymin: 10, xmax: 30, ymax: 80 }
+        }, {
+          label: 'sports ball', score: 0.9,
+          box: { xmin: 60, ymin: 50, xmax: 64, ymax: 55 }
         }], provenance };
       },
       ...overrides
