@@ -102,6 +102,23 @@ The output reports, for each reference player ID, total annotated observations, 
 
 Use this as a diagnostic, not as proof of a real player's identity. The reference IDs are ground-truth annotation labels; they are never supplied to the detector or tracker. Results are only comparable when the reference and prediction exports have identical ordered timestamps and use the same frames. The tool requires the version 1 Soccer Performance Lab frame-detection export.
 
+
+## Experimental motion-predictive tracker
+
+The local baseline can now run either the original greedy one-frame association or an opt-in motion-predictive global-assignment tracker:
+
+```bash
+python scripts/run_local_detection_baseline.py \
+  --video path/to/clip.mp4 \
+  --reference path/to/reference.json \
+  --out path/to/motion-predictions.json \
+  --tracker motion --max-age 2
+```
+
+The experimental tracker predicts each track's next box using its recent centre velocity, scores all detection-to-track candidates, and uses one-to-one global assignment. It can retain unmatched tracks briefly to bridge short occlusions. The default remains `--tracker greedy` so existing baseline results are reproducible.
+
+This is an algorithm experiment, not a verified accuracy improvement. Compare both exports against the exact same annotated timestamps with the evaluator, record all settings, and repeat across multiple matches before selecting a default. Motion prediction can still fail during abrupt direction changes, camera motion, dense overlaps, or long occlusions. Do not interpret tracklet IDs as player identities.
+
 ## What this benchmark does and does not prove
 
 SoccerTrack v2 uses fixed panoramic full-pitch footage. It is suitable for measuring detection and identity continuity in that camera setup. It does not establish performance on broadcast footage with zooms, pans, replays or cuts. We will need a separate broadcast benchmark before making those claims.
