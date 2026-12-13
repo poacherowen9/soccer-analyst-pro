@@ -27,7 +27,7 @@ class MuvyDetectionEvaluationTests(unittest.TestCase):
             annotations = root / "detections_info.txt"
             annotations.write_text(
                 "frame_id detec_id object_class_name confidence x1 y1 x2 y2\n"
-                "1 d0 player 0.9 100 50 300 250\n"
+                "1 d0 person playing 0.9 100 50 300 250\n"
                 "3 d0 goalkeeper 0.8 200 100 400 300\n"
                 "3 d1 referee 0.7 500 100 600 300\n"
                 "5 d0 sports ball 0.6 10 10 30 30\n"
@@ -52,7 +52,7 @@ class MuvyDetectionEvaluationTests(unittest.TestCase):
             )
             annotations = root / "detections_info.txt"
             annotations.write_text(
-                "1 d0 player 0.9 10 10 30 30\n"
+                "1 d0 person playing 0.9 10 10 30 30\n"
                 "1 d1 sports ball 0.8 50 50 60 60\n"
                 "2 d0 referee 0.9 10 10 30 30\n",
                 encoding="utf-8",
