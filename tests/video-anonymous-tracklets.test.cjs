@@ -60,6 +60,20 @@ const ambiguous = tracker.updateState(ambiguityState, {
 assert.ok(ambiguous.detections.every(item => item.associationStatus === 'ambiguous_unassigned'));
 assert.equal(ambiguous.state.stats.ambiguousDetections, 2, 'both sides of an ambiguous assignment must be withheld');
 
+let twoTracks = tracker.updateState(tracker.createState(), {
+  timestampSeconds: 0,
+  detections: [
+    { label: 'person', score: 0.9, box: box(0.2) },
+    { label: 'person', score: 0.9, box: box(0.205) }
+  ]
+}).state;
+const competingTracks = tracker.updateState(twoTracks, {
+  timestampSeconds: 0.5,
+  detections: [{ label: 'person', score: 0.9, box: box(0.202) }]
+}, { ambiguityMargin: 0.1 });
+assert.equal(competingTracks.detections[0].associationStatus, 'ambiguous_unassigned');
+assert.ok(competingTracks.state.active.every(track => track.observations === 1), 'neither competing identity may be advanced by an ambiguous detection');
+
 let lowState = tracker.updateState(tracker.createState(), {
   timestampSeconds: 0,
   detections: [{ label: 'person', score: 0.9, box: box(0.1) }]
