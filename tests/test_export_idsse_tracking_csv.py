@@ -1,0 +1,140 @@
+import csv
+import sys
+import tempfile
+import unittest
+from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from export_idsse_tracking_csv import (
+    frame_to_rows, pitch_to_app_coordinates, export_dataset,
+)
+
+
+class FakeTime:
+    def __init__(self, seconds):
+        self.seconds = seconds
+
+    def __sub__(self, other):
+        return timedelta(seconds=self.seconds - other.seconds)
+
+
+class IdsseTrackingExportTests(unittest.TestCase):
+    def setUp(self):
+        self.dimensions = SimpleNamespace(
+            x_dim=SimpleNamespace(min=0.0, max=105.0),
+            y_dim=SimpleNamespace(min=0.0, max=68.0),
+        )
+        self.start = FakeTime(0)
+
+    def test_maps_metric_pitch_axes_to_portrait_normalized_coordinates(self):
+        self.assertEqual(pitch_to_app_coordinates(0, 0, self.dimensions), (0.0, 0.0))
+        self.assertEqual(pitch_to_app_coordinates(105, 68, self.dimensions), (1.0, 1.0))
+        self.assertEqual(pitch_to_app_coordinates(52.5, 34, self.dimensions), (0.5, 0.5))
+
+    def test_rejects_nonfinite_or_out_of_pitch_coordinates(self):
+        self.assertIsNone(pitch_to_app_coordinates(float("nan"), 2, self.dimensions))
+        self.assertIsNone(pitch_to_app_coordinates(106, 2, self.dimensions))
+        with self.assertRaisesRegex(ValueError, "positive"):
+            pitch_to_app_coordinates(1, 1, SimpleNamespace(
+                x_dim=SimpleNamespace(min=1, max=1),
+                y_dim=SimpleNamespace(min=0, max=68),
+            ))
+
+    def test_exports_both_teams_ball_and_explicit_live_possession(self):
+        home = SimpleNamespace(ground=SimpleNamespace(value="home"))
+        away = SimpleNamespace(ground=SimpleNamespace(value="away"))
+        p1 = SimpleNamespace(player_id="home-9", team=home, jersey_no=9)
+        p2 = SimpleNamespace(player_id="away-4", team=away, jersey_no=4)
+        frame = SimpleNamespace(
+            time=FakeTime(12.5),
+            ball_state=SimpleNamespace(value="alive"),
+            ball_owning_team=home,
+            players_data={
+                p1: SimpleNamespace(coordinates=SimpleNamespace(x=52.5, y=17)),
+                p2: SimpleNamespace(coordinates=SimpleNamespace(x=52.5, y=51)),
+            },
+            ball_coordinates=SimpleNamespace(x=52.5, y=34),
+        )
+        rows = frame_to_rows(frame, self.dimensions, self.start)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0]["team"], "home")
+        self.assertEqual(rows[0]["player_id"], "home-9")
+        self.assertEqual(rows[0]["jersey"], "9")
+        self.assertEqual(rows[0]["possession_team"], "home")
+        self.assertEqual((rows[0]["x"], rows[0]["y"]), (0.25, 0.5))
+        self.assertEqual(rows[1]["team"], "away")
+        self.assertEqual(rows[1]["possession_team"], "home")
+        self.assertEqual(rows[2]["player_id"], "ball")
+        self.assertEqual(rows[2]["team"], "ball")
+        self.assertEqual(rows[2]["role"], "ball")
+
+    def test_does_not_invent_possession_when_ball_is_dead(self):
+        home = SimpleNamespace(ground="home")
+        player = SimpleNamespace(player_id="p1", team=home, jersey_no=1)
+        frame = SimpleNamespace(
+            time=FakeTime(1),
+            ball_state=SimpleNamespace(value="dead"),
+            ball_owning_team=home,
+            players_data={player: SimpleNamespace(coordinates=SimpleNamespace(x=20, y=20))},
+            ball_coordinates=SimpleNamespace(x=20, y=20),
+        )
+        rows = frame_to_rows(frame, self.dimensions, self.start)
+        self.assertTrue(rows)
+        self.assertTrue(all(row["possession_team"] == "" for row in rows))
+
+    def test_exports_csv_and_provenance_sidecar_with_time_filter(self):
+        home = SimpleNamespace(name="Home FC", ground="home", players=[])
+        away = SimpleNamespace(name="Away FC", ground="away", players=[])
+        player = SimpleNamespace(player_id="p1", team=home, jersey_no=7)
+        def make_frame(seconds):
+            return SimpleNamespace(
+                time=FakeTime(seconds),
+                ball_state=SimpleNamespace(value="alive"),
+                ball_owning_team=home,
+                players_data={player: SimpleNamespace(
+                    coordinates=SimpleNamespace(x=30, y=20)
+                )},
+                ball_coordinates=SimpleNamespace(x=31, y=21),
+            )
+        period = SimpleNamespace(start_time=self.start)
+        dataset = SimpleNamespace(
+            frames=[make_frame(0), make_frame(1), make_frame(2)],
+            metadata=SimpleNamespace(
+                periods=[period],
+                pitch_dimensions=self.dimensions,
+                frame_rate=25,
+                teams=[home, away],
+                game_id="TEST-MATCH",
+            ),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "tracking.csv"
+            sidecar = export_dataset(dataset, output, start_seconds=1, end_seconds=2)
+            with output.open(newline="", encoding="utf-8") as source:
+                rows = list(csv.DictReader(source))
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0]["timestamp"], "1.000")
+            self.assertEqual(sidecar["match_id"], "TEST-MATCH")
+            self.assertEqual(sidecar["license"], "CC BY 4.0")
+            self.assertTrue(output.with_suffix(".csv.metadata.json").is_file())
+
+    def test_requires_at_least_one_player_row(self):
+        dataset = SimpleNamespace(
+            frames=[],
+            metadata=SimpleNamespace(
+                periods=[SimpleNamespace(start_time=self.start)],
+                pitch_dimensions=self.dimensions,
+                frame_rate=25,
+                teams=[],
+                game_id="EMPTY",
+            ),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(RuntimeError, "No player rows"):
+                export_dataset(dataset, Path(directory) / "empty.csv")
+
+
+if __name__ == "__main__":
+    unittest.main()
