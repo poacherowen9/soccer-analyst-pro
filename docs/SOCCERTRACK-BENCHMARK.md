@@ -315,3 +315,8 @@ Sources:
 - Official project page (dataset size, download links, benchmark): https://atomscott.github.io/TeamTrack/
 - Official repository README (MOTChallenge layout): https://github.com/AtomScott/TeamTrack
 - Zenodo mirror (CC BY 4.0 metadata, anonymous creator): https://zenodo.org/records/8303931
+
+
+## Video decoding performance
+
+Both local inference runners now use a shared sequential frame reader. For regularly sampled frames (such as 5 fps from 25 fps footage), it decodes and discards intervening frames rather than issuing a random seek for every sample. It seeks only when a requested source frame moves backward. This reduces repeated decoder repositioning and makes longer match evaluation more practical without changing the sampled frames or inference results. Unit tests cover forward decoding, backward seeks, end-of-video handling, and invalid indexes.
