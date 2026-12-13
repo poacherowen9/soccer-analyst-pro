@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from export_idsse_tracking_csv import (
-    frame_to_rows, pitch_to_app_coordinates, export_dataset,
+    frame_to_rows, pitch_to_app_coordinates, export_dataset,\n    kloppy_sampling_ratio,
 )
 
 
@@ -37,6 +37,15 @@ class IdsseTrackingExportTests(unittest.TestCase):
             y_dim=SimpleNamespace(min=-34.0, max=34.0),
         )
         self.start = FakeTime(0)
+
+    def test_converts_target_fps_to_kloppy_fraction_of_source_rate(self):
+        self.assertEqual(kloppy_sampling_ratio(5), 0.2)
+        self.assertEqual(kloppy_sampling_ratio(25), 1.0)
+        self.assertEqual(kloppy_sampling_ratio(1), 0.04)
+        with self.assertRaisesRegex(ValueError, "cannot exceed"):
+            kloppy_sampling_ratio(30)
+        with self.assertRaisesRegex(ValueError, "positive"):
+            kloppy_sampling_ratio(0)
 
     def test_maps_metric_pitch_axes_to_portrait_normalized_coordinates(self):
         self.assertEqual(pitch_to_app_coordinates(-52.5, -34, self.dimensions), (0.0, 0.0))
