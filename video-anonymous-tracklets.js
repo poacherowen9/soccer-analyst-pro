@@ -183,6 +183,13 @@
     const state = assertRuntimeState(inputState);
     if (!input || typeof input !== 'object' || !Array.isArray(input.detections)) throw new TypeError('Frame detections are required');
     const timestamp = finite(input.timestampSeconds, 'timestampSeconds');
+    if (input.cameraShift !== undefined && (!input.cameraShift || typeof input.cameraShift !== 'object' || typeof input.cameraShift.accepted !== 'boolean')) {
+      throw new TypeError('Invalid camera motion estimate');
+    }
+    const cameraShift = input.cameraShift?.accepted ? {
+      dx: finite(input.cameraShift.dx, 'cameraShift.dx'), dy: finite(input.cameraShift.dy, 'cameraShift.dy')
+    } : { dx: 0, dy: 0 };
+    if (Math.abs(cameraShift.dx) > 0.25 || Math.abs(cameraShift.dy) > 0.25) throw new RangeError('Camera motion estimate exceeds the normalized screen bound');
     if (timestamp < 0 || (state.lastTimestampSeconds !== null && timestamp <= state.lastTimestampSeconds)) {
       throw new RangeError('Frame timestamps must be strictly increasing');
     }
@@ -240,10 +247,10 @@
       const allGeometryRows = candidateTracks.map(track => candidates.map(item => {
         const dt = Math.max(0, timestamp - track.lastTimestampSeconds);
         const predicted = {
-          xmin: track.lastBox.xmin + track.velocity.x * dt,
-          xmax: track.lastBox.xmax + track.velocity.x * dt,
-          ymin: track.lastBox.ymin + track.velocity.y * dt,
-          ymax: track.lastBox.ymax + track.velocity.y * dt
+          xmin: track.lastBox.xmin + track.velocity.x * dt + cameraShift.dx,
+          xmax: track.lastBox.xmax + track.velocity.x * dt + cameraShift.dx,
+          ymin: track.lastBox.ymin + track.velocity.y * dt + cameraShift.dy,
+          ymax: track.lastBox.ymax + track.velocity.y * dt + cameraShift.dy
         };
         return geometry(predicted, item.raw.box, settings);
       }));
@@ -292,7 +299,7 @@
         }
         const previous = center(track.lastBox), next = center(item.raw.box);
         const dt = Math.max(0.001, timestamp - track.lastTimestampSeconds);
-        const measured = { x: (next.x - previous.x) / dt, y: (next.y - previous.y) / dt };
+        const measured = { x: (next.x - previous.x - cameraShift.dx) / dt, y: (next.y - previous.y - cameraShift.dy) / dt };
         track.velocity = {
           x: track.velocity.x * 0.55 + measured.x * 0.45,
           y: track.velocity.y * 0.55 + measured.y * 0.45
