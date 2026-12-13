@@ -26,6 +26,16 @@ assert.ok(result.assignments.every(item => ['A', 'B'].includes(item.cluster)));
 assert.ok(result.assignments.some(item => item.trackletId === 'T1' && item.cluster === 'A'));
 assert.ok(result.assignments.some(item => item.trackletId === 'T4' && item.cluster === 'B'));
 
+const applied = clustering.buildTeamAssignments(result, 'A',
+  { T1: 'opp', T99: 'ours' }, { T1: 'coach', T99: 'coach' });
+assert.equal(applied.teams.T1, 'opp', 'coach-entered labels must never be overwritten');
+assert.equal(applied.sources.T1, 'coach');
+assert.equal(applied.teams.T2, 'ours');
+assert.equal(applied.teams.T4, 'opp');
+assert.equal(applied.sources.T2, 'appearance-suggestion');
+assert.ok(applied.preservedCoachLabels.includes('T1'));
+assert.throws(() => clustering.buildTeamAssignments(result, 'C'), /selected home cluster/);
+
 const tooFew = clustering.clusterAppearanceTeams(tracks.slice(0, 3));
 assert.equal(tooFew.status, 'insufficient_evidence');
 const sameKit = clustering.clusterAppearanceTeams([
