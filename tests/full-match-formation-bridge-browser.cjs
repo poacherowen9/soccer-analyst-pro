@@ -391,7 +391,8 @@ const { chromium } = require('playwright');
     await page.locator('#suggestAppearanceTeamGroups').click();
     await page.waitForFunction(() => document.getElementById('teamAppearanceSuggestionStatus')?.textContent.includes('Provisional groups'));
     await page.locator('#applyAppearanceTeamSuggestions').click();
-    await page.waitForFunction(() => document.querySelector('select[data-tracklet-team="T1"]')?.value === 'opp');
+    await page.waitForFunction(() => document.getElementById('teamAppearanceSuggestionStatus')?.textContent.includes('Applied'));
+    assert.equal(await page.locator('select[data-tracklet-team="T1"]').inputValue(), 'opp');
     assert.equal(await page.evaluate(() => window.splTrackletTeamSources.T1), 'coach',
       'reapplying appearance suggestions must preserve coach-entered labels');
 
