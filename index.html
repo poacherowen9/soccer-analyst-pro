@@ -1026,13 +1026,26 @@ function trackletQualitySummary(track){
  const limitedEvidence=observations.length<3||associationEvidence.length<2;
  const evidenceGrade=reviewEvidence?'review recommended':limitedEvidence?'limited evidence':'consistent sampled detections';return{id:track.id,observationCount:observations.length,sampledFrameSpan,sampledFrameCoverage:sampledFrameCoverage===null?null:Number(sampledFrameCoverage.toFixed(4)),missingSampledFrames,longGapCount,continuitySegments,continuousObservedSeconds:Number(continuousObservedSeconds.toFixed(3)),continuityCoverage:continuityCoverage===null?null:Number(continuityCoverage.toFixed(4)),observationsPerMinute:observationsPerMinute===null?null:Number(observationsPerMinute.toFixed(2)),evidenceGrade,identityOverlapTracklets,relinkCandidates,detectedRole:track.role||'person',detectedRoles,detectedRoleCounts,detectedSpecificRoles,detectorRoleConsistent:detectedSpecificRoles.length<=1,associationEvidenceCount:associationEvidence.length,associationAmbiguityCount,associationAmbiguityRate:Number(associationAmbiguityRate.toFixed(4)),meanAssociationCost:meanAssociationCost===null?null:Number(meanAssociationCost.toFixed(4)),maxRelativeCenterDistance:maxRelativeCenterDistance===null?null:Number(maxRelativeCenterDistance.toFixed(4)),maxBoxScaleRatio:maxBoxScaleRatio===null?null:Number(maxBoxScaleRatio.toFixed(3)),startSeconds:times[0]??null,endSeconds:times[times.length-1]??null,durationSeconds:times.length>1?times[times.length-1]-times[0]:0,largestGapSeconds:largestGap,meanDetectionConfidence:Number(meanConfidence.toFixed(4)),assignedPlayerId:playerId,assignedPlayerName:player?.name||window.splTrackletCustomLabels?.[track.id]||null,customPlayerLabel:window.splTrackletCustomLabels?.[track.id]||null,assignedRole:window.splTrackletRoles?.[track.id]||null,roleAssignmentSource:window.splTrackletRoles?.[track.id]?'coach':null,assignedTeam:window.splTrackletTeams?.[track.id]||null,teamAssignmentSource:window.splTrackletTeamSources?.[track.id]||null};
 }
+function validateTrackletMergeTimeline(earlierObservations,laterObservations){
+ const validateSegment=observations=>{
+  if(!observations.length)return{ok:false,reason:'Both tracklets need observations.'};
+  const times=observations.map(o=>o&&o.timestampSeconds!==null&&o.timestampSeconds!==undefined&&String(o.timestampSeconds).trim()!==''?Number(o.timestampSeconds):NaN);
+  if(times.some(time=>!Number.isFinite(time)))return{ok:false,reason:'Every observation needs a valid timestamp before segments can be joined.'};
+  for(let i=1;i<times.length;i++)if(times[i]<=times[i-1])return{ok:false,reason:'Each segment must have strictly increasing, unique observation timestamps.'};
+  return{ok:true,start:times[0],end:times[times.length-1]};
+ };
+ const earlier=validateSegment(earlierObservations),later=validateSegment(laterObservations);
+ if(!earlier.ok)return earlier;if(!later.ok)return later;
+ const gap=later.start-earlier.end;
+ if(gap<=0||gap>12)return{ok:false,reason:'Only non-overlapping segments separated by 12 seconds or less can be joined.'};
+ return{ok:true,gapSeconds:gap};
+}
+window.splValidateTrackletMergeTimeline=validateTrackletMergeTimeline;
 function mergeTrackletsAfterReview(earlierId,laterId){
  const tracks=window.splDetectionTracks||[],earlier=tracks.find(t=>t.id===earlierId),later=tracks.find(t=>t.id===laterId);
  if(!earlier||!later||earlier===later)return{ok:false,reason:'Tracklet not found.'};
  const a=(earlier.observations||[]).slice().sort((x,y)=>Number(x.timestampSeconds)-Number(y.timestampSeconds)),b=(later.observations||[]).slice().sort((x,y)=>Number(x.timestampSeconds)-Number(y.timestampSeconds));
- if(!a.length||!b.length)return{ok:false,reason:'Both tracklets need observations.'};
- const aEnd=Number(a[a.length-1].timestampSeconds),bStart=Number(b[0].timestampSeconds);
- if(!Number.isFinite(aEnd)||!Number.isFinite(bStart)||bStart<=aEnd||bStart-aEnd>12)return{ok:false,reason:'Only non-overlapping segments separated by 12 seconds or less can be joined.'};
+ const timeline=validateTrackletMergeTimeline(a,b);if(!timeline.ok)return timeline;
  const framesA=new Set(a.map(o=>Number(o.frameIndex)).filter(Number.isFinite));
  if(b.some(o=>framesA.has(Number(o.frameIndex))))return{ok:false,reason:'The segments contain overlapping sampled frames.'};
  const earlierRole=window.splTrackletRoles?.[earlierId]||earlier.role,laterRole=window.splTrackletRoles?.[laterId]||later.role;
