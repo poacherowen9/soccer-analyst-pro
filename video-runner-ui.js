@@ -107,6 +107,55 @@
       if (store) store.close();
     }
   }
+  function escapeReportText(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+  }
+  function downloadCoachOverview(result) {
+    const camera = result.cameraMotionStats || {};
+    const ball = result.ballTrackingStats || {};
+    const rows = [
+      ['Video sample window', (result.sampleStartSeconds ?? 0) + 's to ' + (result.sampleEndSeconds ?? 0) + 's'],
+      ['Sampling interval', (result.sampleIntervalSeconds ?? 'Not recorded') + ' seconds'],
+      ['Processed samples', (result.processedSamples ?? 0) + ' / ' + (result.expectedSamples ?? 0)],
+      ['Inference coverage', Number.isFinite(result.inferenceCoverage) ? Math.round(result.inferenceCoverage * 100) + '%' : 'Not available'],
+      ['Person detections', result.personDetections ?? 0],
+      ['Sports-ball detections', result.ballDetections ?? 0],
+      ['Anonymous person tracklets', result.trackletCount ?? (result.tracklets || []).length],
+      ['Anonymous ball tracklets', result.ballTrackletCount ?? (result.ballTracklets || []).length],
+      ['Accepted camera-shift estimates', (camera.accepted ?? 0) + ' / ' + (camera.attempted ?? 0)],
+      ['Ambiguous ball associations', ball.ambiguousDetections ?? 'Not recorded'],
+      ['Unassigned ball detections', ball.unassignedDetections ?? 'Not recorded'],
+      ['Model', result.modelVersion || 'Not recorded'],
+      ['Runtime', result.runtimeVersion || 'Not recorded']
+    ];
+    const tableRows = rows.map(([label, value]) =>
+      '<tr><th>' + escapeReportText(label) + '</th><td>' + escapeReportText(value) + '</td></tr>'
+    ).join('');
+    const formation = lastFormationAnalysis;
+    const formationSection = formation
+      ? '<h2>Coach-assisted formation review</h2><p>Reviewed ' +
+        escapeReportText(formation.frameCount ?? 0) + ' sampled frames and identified ' +
+        escapeReportText((formation.teamShapes || []).length) +
+        ' team/phase shape pattern(s). These are sample-based geometric observations, not a definitive tactical verdict.</p>'
+      : '<h2>Formation review</h2><p>Not completed. Run the coach-assisted formation review and calibrate the pitch to add this section.</p>';
+    const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Full-match sampled analysis report</title>' +
+      '<style>body{font:16px/1.5 system-ui,sans-serif;max-width:900px;margin:40px auto;padding:0 20px;color:#17212b}' +
+      'h1,h2{line-height:1.2}table{border-collapse:collapse;width:100%;margin:20px 0}th,td{text-align:left;padding:10px;border-bottom:1px solid #d8dee5}' +
+      'th{width:42%;background:#f5f7f9}.notice{padding:14px;background:#f5f7f9;border-left:4px solid #64748b}' +
+      'small{color:#52606d}</style></head><body><h1>Full-match sampled analysis report</h1>' +
+      '<p><small>Generated ' + escapeReportText(new Date().toLocaleString()) +
+      ' • Browser-local analysis • Experimental sampled evidence</small></p>' +
+      '<h2>Match processing overview</h2><table>' + tableRows + '</table>' + formationSection +
+      '<h2>Interpretation and limitations</h2><div class="notice"><p>This report summarizes sampled detections and provisional anonymous tracklets. It does not establish player identities, complete player tracking, verified ball trajectories, passes, shots, tackles, possession, or physical distance and speed.</p>' +
+      '<p>Camera-motion values are low-resolution global-translation estimates only. Rotation, zoom, perspective, and residual movement may remain. Generic person and sports-ball detectors can miss distant, occluded, or visually ambiguous objects.</p>' +
+      '<p>Use tracklet IDs as review references, not player identities. Formation conclusions require coach-entered team/role labels and pitch calibration, and remain sample-based estimates.</p></div>' +
+      '<p>Original video and analysis data remain in the user\'s browser. This exported report contains summary metrics only.</p></body></html>';
+    downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), 'full-match-sampled-analysis-report.html');
+  }
+
   function renderResult(result) {
     results.replaceChildren();
     const rows = [
@@ -236,6 +285,12 @@
     detailedButton.textContent = 'Download detailed sampled detections';
     detailedButton.addEventListener('click', downloadDetailed);
     results.appendChild(detailedButton);
+    const coachReportButton = document.createElement('button');
+    coachReportButton.type = 'button';
+    coachReportButton.className = 'btn';
+    coachReportButton.textContent = 'Download readable match report';
+    coachReportButton.addEventListener('click', () => downloadCoachOverview(result));
+    results.appendChild(coachReportButton);
   }
 
   function formationAssignmentKey() {
