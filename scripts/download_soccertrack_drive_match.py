@@ -22,6 +22,10 @@ def belongs_to_match(relative_path, match_id, assets):
             child = parts[index + 1]
             if child == match_id:
                 return True
+            # SoccerTrack v2 MOT test sequences are split by half and named
+            # <match>_1st / <match>_2nd (e.g. 128057_1st).
+            if asset == "mot" and child in {f"{match_id}_1st", f"{match_id}_2nd"}:
+                return True
             if asset == "video" and Path(child).stem == match_id:
                 return True
     return False
@@ -98,7 +102,7 @@ def download_match(match_id, output, assets=("video", "mot", "gsr", "bas"),
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--match", default="117093", help="Match ID (default: held-out match 117093)")
+    parser.add_argument("--match", default="128057", help="MOT test match ID (default: 128057; alternate: 132831)")
     parser.add_argument("--out", type=Path, default=Path("data/soccertrack-v2"))
     parser.add_argument("--assets", nargs="+", choices=tuple(ASSET_DIRS), 
                         default=("video", "mot", "gsr", "bas"))
