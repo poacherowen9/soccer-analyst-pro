@@ -171,11 +171,14 @@ const { chromium } = require('playwright');
     const readiness = await page.evaluate(() => {
       const summarize = window.splFormationReadinessSummary;
       const tracks = [{ id: 'p1', observations: 3 }, { id: 'p2', observations: 2 }];
-      return {
-        missing: summarize(tracks, {}, 4, false),
-        partial: summarize(tracks, { p1: 'ours' }, 4, false),
-        ready: summarize(tracks, { p1: 'ours', p2: 'opp' }, 4, true)
-      };
+      window.splTrackletRoles = {};
+      const missing = summarize(tracks, {}, 4, false);
+      const partial = summarize(tracks, { p1: 'ours' }, 4, false);
+      window.splTrackletRoles = { p1: 'goalkeeper' };
+      const oneGoalkeeper = summarize(tracks, { p1: 'ours', p2: 'opp' }, 4, true);
+      window.splTrackletRoles = { p1: 'goalkeeper', p2: 'goalkeeper' };
+      const ready = summarize(tracks, { p1: 'ours', p2: 'opp' }, 4, true);
+      return { missing, partial, oneGoalkeeper, ready };
     });
     assert.equal(readiness.missing[0].ready, true);
     assert.equal(readiness.missing[1].ready, false);
@@ -183,6 +186,8 @@ const { chromium } = require('playwright');
     assert.equal(readiness.partial[1].ready, true,
       'coach-entered team labels should count only when assigned to one of the two teams');
     assert.equal(readiness.partial[2].ready, false);
+    assert.equal(readiness.oneGoalkeeper[2].ready, false,
+      'both teams need a coach-labelled goalkeeper before formation analysis is enabled');
     assert.equal(readiness.ready.every(item => item.ready), true,
       'formation review readiness should require samples, team labels, and pitch calibration');
     console.log('Full-match sequential runner UI, local decoder, no-egress, and local-data deletion tests passed.');
