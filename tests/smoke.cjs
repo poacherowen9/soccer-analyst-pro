@@ -297,6 +297,20 @@ const fs = require('fs');
     return result;
   });
   if(!estimatedShapeQa.includes('Estimated in possession')||!estimatedShapeQa.includes('Estimated out of possession')||!estimatedShapeQa.includes('4-3-3')||!estimatedShapeQa.includes('4-4-2')||!estimatedShapeQa.includes('Tracking data coverage')||!estimatedShapeQa.includes('SHARE OF PHASE SAMPLES WITH THIS SHAPE')||!estimatedShapeQa.includes('2/2')||!estimatedShapeQa.includes('Ball positions: 4/4 frames')) throw new Error('Tracking formation analysis or data-coverage diagnostics were incomplete: '+estimatedShapeQa);
+  const shapePrevalenceDenominatorQa=await page.evaluate(()=>{
+    const original=db.trackingFrames;
+    const players=positions('4-3-3').map(([x,y],i)=>({id:'prevalence-'+i,label:i===0?'GK':String(i),side:'ours',x,y}));
+    db.trackingFrames=[
+      {timestamp:0,possessionTeam:'ours',possessionSource:'explicit',players:players.map(p=>({...p}))},
+      {timestamp:5,possessionTeam:'ours',possessionSource:'explicit',players:players.map(p=>({...p}))},
+      {timestamp:10,possessionTeam:'ours',possessionSource:'explicit',players:players.slice(0,10).map(p=>({...p}))}
+    ];
+    analyzeTrackingData();
+    const report=document.querySelector('#trackingAnalysis').innerText;
+    db.trackingFrames=original;analyzeTrackingData();
+    return report;
+  });
+  if(!shapePrevalenceDenominatorQa.includes('2/3')||!shapePrevalenceDenominatorQa.includes('66.7%'))throw new Error('Formation prevalence must use all samples in the possession phase, including samples without a valid 11-player shape: '+shapePrevalenceDenominatorQa);
   const unverifiedShapePhaseQa=await page.evaluate(()=>{
     const original=db.trackingFrames;
     const ours=positions('4-2-3-1').map(([x,y],i)=>({id:'unknown-home-'+i,label:i===0?'GK':String(i),side:'ours',x,y}));
