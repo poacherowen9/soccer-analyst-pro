@@ -225,13 +225,16 @@ const { chromium } = require('playwright');
         possessionEstimateStatus: 'estimated'
       });
       const invalid = [make(0), make(5), make(NaN), make(10), make(15)];
+      const stringTimestamp = [make(0), make('5'), make(10)];
       const backwards = [make(0), make(5), make(4), make(9)];
       const explicitBoundary = [make(0), make(5), make(7, 'opp', 'explicit'), make(8), make(9)];
       window.splApplyPossessionPhaseConfidence(invalid);
+      window.splApplyPossessionPhaseConfidence(stringTimestamp);
       window.splApplyPossessionPhaseConfidence(backwards);
       window.splApplyPossessionPhaseConfidence(explicitBoundary);
       return {
         invalid: invalid.map(frame => frame.possessionPhaseStatus),
+        stringTimestamp: stringTimestamp.map(frame => frame.possessionPhaseStatus),
         backwards: backwards.map(frame => frame.possessionPhaseStatus),
         explicitBoundary: explicitBoundary.map(frame => frame.possessionPhaseStatus),
         invalidFrameTeam: invalid[2].possessionPhaseTeam
@@ -242,6 +245,9 @@ const { chromium } = require('playwright');
       'repeated-proximity-estimate', 'repeated-proximity-estimate'
     ], 'invalid timestamps must break proximity runs and remain unconfirmed');
     assert.equal(possessionRuns.invalidFrameTeam, '');
+    assert.deepEqual(possessionRuns.stringTimestamp, [
+      'single-sample-estimate', 'unknown', 'single-sample-estimate'
+    ], 'numeric strings must not be accepted as numeric timestamps');
     assert.deepEqual(possessionRuns.backwards, [
       'repeated-proximity-estimate', 'repeated-proximity-estimate',
       'single-sample-estimate', 'repeated-proximity-estimate'
