@@ -476,8 +476,82 @@
     formationAssignments.appendChild(heading);
     const note = document.createElement('p');
     note.className = 'hint';
-    note.textContent = 'Assign every tracklet used in shape analysis to Our team or Opponent. Mark each goalkeeper where possible. These are coach-entered labels, not automatic identity recognition.';
+    note.textContent = 'Assign every tracklet used in shape analysis to Our team or Opponent. Mark each goalkeeper where possible. Shirt-colour groups can suggest team assignments, but you must choose which group is yours and review the suggestions. Coach-entered labels always take priority.';
     formationAssignments.appendChild(note);
+
+    const suggestionPanel = document.createElement('div');
+    suggestionPanel.style.cssText = 'padding:12px;border:1px solid var(--line);border-radius:9px;background:#f8fafc;margin:10px 0';
+    const suggestionTitle = document.createElement('b');
+    suggestionTitle.textContent = 'Experimental shirt-colour team separation';
+    const suggestionHelp = document.createElement('p');
+    suggestionHelp.className = 'hint';
+    suggestionHelp.textContent = 'The browser groups anonymous tracklets by their upper-body colour signatures. It cannot know which group is your team. Review the proposed groups, choose your side, then explicitly apply the suggestions. Ambiguous tracklets remain unassigned.';
+    const suggestionActions = document.createElement('div');
+    suggestionActions.className = 'row';
+    suggestionActions.style.flexWrap = 'wrap';
+    const suggestButton = document.createElement('button');
+    suggestButton.type = 'button';
+    suggestButton.className = 'btn';
+    suggestButton.textContent = 'Suggest two team groups';
+    suggestButton.disabled = !tracks.some(track => Array.isArray(track.appearance));
+    const ourCluster = document.createElement('select');
+    ourCluster.style.maxWidth = '190px';
+    ourCluster.disabled = true;
+    [['A','Group A is our team'],['B','Group B is our team']].forEach(([value,label]) => {
+      const option = document.createElement('option'); option.value = value; option.textContent = label; ourCluster.appendChild(option);
+    });
+    const applyButton = document.createElement('button');
+    applyButton.type = 'button';
+    applyButton.className = 'btn primary';
+    applyButton.textContent = 'Apply reviewed suggestions';
+    applyButton.disabled = true;
+    const suggestionStatus = document.createElement('p');
+    suggestionStatus.id = 'teamAppearanceSuggestionStatus';
+    suggestionStatus.className = 'hint';
+    suggestionStatus.textContent = 'No team suggestions have been generated.';
+    let pendingSuggestions = null;
+    suggestButton.addEventListener('click', () => {
+      const clustering = window.SoccerVideoTeamClustering;
+      if (!clustering) { suggestionStatus.textContent = 'The local team-grouping module is unavailable.'; return; }
+      const eligible = tracks.filter(track => window.splTrackletTeamSources?.[track.id] !== 'coach');
+      pendingSuggestions = clustering.clusterAppearanceTeams(eligible);
+      if (pendingSuggestions.status !== 'suggestions_available') {
+        ourCluster.disabled = true;
+        applyButton.disabled = true;
+        suggestionStatus.textContent = pendingSuggestions.reason || 'There is not enough reliable shirt-colour evidence to suggest two groups.';
+        return;
+      }
+      ourCluster.disabled = false;
+      applyButton.disabled = false;
+      suggestionStatus.textContent = 'Provisional groups: A ' + pendingSuggestions.clusterCounts.A +
+        ', B ' + pendingSuggestions.clusterCounts.B + '; ambiguous or outlier tracklets left unassigned: ' +
+        pendingSuggestions.ambiguousTrackIds.length + '. Colour separation score: ' +
+        pendingSuggestions.clusterSeparation + '. Choose which group is your team. These are suggestions, not verified team identities.';
+    });
+    applyButton.addEventListener('click', async () => {
+      if (!pendingSuggestions || !window.SoccerVideoTeamClustering) return;
+      try {
+        const applied = window.SoccerVideoTeamClustering.buildTeamAssignments(
+          pendingSuggestions, ourCluster.value, window.splTrackletTeams, window.splTrackletTeamSources
+        );
+        window.splTrackletTeams = applied.teams;
+        window.splTrackletTeamSources = applied.sources;
+        invalidateFormationAnalysis();
+        await saveFormationAssignments();
+        renderFormationAssignments();
+        const status = byId('teamAppearanceSuggestionStatus');
+        if (status) status.textContent = 'Applied ' + applied.applied.length +
+          ' provisional team suggestions. Preserved ' + applied.preservedCoachLabels.length +
+          ' coach-entered labels. Review every assignment before formation analysis.';
+        setFormationStatus('Appearance-based team suggestions saved locally. Coach-entered labels were preserved.');
+      } catch (error) {
+        suggestionStatus.textContent = 'Could not apply team suggestions: ' + (error?.message || error);
+      }
+    });
+    suggestionActions.append(suggestButton, ourCluster, applyButton);
+    suggestionPanel.append(suggestionTitle, suggestionHelp, suggestionActions, suggestionStatus);
+    formationAssignments.appendChild(suggestionPanel);
+
     const list = document.createElement('div');
     list.className = 'grid';
     tracks.slice(0, 500).forEach(track => {
@@ -486,7 +560,7 @@
       row.style.cssText = 'flex-wrap:wrap;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)';
       const name = document.createElement('span');
       name.style.minWidth = '65px';
-      name.textContent = track.id + ' • ' + track.observations + ' samples';
+      name.textContent = track.id + ' • ' + track.observations + ' samples' + (window.splTrackletTeamSources?.[track.id] === 'appearance-suggestion' ? ' • colour suggestion' : '');
       const team = document.createElement('select');
       team.dataset.trackletTeam = track.id;
       team.style.maxWidth = '145px';
@@ -869,7 +943,7 @@
       analysis: lastFormationAnalysis,
       limitations: [
         'Generic person and sports-ball detections are experimental and may miss or misclassify objects.',
-        'Tracklet IDs are anonymous and require coach review; team and goalkeeper labels are manually entered.',
+        'Tracklet IDs are anonymous and require coach review; team labels may be manually entered or suggested from shirt-colour groups, but suggestions require the coach to select which group is ours and review each assignment.',
         'Only low-resolution global translation estimates are applied when accepted; rotation, zoom, perspective, and residual motion are not compensated. Prefer a fixed or mostly fixed camera.',
         'Possession phase is estimated from ball proximity and may remain unconfirmed.',
         'Formation is a geometric sample-based review aid, not a definitive tactical verdict.',
