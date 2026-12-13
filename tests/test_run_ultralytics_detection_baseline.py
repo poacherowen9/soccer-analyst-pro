@@ -18,10 +18,11 @@ class TensorLike:
 
 
 class FakeBoxes:
-    def __init__(self, xyxy, classes, scores):
+    def __init__(self, xyxy, classes, scores, ids=None):
         self.xyxy = TensorLike(xyxy)
         self.cls = TensorLike(classes)
         self.conf = TensorLike(scores)
+        self.id = TensorLike(ids) if ids is not None else None
 
 
 class FakeResult:
@@ -54,6 +55,17 @@ class UltralyticsAdapterTests(unittest.TestCase):
         })
         self.assertEqual(len(other), 1)
         self.assertEqual(other[0]["label"], "sports ball")
+
+    def test_preserves_bytetrack_ids_for_person_detections_only(self):
+        result = FakeResult(FakeBoxes(
+            [[10, 5, 30, 45], [50, 10, 60, 20]],
+            [0, 1], [0.9, 0.8], [17, 17],
+        ))
+        people, other = yolo_result_detections(
+            result, {0: "player", 1: "sports ball"}, 100, 50, 0.25,
+        )
+        self.assertEqual(people[0]["trackletId"], "bytetrack-17")
+        self.assertNotIn("trackletId", other[0])
 
     def test_skips_low_confidence_and_unmapped_classes(self):
         result = FakeResult(FakeBoxes(
