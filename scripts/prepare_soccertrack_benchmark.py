@@ -46,7 +46,7 @@ def infer_frame_index_base(gt_path):
 
 def convert(gt_path, seqinfo_path, start_frame=None, end_frame=None, stride=25,
             frame_index_base=None, source_name="MOTChallenge annotations",
-            license_name="Unspecified"):
+            license_name="Unspecified", class_id=1):
     fps, width, height, sequence_length = load_sequence_info(seqinfo_path)
     if frame_index_base is None:
         frame_index_base = infer_frame_index_base(gt_path)
@@ -78,10 +78,10 @@ def convert(gt_path, seqinfo_path, start_frame=None, end_frame=None, stride=25,
                 confidence = float(row[6])
                 # SoccerTrack v2 uses -1 placeholders in columns 8-10, not a class label.
                 has_class_column = not (len(row) >= 10 and all(float(value) == -1 for value in row[7:10]))
-                class_id = int(float(row[7])) if has_class_column else None
+                row_class_id = int(float(row[7])) if has_class_column else None
             except ValueError as error:
                 raise ValueError(f"invalid numeric value in ground-truth row {line_number}") from error
-            if frame not in sampled or (class_id is not None and class_id != 1):
+            if frame not in sampled or (row_class_id is not None and class_id is not None and row_class_id != class_id):
                 continue
             if not all(math.isfinite(value) for value in (confidence, x, y, box_width, box_height)):
                 raise ValueError(f"non-finite box in ground-truth row {line_number}")
@@ -137,12 +137,15 @@ def main():
                         help="Reference source label stored in the output JSON")
     parser.add_argument("--license", dest="license_name", default="Unspecified",
                         help="Dataset license label stored in the output JSON; use an accurate value")
+    parser.add_argument("--class-id", type=int, default=1,
+                        help="MOT class column to retain (default: 1; use -1 to retain all classes)")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     try:
         result = convert(args.gt, args.seqinfo, args.start_frame, args.end_frame,
                          args.stride, args.frame_index_base,
-                         args.source_name, args.license_name)
+                         args.source_name, args.license_name,
+                         None if args.class_id == -1 else args.class_id)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         print(f"Wrote {len(result['frames'])} reference frames to {args.out}")
