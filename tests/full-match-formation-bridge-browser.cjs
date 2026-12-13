@@ -232,6 +232,22 @@ const { chromium } = require('playwright');
         ]
       });
       const fragmentedFlags = flagsFor(fragmented);
+      const consistent = summarize({
+        id: 'QUALITY-4', role: 'player',
+        observations: [
+          observation(0, 0, 0.1),
+          observation(1, 1, 0.12),
+          observation(2, 2, 0.11)
+        ]
+      });
+      const unassociated = summarize({
+        id: 'QUALITY-5', role: 'player',
+        observations: [
+          observation(0, 0),
+          observation(1, 1),
+          observation(2, 2)
+        ]
+      });
       const highCost = summarize({
         id: 'QUALITY-3', role: 'player',
         observations: [
@@ -255,6 +271,14 @@ const { chromium } = require('playwright');
           evidenceGrade: fragmented.evidenceGrade,
           flags: fragmentedFlags
         },
+        consistent: {
+          evidenceGrade: consistent.evidenceGrade,
+          flags: flagsFor(consistent)
+        },
+        unassociated: {
+          evidenceGrade: unassociated.evidenceGrade,
+          associationEvidenceCount: unassociated.associationEvidenceCount
+        },
         highCost: {
           evidenceGrade: highCost.evidenceGrade,
           meanAssociationCost: highCost.meanAssociationCost,
@@ -277,6 +301,10 @@ const { chromium } = require('playwright');
     assert.equal(trackingQuality.fragmented.evidenceGrade, 'review recommended');
     assert.ok(trackingQuality.fragmented.flags.includes('long observation gap'));
     assert.ok(trackingQuality.fragmented.flags.includes('low observed continuity (44% of span within 4-second links)'));
+    assert.equal(trackingQuality.consistent.evidenceGrade, 'consistent sampled detections');
+    assert.deepEqual(trackingQuality.consistent.flags, [], 'clean, well-supported tracks should not receive review flags');
+    assert.equal(trackingQuality.unassociated.associationEvidenceCount, 0);
+    assert.equal(trackingQuality.unassociated.evidenceGrade, 'limited evidence', 'detections without association evidence must not be labelled consistent');
     assert.equal(trackingQuality.highCost.evidenceGrade, 'review recommended', 'high-cost matches must lower the track evidence grade');
     assert.ok(trackingQuality.highCost.meanAssociationCost > 0.4);
     assert.ok(trackingQuality.highCost.flags.includes('high mean match cost'));
