@@ -3,7 +3,10 @@
 (function (root) {
   const CHUNK_BYTES = 1024 * 1024;
   const MAX_SOURCE_BYTES = 64 * 1024 * 1024 * 1024;
-  const prefix = Uint8Array.from('soccer-performance-lab:source-fingerprint:v1:', character => character.charCodeAt(0));
+  const CHUNK_DOMAIN = 'soccer-performance-lab:source-fingerprint:chunk:v2:';
+  const ROOT_DOMAIN = 'soccer-performance-lab:source-fingerprint:manifest:v2:';
+  const ALGORITHM = 'SHA-256';
+  const VERSION = 2;
 
   function checkAbort(signal) {
     if (signal && signal.aborted) {
@@ -13,57 +16,107 @@
     }
   }
 
-  function uint64(view, offset, number) {
-    view.setUint32(offset, Math.floor(number / 0x100000000));
-    view.setUint32(offset + 4, number % 0x100000000);
+  function bytesToHex(bytes) {
+    return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
   }
 
-  function message(kind, size, index, previous, bytes) {
-    const result = new Uint8Array(prefix.length + 1 + 16 + previous.length + bytes.length);
-    result.set(prefix);
-    result[prefix.length] = kind;
-    const view = new DataView(result.buffer);
-    uint64(view, prefix.length + 1, size);
-    uint64(view, prefix.length + 9, index);
-    result.set(previous, prefix.length + 17);
-    result.set(bytes, prefix.length + 17 + previous.length);
+  function concatenate(first, second) {
+    const result = new Uint8Array(first.length + second.length);
+    result.set(first, 0);
+    result.set(second, first.length);
     return result;
   }
 
   async function fingerprintSource(source, options = {}) {
-    if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('Invalid options');
+    if (!options || typeof options !== 'object' || Array.isArray(options)) {
+      throw new TypeError('Invalid options');
+    }
     const signal = options.signal;
-    if (signal != null && (typeof signal !== 'object' || typeof signal.aborted !== 'boolean')) throw new TypeError('Invalid abort signal');
+    if (signal != null && (typeof signal !== 'object' || typeof signal.aborted !== 'boolean')) {
+      throw new TypeError('Invalid abort signal');
+    }
     checkAbort(signal);
+
     const blobPrototype = root.Blob && root.Blob.prototype;
     const sizeGetter = blobPrototype && Object.getOwnPropertyDescriptor(blobPrototype, 'size')?.get;
-    if (typeof sizeGetter !== 'function' || typeof blobPrototype.slice !== 'function' || typeof blobPrototype.arrayBuffer !== 'function') {
+    if (typeof sizeGetter !== 'function' ||
+        typeof blobPrototype.slice !== 'function' ||
+        typeof blobPrototype.arrayBuffer !== 'function') {
       throw new Error('Blob slice and arrayBuffer APIs are unavailable');
     }
-    let size;
-    try { size = sizeGetter.call(source); } catch { throw new TypeError('A local Blob or File is required'); }
-    if (!Number.isSafeInteger(size) || size < 0 || size > MAX_SOURCE_BYTES) throw new RangeError('Source exceeds size limit');
+
+    let totalBytes;
+    try {
+      totalBytes = sizeGetter.call(source);
+    } catch {
+      throw new TypeError('A local Blob or File is required');
+    }
+    if (!Number.isSafeInteger(totalBytes) || totalBytes < 0 || totalBytes > MAX_SOURCE_BYTES) {
+      throw new RangeError('Source exceeds size limit');
+    }
+
     const subtle = root.crypto && root.crypto.subtle;
-    if (!subtle || typeof subtle.digest !== 'function') throw new Error('Web Crypto SHA-256 is unavailable');
-    const empty = new Uint8Array(0);
+    if (!subtle || typeof subtle.digest !== 'function') {
+      throw new Error('Web Crypto SHA-256 is unavailable');
+    }
+    if (typeof root.TextEncoder !== 'function') {
+      throw new Error('TextEncoder is unavailable');
+    }
+    const encoder = new root.TextEncoder();
+
     async function digest(input) {
       checkAbort(signal);
-      const result = await subtle.digest('SHA-256', input);
+      const result = await subtle.digest(ALGORITHM, input);
       checkAbort(signal);
+      if (!result || result.byteLength !== 32) {
+        throw new Error('Web Crypto returned an invalid SHA-256 digest');
+      }
       return new Uint8Array(result);
     }
-    let state = await digest(message(0, size, 0, empty, empty));
-    let index = 0;
-    for (let offset = 0; offset < size; offset += CHUNK_BYTES) {
+
+    const chunkCount = Math.ceil(totalBytes / CHUNK_BYTES);
+    const chunkDigests = [];
+    let finalChunkLength = 0;
+
+    for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++) {
       checkAbort(signal);
-      const slice = blobPrototype.slice.call(source, offset, Math.min(offset + CHUNK_BYTES, size));
+      const start = chunkIndex * CHUNK_BYTES;
+      const end = Math.min(start + CHUNK_BYTES, totalBytes);
+      const expectedLength = end - start;
+      const slice = blobPrototype.slice.call(source, start, end);
       const buffer = await blobPrototype.arrayBuffer.call(slice);
       checkAbort(signal);
-      state = await digest(message(1, size, index, state, new Uint8Array(buffer)));
-      index++;
+      if (!buffer || buffer.byteLength !== expectedLength) {
+        throw new Error('Blob slice returned an unexpected byte length');
+      }
+
+      const chunkBytes = new Uint8Array(buffer);
+      const chunkHeader = encoder.encode(JSON.stringify({
+        algorithm: ALGORITHM,
+        chunkIndex,
+        chunkLength: expectedLength,
+        version: VERSION
+      }));
+      const domain = encoder.encode(CHUNK_DOMAIN);
+      const chunkInput = concatenate(concatenate(domain, chunkHeader), chunkBytes);
+      const chunkDigest = await digest(chunkInput);
+      chunkDigests.push(bytesToHex(chunkDigest));
+      finalChunkLength = expectedLength;
     }
-    const final = await digest(message(2, size, index, state, empty));
-    return Array.from(final, byte => byte.toString(16).padStart(2, '0')).join('');
+
+    checkAbort(signal);
+    const manifest = {
+      algorithm: ALGORITHM,
+      chunkCount,
+      chunkSize: CHUNK_BYTES,
+      chunks: chunkDigests,
+      finalChunkLength,
+      totalBytes,
+      version: VERSION
+    };
+    const manifestBytes = encoder.encode(ROOT_DOMAIN + JSON.stringify(manifest));
+    const rootDigest = await digest(manifestBytes);
+    return bytesToHex(rootDigest);
   }
 
   const api = { CHUNK_BYTES, MAX_SOURCE_BYTES, fingerprintSource };
