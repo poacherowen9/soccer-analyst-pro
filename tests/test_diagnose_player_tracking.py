@@ -59,7 +59,9 @@ class PlayerTrackingDiagnosticTests(unittest.TestCase):
         prediction["frames"][1]["detectionError"] = "test failure"
         result = diagnostic.diagnose(reference, prediction)
         player = result["players"][0]
-        self.assertEqual(player["detection_recall"], 2 / 3)
+        self.assertEqual(player["reference_observations"], 3)
+        self.assertEqual(player["evaluated_reference_observations"], 2)
+        self.assertEqual(player["detection_recall"], 1)
         self.assertEqual(player["fragmentations"], 0)
 
     def test_adjacent_tracklet_change_counts_as_identity_switch(self):
