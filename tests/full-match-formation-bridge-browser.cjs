@@ -464,6 +464,8 @@ const { chromium } = require('playwright');
     assert.match(output, /Estimated in possession/i);
     assert.match(output, /explicit possession labels: 0\/2/i);
     assert.match(output, /repeated proximity-estimated phase samples: 2/i);
+    assert.match(output, /Repeated tactical shape cues/i);
+    assert.match(output, /Median width \(m\)/i);
     const reportPromise = page.waitForEvent('download');
     await page.locator('#downloadFullMatchFormationReport').click();
     const reportDownload = await reportPromise;
@@ -479,6 +481,11 @@ const { chromium } = require('playwright');
     assert.ok(report.analysis.teamShapes.some(shape => shape.formation === '4-4-2'));
     assert.equal(report.analysis.teamTimelines.length, 2);
     assert.equal(report.analysis.phaseComparison.teams.length, 2);
+    assert.equal(report.analysis.tacticalPatterns.teams.length, 2);
+    const ourTacticalPhase = report.analysis.tacticalPatterns.teams.find(team => team.team === 'ours').phases.in;
+    assert.equal(ourTacticalPhase.sampleCount, 2);
+    assert.equal(ourTacticalPhase.cues[0].status, 'insufficient_samples',
+      'two sampled frames must not be promoted to a repeated tactical cue');
     assert.equal(report.analysis.phaseComparison.comparisonReadyTeams, 0,
       'two snapshots per phase are not enough to claim a with-ball/without-ball formation comparison');
     assert.equal(report.analysis.teamTimelines[0].samples.length, 2);
