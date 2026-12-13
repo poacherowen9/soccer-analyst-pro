@@ -45,8 +45,8 @@ def infer_frame_index_base(gt_path):
 
 
 def convert(gt_path, seqinfo_path, start_frame=None, end_frame=None, stride=25,
-            frame_index_base=None, source_name="SoccerTrack v2 MOTChallenge annotations",
-            license_name="CC BY 4.0"):
+            frame_index_base=None, source_name="MOTChallenge annotations",
+            license_name="Unspecified"):
     fps, width, height, sequence_length = load_sequence_info(seqinfo_path)
     if frame_index_base is None:
         frame_index_base = infer_frame_index_base(gt_path)
@@ -133,9 +133,9 @@ def main():
     parser.add_argument("--stride", type=int, default=25, help="Sample every N source frames (default: 25)")
     parser.add_argument("--frame-index-base", type=int, choices=(0, 1), default=None,
                         help="Override auto-detection; MOTChallenge normally uses 1")
-    parser.add_argument("--source-name", default="SoccerTrack v2 MOTChallenge annotations",
+    parser.add_argument("--source-name", default="MOTChallenge annotations",
                         help="Reference source label stored in the output JSON")
-    parser.add_argument("--license", dest="license_name", default="CC BY 4.0",
+    parser.add_argument("--license", dest="license_name", default="Unspecified",
                         help="Dataset license label stored in the output JSON; use an accurate value")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
