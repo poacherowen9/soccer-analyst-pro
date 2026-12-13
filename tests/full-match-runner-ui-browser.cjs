@@ -68,12 +68,19 @@ const { chromium } = require('playwright');
         nullX: rejects({ ...row, x: null }),
         blankTimestamp: rejects({ ...row, timestamp: '' }),
         whitespaceTimestamp: rejects({ ...row, timestamp: '  ' }),
-        nullTimestamp: rejects({ ...row, timestamp: null })
+        nullTimestamp: rejects({ ...row, timestamp: null }),
+        negativeX: rejects({ ...row, x: -0.01 }),
+        oversizedX: rejects({ ...row, x: 100.01 }),
+        negativeY: rejects({ ...row, y: -0.01 }),
+        oversizedY: rejects({ ...row, y: 100.01 }),
+        normalizedBoundary: normalize([{ ...row, x: 1, y: 1 }])[0].players[0]
       };
     });
     assert.equal(trackingRowValidation.validZero.x, 0, 'a measured numeric zero coordinate must remain valid');
     assert.equal(trackingRowValidation.validZero.y, 0, 'a measured numeric zero coordinate must remain valid');
-    for (const key of ['blankX', 'whitespaceY', 'nullX', 'blankTimestamp', 'whitespaceTimestamp', 'nullTimestamp']) {
+    assert.equal(trackingRowValidation.normalizedBoundary.x, 100, 'normalized coordinate boundary 1 must map to 100');
+    assert.equal(trackingRowValidation.normalizedBoundary.y, 100, 'normalized coordinate boundary 1 must map to 100');
+    for (const key of ['blankX', 'whitespaceY', 'nullX', 'blankTimestamp', 'whitespaceTimestamp', 'nullTimestamp', 'negativeX', 'oversizedX', 'negativeY', 'oversizedY']) {
       assert.equal(trackingRowValidation[key], true, key + ' must be rejected instead of being coerced to zero');
     }
     await page.locator('[data-page="video"]').click();
