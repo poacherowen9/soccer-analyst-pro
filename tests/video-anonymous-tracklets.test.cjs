@@ -10,7 +10,8 @@ let result = tracker.updateState(state, {
   detections: [
     { label: 'person', score: 0.95, box: box(0.1) },
     { label: 'sports ball', score: 0.99, box: box(0.5) },
-    { label: 'person', score: 2, box: box(0.7) }
+    { label: 'person', score: 2, box: box(0.7) },
+    { label: 'person', score: 0.2, box: box(0.85) }
   ]
 });
 state = result.state;
@@ -18,7 +19,10 @@ assert.equal(result.activeTrackletCount, 1);
 assert.equal(result.detections[0].trackletId, 'T1');
 assert.equal(result.detections[1].trackletId, undefined, 'non-person objects must not become player tracklets');
 assert.equal(result.detections[2].trackletId, undefined, 'invalid scores must not be tracked');
+assert.equal(result.detections[3].trackletId, undefined, 'low-confidence people must remain unassigned');
+assert.equal(result.detections[3].associationStatus, 'low_confidence_unassigned');
 assert.equal(state.stats.malformedDetections, 1);
+assert.equal(state.stats.lowConfidenceDetections, 1);
 
 result = tracker.updateState(state, {
   timestampSeconds: 0.5,
