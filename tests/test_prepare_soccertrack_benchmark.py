@@ -26,7 +26,7 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
                 "52,9,10,10,10,10,1,1,1\n",
                 encoding="utf-8",
             )
-            result = convert(gt, info, start_frame=1, end_frame=51, stride=25)
+            result = convert(gt, info, start_frame=1, end_frame=51, stride=25,\n                             source_name="SoccerTrack v2 MOTChallenge annotations",\n                             license_name="CC BY 4.0")
             self.assertEqual([frame["sourceFrame"] for frame in result["frames"]], [0, 25, 50])
             self.assertEqual(result["frameIndexBase"], 1)
             self.assertEqual([frame["timestampSeconds"] for frame in result["frames"]], [0, 1, 2])
@@ -77,6 +77,20 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
             )
             self.assertEqual(result["source"], "Independent MOT dataset")
             self.assertEqual(result["license"], "Dataset license not verified")
+
+    def test_generic_conversion_does_not_assume_dataset_license(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            info = root / "seqinfo.ini"
+            info.write_text(
+                "[Sequence]\nframeRate=25\nseqLength=5\nimWidth=100\nimHeight=50\n",
+                encoding="utf-8",
+            )
+            gt = root / "gt.txt"
+            gt.write_text("1,7,10,10,10,20,1,1,1\n", encoding="utf-8")
+            result = convert(gt, info, start_frame=1, end_frame=1, stride=1)
+            self.assertEqual(result["source"], "MOTChallenge annotations")
+            self.assertEqual(result["license"], "Unspecified")
 
     def test_rejects_invalid_bounds_and_bad_rows(self):
         with tempfile.TemporaryDirectory() as directory:
