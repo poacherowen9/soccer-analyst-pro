@@ -42,7 +42,7 @@ def pitch_to_app_coordinates(x_pitch, y_pitch):
 
 
 def annotation_to_tracking_row(annotation, categories, fps=25.0, stride_frames=5,
-                               max_seconds=30.0):
+                               max_seconds=30.0, left_team="home"):
     image_id = annotation.get("image_id")
     frame_index = image_id_to_frame_index(image_id)
     if frame_index % stride_frames:
@@ -81,7 +81,8 @@ def annotation_to_tracking_row(annotation, categories, fps=25.0, stride_frames=5
     if role not in {"player", "goalkeeper"}:
         return None
     team_side = str(attrs.get("team_side") or annotation.get("team_side") or "").strip().lower()
-    team = {"left": "home", "right": "away"}.get(team_side)
+    right_team = "away" if left_team == "home" else "home"
+    team = {"left": left_team, "right": right_team}.get(team_side)
     if not team:
         return None
     player_id = attrs.get("player_id", annotation.get("player_id"))
@@ -123,7 +124,7 @@ def iter_annotations(path):
 
 
 def export_gsr_csv(input_path, output_path, fps=25.0, stride_frames=5,
-                   max_seconds=30.0):
+                   max_seconds=30.0, left_team="home"):
     if fps <= 0 or not math.isfinite(fps):
         raise ValueError("fps must be a positive finite number")
     if stride_frames <= 0:
@@ -142,7 +143,7 @@ def export_gsr_csv(input_path, output_path, fps=25.0, stride_frames=5,
         writer.writeheader()
         for annotation in iter_annotations(input_path):
             row = annotation_to_tracking_row(
-                annotation, categories, fps, stride_frames, max_seconds
+                annotation, categories, fps, stride_frames, max_seconds, left_team
             )
             if row is None:
                 continue
@@ -165,10 +166,13 @@ def main():
     parser.add_argument("--fps", type=float, default=25.0)
     parser.add_argument("--stride-frames", type=int, default=5, help="5 means 5 fps from 25 fps footage")
     parser.add_argument("--max-seconds", type=float, default=30.0)
+    parser.add_argument("--left-team", choices=("home", "away"), default="home",
+                        help="Which website team label should receive GSR team_side=left")
     args = parser.parse_args()
     try:
         counts = export_gsr_csv(
-            args.input, args.out, args.fps, args.stride_frames, args.max_seconds
+            args.input, args.out, args.fps, args.stride_frames, args.max_seconds,
+            args.left_team
         )
         print(json.dumps({"output": str(args.out), **counts}, indent=2))
     except (OSError, ValueError, RuntimeError) as error:
