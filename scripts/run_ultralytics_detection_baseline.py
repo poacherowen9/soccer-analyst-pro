@@ -78,8 +78,9 @@ def sha256_file(path):
 
 
 def run(weights_path, video_path, reference_path, output_path, confidence=0.25,
-        imgsz=1280, tracker="greedy", max_age=2):
+        imgsz=1280, tracker="greedy", max_age=2, mapx_path=None, mapy_path=None):
     import cv2
+    import numpy as np
     import torch
     from ultralytics import YOLO
 
@@ -104,6 +105,10 @@ def run(weights_path, video_path, reference_path, output_path, confidence=0.25,
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         raise RuntimeError(f"Could not open video: {video_path}")
+    if (mapx_path is None) != (mapy_path is None):
+        raise ValueError("mapx and mapy must be provided together")
+    mapx = np.load(mapx_path) if mapx_path is not None else None
+    mapy = np.load(mapy_path) if mapy_path is not None else None
     predictions, tracks, next_id = [], {}, 1
     next_frame_index = 0
     for frame_info in frames:
@@ -115,6 +120,11 @@ def run(weights_path, video_path, reference_path, output_path, confidence=0.25,
         if not ok:
             cap.release()
             raise RuntimeError(f"Could not read source frame {source_frame}")
+        if mapx is not None:
+            if mapx.shape[:2] != image.shape[:2] or mapy.shape[:2] != image.shape[:2]:
+                cap.release()
+                raise ValueError("calibration map dimensions do not match the source video")
+            image = cv2.remap(image, mapx, mapy, cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT)
         height, width = image.shape[:2]
         if tracker == "bytetrack":
             # Ultralytics keeps the tracker state across sampled frames when
@@ -175,6 +185,7 @@ def run(weights_path, video_path, reference_path, output_path, confidence=0.25,
         "imageSize": imgsz,
         "tracker": tracker,
         "trackerConfig": "bytetrack.yaml" if tracker == "bytetrack" else None,
+        "calibration": "SoccerTrack v2 fisheye remap" if mapx is not None else None,
         "frames": predictions,
     }
     Path(output_path).write_text(
@@ -193,12 +204,15 @@ def main():
     parser.add_argument("--imgsz", type=int, default=1280)
     parser.add_argument("--tracker", choices=("greedy", "motion", "bytetrack"), default="greedy")
     parser.add_argument("--max-age", type=int, default=2)
+    parser.add_argument("--mapx", type=Path, help="Optional SoccerTrack v2 fisheye remap mapx.npy")
+    parser.add_argument("--mapy", type=Path, help="Optional SoccerTrack v2 fisheye remap mapy.npy")
     args = parser.parse_args()
     if not 0 < args.confidence < 1 or args.imgsz < 320 or args.max_age < 0:
         parser.error("confidence must be between 0 and 1, imgsz at least 320, and max-age non-negative")
     try:
         run(args.weights, args.video, args.reference, args.out,
-            args.confidence, args.imgsz, args.tracker, args.max_age)
+            args.confidence, args.imgsz, args.tracker, args.max_age,
+            args.mapx, args.mapy)
     except (OSError, ValueError, RuntimeError) as error:
         print(f"YOLO evaluation failed: {error}", file=sys.stderr)
         return 1
