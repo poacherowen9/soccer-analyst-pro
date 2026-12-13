@@ -25,6 +25,21 @@ Port the smallest independently testable browser-local full-match processing run
 6. Run syntax checks, all relevant Node tests, offline Python tests, and browser tests in CI on the exact final head. Do not claim CI passed while a run is approval-gated.
 7. Keep the PR draft and unmerged. Do not deploy or change `main`.
 
+## Current implementation snapshot (draft)
+The branch now contains:
+- `video-sample-planner.js`: deterministic microsecond sample plan, 0.1–10 fps cadence, 5–120 second chunks, 10-million-frame ceiling and 1,024-chunk ceiling. It emits the exact closed plan shape consumed by Stage 1A checkpoint validation.
+- `video-analysis-runner.js`: sequential local Blob-URL video runner with content fingerprint v2, settings/model/runtime/full-plan binding, chunked local persistence, abort/pause hooks, detector-output validation, a 16 MiB serialized chunk ceiling, and replayable chunk integrity digests.
+- `video-anonymous-tracklets.js`: normalized screen-space person tracklets with conservative ambiguity abstention, gap resets, and no roster identity or physical-distance claims.
+- Focused Node tests and `.github/workflows/stage1c-runner.yml` for syntax, planner, tracker and runner checks.
+
+The runner currently accepts a caller-supplied local detector adapter and local store. It requires the video element to use a `blob:` URL, but the caller remains responsible for creating that URL from the same selected File/Blob that is fingerprinted. IndexedDB is available through the supplied adapter; browser quota failures are surfaced. The runner does not upload the source file or its derived data. The inference adapter itself must remain local and must not send frames or detections to a network service.
+
+Checkpoint semantics: Stage 1A stores a contiguous completed-chunk prefix bound to the source fingerprint and canonical sampling plan. The runner separately binds that checkpoint wrapper and each stored chunk to a canonical settings digest covering the full plan, model revision, runtime revision, runner version, inference settings and timestamp tolerance. Chunk integrity digests detect accidental/local record corruption; they are not cryptographic authentication against a user who can rewrite IndexedDB and recompute hashes. A chunk is persisted before its checkpoint prefix is advanced, so an interrupted write leaves an unclaimed chunk that is safely reprocessed. A checkpoint that claims a missing or mismatched chunk is rejected.
+
+Timestamp semantics: the initial runner uses the browser's `seeked` event and `currentTime` as timestamp provenance. It skips duplicate/non-increasing decoded timestamps and abstains from inference when absolute drift exceeds the configured tolerance (default 250 ms). This is not frame-exact presentation timestamp validation. Browser media seeking can land on nearby decodable frames; a later browser integration must test `requestVideoFrameCallback()` on supported browsers and retain explicit fallback provenance. No frame is silently relabeled as the requested timestamp.
+
+The current tests are synthetic Node tests, not browser end-to-end validation and not independent real-match accuracy benchmarks. This branch is not integrated into the live site.
+
 ## Explicit non-goals
 No validated player identity, jersey recognition, continuous ball trajectory, possession, passes, shots, tackles, event totals, formations from video, calibrated physical metrics, or objective player ratings. Those require separate validated components and independently annotated authorized real-match footage.
 
