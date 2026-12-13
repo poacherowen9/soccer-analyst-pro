@@ -133,6 +133,29 @@
     const tableRows = rows.map(([label, value]) =>
       '<tr><th>' + escapeReportText(label) + '</th><td>' + escapeReportText(value) + '</td></tr>'
     ).join('');
+    const qualityNotes = [];
+    const coverage = Number(result.inferenceCoverage);
+    if (Number.isFinite(coverage) && coverage < 0.9) {
+      qualityNotes.push('Inference coverage is below 90%. Interpret all downstream summaries cautiously.');
+    }
+    const cameraAttempts = Number(camera.attempted) || 0;
+    const cameraAccepted = Number(camera.accepted) || 0;
+    if (cameraAttempts > 0 && cameraAccepted / cameraAttempts < 0.5) {
+      qualityNotes.push('Fewer than half of attempted camera-shift estimates were accepted. Camera movement may reduce track continuity.');
+    }
+    if (Number(result.sampleIntervalSeconds) > 1) {
+      qualityNotes.push('Sampling interval exceeds one second. Fast actions and brief player movements may be missed.');
+    }
+    if (Number(result.processedSamples) < Number(result.expectedSamples)) {
+      qualityNotes.push('Not all planned samples were processed. This report covers only the successfully processed samples.');
+    }
+    if (!(Number(result.trackletCount) > 0)) {
+      qualityNotes.push('No anonymous person tracklets were produced. Player-level review is unavailable for this run.');
+    }
+    const qualitySection = '<h2>Data-quality checks</h2>' +
+      (qualityNotes.length
+        ? '<ul>' + qualityNotes.map(note => '<li>' + escapeReportText(note) + '</li>').join('') + '</ul>'
+        : '<p>No threshold-based processing warnings were triggered. This does not establish complete tracking or tactical accuracy.</p>');
     const formation = lastFormationAnalysis;
     const formationSection = formation
       ? '<h2>Coach-assisted formation review</h2><p>Reviewed ' +
@@ -148,7 +171,7 @@
       'small{color:#52606d}</style></head><body><h1>Full-match sampled analysis report</h1>' +
       '<p><small>Generated ' + escapeReportText(new Date().toLocaleString()) +
       ' • Browser-local analysis • Experimental sampled evidence</small></p>' +
-      '<h2>Match processing overview</h2><table>' + tableRows + '</table>' + formationSection +
+      '<h2>Match processing overview</h2><table>' + tableRows + '</table>' + qualitySection + formationSection +
       '<h2>Interpretation and limitations</h2><div class="notice"><p>This report summarizes sampled detections and provisional anonymous tracklets. It does not establish player identities, complete player tracking, verified ball trajectories, passes, shots, tackles, possession, or physical distance and speed.</p>' +
       '<p>Camera-motion values are low-resolution global-translation estimates only. Rotation, zoom, perspective, and residual movement may remain. Generic person and sports-ball detectors can miss distant, occluded, or visually ambiguous objects.</p>' +
       '<p>Use tracklet IDs as review references, not player identities. Formation conclusions require coach-entered team/role labels and pitch calibration, and remain sample-based estimates.</p></div>' +
