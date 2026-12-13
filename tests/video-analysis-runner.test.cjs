@@ -101,6 +101,34 @@ function baseOptions(overrides = {}) {
   remoteSource.video.currentSrc = 'https://example.com/video.mp4';
   await assert.rejects(runner.runVideoAnalysis(remoteSource.options), /Blob URL/);
 
+  const pauseAbort = new AbortController();
+  const abortWhilePaused = baseOptions({
+    signal: pauseAbort.signal,
+    isPaused: () => true,
+    waitWhilePaused: () => { pauseAbort.abort(); return new Promise(() => {}); }
+  });
+  await assert.rejects(runner.runVideoAnalysis(abortWhilePaused.options), error => error.name === 'AbortError');
+
+  const crash = baseOptions();
+  const crashController = new AbortController();
+  const crashRecords = new Map();
+  let abortAfterChunk = true;
+  const crashStore = {
+    async get(key) { return crashRecords.get(key) ? structuredClone(crashRecords.get(key)) : null; },
+    async put(record) {
+      crashRecords.set(record.key, structuredClone(record));
+      if (Number.isInteger(record.chunkIndex) && abortAfterChunk) { abortAfterChunk = false; crashController.abort(); }
+    }
+  };
+  await assert.rejects(runner.runVideoAnalysis({
+    ...crash.options, store: crashStore, signal: crashController.signal
+  }), error => error.name === 'AbortError');
+  const storedCheckpoint = [...crashRecords.values()].find(record => record.checkpointText);
+  assert.ok(storedCheckpoint, 'initial checkpoint must be durable before chunk work');
+  assert.equal(JSON.parse(storedCheckpoint.checkpointText).nextChunkIndex, 0, 'interrupted chunk must not be marked complete');
+  const recovered = await runner.runVideoAnalysis({ ...crash.options, store: crashStore });
+  assert.equal(recovered.status, 'complete', 'orphan chunk must be safely reprocessed after interruption');
+
   const badDetector = baseOptions({
     inferFrame: async () => ({ detections: [{ label: 'person', score: 2, box: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 } }] })
   });
