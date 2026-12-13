@@ -112,6 +112,7 @@
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[character]);
   }
+  window.splEscapeReportText = escapeReportText;
   function downloadCoachOverview(result) {
     const camera = result.cameraMotionStats || {};
     const ball = result.ballTrackingStats || {};
