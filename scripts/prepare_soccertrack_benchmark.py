@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Convert SoccerTrack v2 MOTChallenge ground truth into evaluator reference JSON.
 
-The output timestamps are relative to --start-frame, so they line up with a video
-clip trimmed from the same source frame. By default, sample every second when
-the source sequence runs at 25 fps; pass --stride to match another sampling rate.
+MOT frame IDs are normally 1-based, while OpenCV video frame indexes are 0-based.
+The converter detects the base from a frame-0 annotation, or accepts an explicit
+--frame-index-base override for sequences whose first annotated frame is later.
+Timestamps are relative to --start-frame.
 """
 
 import argparse
@@ -28,19 +29,42 @@ def load_sequence_info(path):
     return fps, width, height, length
 
 
-def convert(gt_path, seqinfo_path, start_frame=1, end_frame=None, stride=25):
+def infer_frame_index_base(gt_path):
+    with Path(gt_path).open(newline="", encoding="utf-8") as source:
+        for row in csv.reader(source):
+            if not row or row[0].lstrip().startswith("#"):
+                continue
+            try:
+                first_frame = int(float(row[0]))
+            except (ValueError, IndexError) as error:
+                raise ValueError("could not infer frame-index base from first MOT row") from error
+            return 0 if first_frame == 0 else 1
+    raise ValueError("MOT ground truth contains no annotation rows; specify --frame-index-base")
+
+
+def convert(gt_path, seqinfo_path, start_frame=None, end_frame=None, stride=25,
+            frame_index_base=None):
     fps, width, height, sequence_length = load_sequence_info(seqinfo_path)
-    end_frame = sequence_length - 1 if end_frame is None else end_frame
+    if frame_index_base is None:
+        frame_index_base = infer_frame_index_base(gt_path)
+    if type(frame_index_base) is not int or frame_index_base not in (0, 1):
+        raise ValueError("frame_index_base must be 0 or 1")
+    start_frame = frame_index_base if start_frame is None else start_frame
+    end_frame = sequence_length - 1 + frame_index_base if end_frame is None else end_frame
     if type(start_frame) is not int or type(end_frame) is not int or type(stride) is not int:
         raise ValueError("frame bounds and stride must be integers")
-    if start_frame < 0 or end_frame < start_frame or end_frame >= sequence_length or stride < 1:
-        raise ValueError("require 0 <= start-frame <= end-frame < seqLength and stride >= 1")
+    max_frame = sequence_length - 1 + frame_index_base
+    if start_frame < frame_index_base or end_frame < start_frame or end_frame > max_frame or stride < 1:
+        raise ValueError(
+            f"require {frame_index_base} <= start-frame <= end-frame <= {max_frame} "
+            "and stride >= 1"
+        )
 
     sampled = set(range(start_frame, end_frame + 1, stride))
     objects_by_frame = {frame: [] for frame in sampled}
     with Path(gt_path).open(newline="", encoding="utf-8") as source:
         for line_number, row in enumerate(csv.reader(source), start=1):
-            if not row or (row[0].lstrip().startswith("#")):
+            if not row or row[0].lstrip().startswith("#"):
                 continue
             if len(row) < 9:
                 raise ValueError(f"ground-truth row {line_number} has fewer than 9 MOT columns")
@@ -76,7 +100,7 @@ def convert(gt_path, seqinfo_path, start_frame=1, end_frame=None, stride=25):
 
     frames = [
         {"timestampSeconds": (frame - start_frame) / fps,
-         "sourceFrame": frame, "objects": objects_by_frame[frame]}
+         "sourceFrame": frame - frame_index_base, "objects": objects_by_frame[frame]}
         for frame in sorted(sampled)
     ]
     return {
@@ -87,6 +111,7 @@ def convert(gt_path, seqinfo_path, start_frame=1, end_frame=None, stride=25):
         "fps": fps,
         "width": width,
         "height": height,
+        "frameIndexBase": frame_index_base,
         "startFrame": start_frame,
         "endFrame": end_frame,
         "stride": stride,
@@ -98,16 +123,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gt", type=Path, required=True, help="MOT gt.txt")
     parser.add_argument("--seqinfo", type=Path, required=True, help="MOT seqinfo.ini")
-    parser.add_argument("--start-frame", type=int, default=1)
+    parser.add_argument("--start-frame", type=int, default=None)
     parser.add_argument("--end-frame", type=int, default=None)
     parser.add_argument("--stride", type=int, default=25, help="Sample every N source frames (default: 25)")
+    parser.add_argument("--frame-index-base", type=int, choices=(0, 1), default=None,
+                        help="Override auto-detection; MOTChallenge normally uses 1")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     try:
-        result = convert(args.gt, args.seqinfo, args.start_frame, args.end_frame, args.stride)
+        result = convert(args.gt, args.seqinfo, args.start_frame, args.end_frame,
+                         args.stride, args.frame_index_base)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         print(f"Wrote {len(result['frames'])} reference frames to {args.out}")
+        print(f"Detected MOT frame base {result['frameIndexBase']}; video indexes are zero-based.")
     except (OSError, ValueError, KeyError, configparser.Error) as error:
         parser.error(str(error))
 
