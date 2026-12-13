@@ -39,11 +39,18 @@
       ours: { in: [], out: [] },
       opp: { in: [], out: [] }
     };
+    const seenTimestamps = {
+      ours: { in: new Set(), out: new Set() },
+      opp: { in: new Set(), out: new Set() }
+    };
     (Array.isArray(frames) ? frames : []).forEach(frame => {
       if (!frame || !Number.isFinite(Number(frame.timestamp)) || Number(frame.timestamp) < 0 || !validPoint(frame.ball)) return;
       ['ours', 'opp'].forEach(team => {
         const phase = phaseForTeam(frame, team);
         if (!phase) return;
+        const timestampKey = String(Number(frame.timestamp));
+        if (seenTimestamps[team][phase.phase].has(timestampKey)) return;
+        seenTimestamps[team][phase.phase].add(timestampKey);
         const seen = new Set();
         const players = (Array.isArray(frame.players) ? frame.players : []).filter(player => {
           if (player.side !== team || !validPoint(player)) return false;
