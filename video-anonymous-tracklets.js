@@ -158,8 +158,28 @@
     }
     return state;
   }
+  function assertRuntimeState(state) {
+    if (!state || typeof state !== 'object' || state.format !== FORMAT || state.version !== VERSION ||
+        !Number.isSafeInteger(state.nextId) || state.nextId < 1 || state.nextId > MAX_TRACKLETS + 1 ||
+        !Array.isArray(state.active) || !Array.isArray(state.completed) ||
+        state.active.length + state.completed.length > MAX_TRACKLETS ||
+        !state.stats || typeof state.stats !== 'object' ||
+        (state.lastTimestampSeconds !== null && (!Number.isFinite(state.lastTimestampSeconds) || state.lastTimestampSeconds < 0))) {
+      throw new TypeError('Invalid anonymous tracklet runtime state');
+    }
+    for (const track of state.active) {
+      if (!track || typeof track.id !== 'string' || !validBox(track.firstBox) || !validBox(track.lastBox) ||
+          !Number.isFinite(track.firstTimestampSeconds) || !Number.isFinite(track.lastTimestampSeconds) ||
+          !track.velocity || !Number.isFinite(track.velocity.x) || !Number.isFinite(track.velocity.y) ||
+          !Number.isSafeInteger(track.observations) || track.observations < 1 ||
+          (state.lastTimestampSeconds !== null && track.lastTimestampSeconds > state.lastTimestampSeconds)) {
+        throw new TypeError('Invalid active tracklet runtime record');
+      }
+    }
+    return state;
+  }
   function updateState(inputState, input, options = {}) {
-    const state = restoreState(inputState);
+    const state = assertRuntimeState(inputState);
     if (!input || typeof input !== 'object' || !Array.isArray(input.detections)) throw new TypeError('Frame detections are required');
     const timestamp = finite(input.timestampSeconds, 'timestampSeconds');
     if (timestamp < 0 || (state.lastTimestampSeconds !== null && timestamp <= state.lastTimestampSeconds)) {
