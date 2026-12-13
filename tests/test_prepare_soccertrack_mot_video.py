@@ -42,6 +42,14 @@ class SoccerTrackCalibrationPreparationTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "FIRST_HALF"):
                 load_padding_info(path)
+            path.write_text(
+                "Event Period,Padding,Start Match Time,End Match Time\\n"
+                "FIRST_HALF,12000,30000,2730000\\n"
+                "FIRST_HALF,15000,2700000,5400000\\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "FIRST_HALF"):
+                load_padding_info(path)
 
     def test_rejects_collapsed_or_off_canvas_calibration(self):
         healthy = [[100, 100], [800, 200], [1500, 300], [2900, 400]]
