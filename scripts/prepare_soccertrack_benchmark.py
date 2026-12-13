@@ -34,6 +34,8 @@ def infer_frame_index_base(gt_path):
         for row in csv.reader(source):
             if not row or row[0].lstrip().startswith("#"):
                 continue
+            if len(row) < 9:
+                raise ValueError("ground-truth row has fewer than 9 MOT columns")
             try:
                 first_frame = int(float(row[0]))
             except (ValueError, IndexError) as error:
