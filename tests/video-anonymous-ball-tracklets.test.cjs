@@ -28,6 +28,12 @@ assert.equal(second.detections[0].trackletId, 'B1');
 assert.equal(second.detections[0].associationStatus, 'provisional_ball_match');
 assert.equal(tracker.finalize(state)[0].identityStatus, 'anonymous_ball_tracklet');
 assert.equal(tracker.finalize(state)[0].physicalDistanceAvailable, false);
+const farResult = tracker.updateState(structuredClone(state), {
+  timestampSeconds: 1.5,
+  detections: [{ label: 'sports ball', score: 0.9, box: box(0.9) }]
+});
+assert.equal(farResult.detections[0].trackletId, 'B2',
+  'a ball displaced beyond the screen-space gate must not inherit the previous anonymous ID');
 
 const afterGap = tracker.updateState(state, {
   timestampSeconds: 3,
