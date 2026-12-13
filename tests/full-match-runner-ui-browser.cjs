@@ -279,6 +279,25 @@ const { chromium } = require('playwright');
       'string coordinates must not be silently accepted as measured positions');
     assert.equal(proximityValidation.nullPlayer, 'both-teams-required',
       'a player with missing coordinates must not be treated as positioned at zero');
+    const possessionBuckets = await page.evaluate(() => window.splSummarizeVideoPossessionEvidence([
+      { possessionSource: 'explicit', possessionTeam: 'ours', possessionPhaseStatus: 'contested' },
+      { possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours', possessionPhaseStatus: 'repeated-proximity-estimate' },
+      { possessionSource: 'ball-proximity-estimate', possessionTeam: 'opp', possessionPhaseStatus: 'single-sample-estimate' },
+      { possessionEstimateStatus: 'contested-near-ball' },
+      {},
+      { possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours', possessionPhaseStatus: 'unknown' }
+    ]));
+    assert.deepEqual(possessionBuckets, {
+      ballFrames: 0, explicitFrames: 1, phaseEstimated: 1,
+      singleEstimateFrames: 1, contestedFrames: 1, unconfirmedFrames: 2
+    }, 'possession evidence summary must count every frame in exactly one evidence bucket');
+    assert.equal(
+      possessionBuckets.explicitFrames + possessionBuckets.phaseEstimated +
+      possessionBuckets.singleEstimateFrames + possessionBuckets.contestedFrames +
+      possessionBuckets.unconfirmedFrames,
+      6,
+      'mutually exclusive possession evidence buckets must account for every frame'
+    );
     console.log('Full-match sequential runner UI, local decoder, no-egress, and local-data deletion tests passed.');
   } finally {
     await browser.close();
