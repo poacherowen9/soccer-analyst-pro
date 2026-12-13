@@ -12,6 +12,16 @@ from export_idsse_tracking_csv import (
 )
 
 
+class FakePlayer:
+    def __init__(self, player_id, team, jersey_no):
+        self.player_id = player_id
+        self.team = team
+        self.jersey_no = jersey_no
+
+    def __hash__(self):
+        return hash(self.player_id)
+
+
 class FakeTime:
     def __init__(self, seconds):
         self.seconds = seconds
@@ -45,8 +55,8 @@ class IdsseTrackingExportTests(unittest.TestCase):
     def test_exports_both_teams_ball_and_explicit_live_possession(self):
         home = SimpleNamespace(ground=SimpleNamespace(value="home"))
         away = SimpleNamespace(ground=SimpleNamespace(value="away"))
-        p1 = SimpleNamespace(player_id="home-9", team=home, jersey_no=9)
-        p2 = SimpleNamespace(player_id="away-4", team=away, jersey_no=4)
+        p1 = FakePlayer("home-9", home, 9)
+        p2 = FakePlayer("away-4", away, 4)
         frame = SimpleNamespace(
             time=FakeTime(12.5),
             ball_state=SimpleNamespace(value="alive"),
@@ -72,7 +82,7 @@ class IdsseTrackingExportTests(unittest.TestCase):
 
     def test_does_not_invent_possession_when_ball_is_dead(self):
         home = SimpleNamespace(ground="home")
-        player = SimpleNamespace(player_id="p1", team=home, jersey_no=1)
+        player = FakePlayer("p1", home, 1)
         frame = SimpleNamespace(
             time=FakeTime(1),
             ball_state=SimpleNamespace(value="dead"),
@@ -87,7 +97,7 @@ class IdsseTrackingExportTests(unittest.TestCase):
     def test_exports_csv_and_provenance_sidecar_with_time_filter(self):
         home = SimpleNamespace(name="Home FC", ground="home", players=[])
         away = SimpleNamespace(name="Away FC", ground="away", players=[])
-        player = SimpleNamespace(player_id="p1", team=home, jersey_no=7)
+        player = FakePlayer("p1", home, 7)
         def make_frame(seconds):
             return SimpleNamespace(
                 time=FakeTime(seconds),
