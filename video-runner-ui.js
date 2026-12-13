@@ -352,25 +352,6 @@
     formationStatus.textContent = message;
     formationStatus.style.color = error ? 'var(--danger, #b42318)' : '';
   }
-  async function ensureCalibrationFrameImage(index) {
-    const frame = window.splSampledFrames?.[index];
-    if (!frame) throw new Error('The selected calibration sample is unavailable.');
-    if (frame.image) return frame.image;
-    if (!localSourceReady() || videoObject !== lastVideoObjectUrl) {
-      throw new Error('Reload the original local video before capturing a calibration reference frame.');
-    }
-    video.pause();
-    await window.SoccerVideoAnalysisRunner.seekVideo(video, frame.sec);
-    const captured = await window.SoccerVideoAnalysisRunner.captureVideoFrame(video);
-    frame.image = captured.canvas.toDataURL('image/jpeg', 0.78);
-    frame.width = captured.width;
-    frame.height = captured.height;
-    if (Number(byId('pitchCalibrationFrame')?.value) === index &&
-        typeof window.updatePitchCalibrationPreview === 'function') {
-      window.updatePitchCalibrationPreview();
-    }
-    return frame.image;
-  }
   async function prepareFormationReview() {
     if (!lastResult || !lastPlan) throw new Error('Complete sequential analysis before preparing formation review.');
     if (!localSourceReady() || videoObject !== lastVideoObjectUrl) {
@@ -456,8 +437,6 @@
     window.splPitchCalibrationPoints = [];
     lastFormationAnalysis = null;
     downloadFormationReportButton.disabled = true;
-    const referenceIndex = Math.max(0, window.splSampledFrames.findIndex(frame => frame.detections.some(d => d.label === 'person')));
-    await ensureCalibrationFrameImage(referenceIndex);
     window.populatePitchCalibrationFrames();
     renderFormationAssignments();
     formationPrepared = true;
@@ -675,14 +654,6 @@
     };
     downloadBlob(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }), 'full-match-formation-report.json');
     setFormationStatus('Coach-assisted formation report exported locally.');
-  });
-  const calibrationFrameSelect = byId('pitchCalibrationFrame');
-  calibrationFrameSelect?.addEventListener('change', async () => {
-    if (!formationPrepared) return;
-    try {
-      await ensureCalibrationFrameImage(Number(calibrationFrameSelect.value));
-      if (typeof window.updatePitchCalibrationPreview === 'function') window.updatePitchCalibrationPreview();
-    } catch (error) { setFormationStatus('Could not load calibration frame: ' + (error?.message || error), true); }
   });
   byId('savePitchCalibration')?.addEventListener('click', () => {
     analyzeFormationButton.disabled = !window.splPitchCalibration;
