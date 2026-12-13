@@ -1,0 +1,24 @@
+# Sequential full-match video UI (Stage 1C draft)
+
+## How to use
+1. Open the Video analysis page in a browser that supports local video playback.
+2. Select a local MP4/WebM file using the existing **Load video file** control. Remote URLs and embedded provider players are intentionally rejected by this workflow.
+3. Load the existing free RF-DETR Nano detector. The app downloads the pinned Transformers.js runtime and model revision if they are not already cached. Those downloads contain model/runtime files only; the user's video and derived data are not sent to the model host.
+4. Choose a sample interval (1, 2, 4 or 10 seconds) and processing chunk length (15, 30 or 60 seconds). Four seconds is the default. Ten seconds is an overview cadence and will fragment player tracklets.
+5. Run sequential analysis. Pause takes effect at the next sample boundary; Resume continues; Cancel stops at the next supported async boundary.
+6. Re-running with the same local file, model/runtime and settings resumes completed chunks. Changing the file or settings creates a separate run.
+7. Download the summary JSON if needed. Use **Clear local analysis data** to delete all sequential-analysis chunks and checkpoints from this browser.
+
+## What this panel produces
+- Sampled person and sports-ball detections from the pinned generic COCO model.
+- Timestamp provenance and explicit rejection of duplicate or out-of-tolerance samples.
+- Provisional anonymous screen-space person tracklets.
+- A summary of processed coverage, detections, timestamp rejections and tracklets.
+
+## What it does not produce
+It does not verify player identities, jersey numbers, team membership, passes, shots, tackles, possession, in/out-of-possession formations, physical distances/speeds, or player ratings. It does not yet populate the existing tactical formation workflow with full-match detections. Coach review and separate validated components are required.
+
+## Privacy and storage
+The selected video must be loaded into the video element through the browser's local `blob:` URL. The runner fingerprints the selected File/Blob locally, processes frames in the browser, and stores derived chunks/checkpoints in IndexedDB. The detector adapter is local inference; no user frame, detection, tracklet, checkpoint or report is uploaded. Model/runtime downloads are the only expected external transfers. Browser storage quota failures are surfaced. The clear-data button deletes the entire sequential-analysis IndexedDB database for this browser.
+
+This remains a draft feature on the development branch until review, approval and deployment. The CI browser test uses a generated synthetic video and stub detector to validate UI wiring; it does not measure model accuracy on real match footage.
