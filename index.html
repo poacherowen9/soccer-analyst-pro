@@ -505,8 +505,8 @@ function normalizeTrackingRows(rows){
   const timestampValue=r.timestamp??r.time??r.seconds,xValue=r.x,yValue=r.y;
   const timestamp=Number(timestampValue),playerId=String(r.player_id??r.playerId??r.player??r.id??'').trim();
   const team=String(r.team??r.side??'').trim().toLowerCase(),rawX=Number(xValue),rawY=Number(yValue),rawPossession=String(r.possession_team??r.possessionTeam??r.possession??'').trim().toLowerCase();
-  if(timestampValue==null||String(timestampValue).trim()===''||xValue==null||String(xValue).trim()===''||yValue==null||String(yValue).trim()===''||!Number.isFinite(timestamp)||timestamp<0||!playerId||!Number.isFinite(rawX)||!Number.isFinite(rawY))throw new Error('Invalid tracking row '+(i+1)+'. Required: timestamp, player_id, team, x, y.');
-  const scale=Math.max(Math.abs(rawX),Math.abs(rawY))<=1?100:1,x=Math.max(0,Math.min(100,rawX*scale)),y=Math.max(0,Math.min(100,rawY*scale));
+  if(timestampValue==null||String(timestampValue).trim()===''||xValue==null||String(xValue).trim()===''||yValue==null||String(yValue).trim()===''||!Number.isFinite(timestamp)||timestamp<0||!playerId||!Number.isFinite(rawX)||!Number.isFinite(rawY)||rawX<0||rawX>100||rawY<0||rawY>100)throw new Error('Invalid tracking row '+(i+1)+'. Required: timestamp, player_id, team, x and y within 0–1 or 0–100.');
+  const scale=Math.max(Math.abs(rawX),Math.abs(rawY))<=1?100:1,x=rawX*scale,y=rawY*scale;
   const key=String(timestamp);if(!frames.has(key))frames.set(key,{timestamp,players:[],ball:null,possessionTeam:''});
   const frame=frames.get(key);if(r.isBall||playerId.toLowerCase()==='ball'){if(frame.ball&&(Math.abs(frame.ball.x-x)>.001||Math.abs(frame.ball.y-y)>.001))throw new Error('Conflicting ball coordinates at timestamp '+timestamp+'. Keep one ball position per frame.');if(!frame.ball)frame.ball={x,y};return}
   const teamSide=trackingSide(team);if(!teamSide)throw new Error('Unknown or ambiguous team value "'+team+'". Use home/ours/team 1/team A or away/opponent/team 2/team B.');
