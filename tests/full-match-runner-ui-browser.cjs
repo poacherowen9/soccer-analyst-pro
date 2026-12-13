@@ -78,6 +78,41 @@ const { chromium } = require('playwright');
     });
     assert.equal(trackingRowValidation.validZero.x, 0, 'a measured numeric zero coordinate must remain valid');
     assert.equal(trackingRowValidation.validZero.y, 0, 'a measured numeric zero coordinate must remain valid');
+    const metricaParserValidation = await page.evaluate(() => {
+      const parse = window.splParseMetricaTrackingCsv;
+      if (typeof parse !== 'function') throw new Error('Metrica parser is not exposed for deterministic tests');
+      const csv = [
+        ',,,Home',
+        ',,,',
+        'Period,Frame,Time [s],Player1,Ball',
+        '1,3,10,10,20,50,60',
+        '1,1,0,20,30,51,61',
+        '1,2,4,30,40,52,62',
+        '1,4,6,40,50,53,63',
+        '2,1,0,60,70,54,64'
+      ].join('\\n');
+      const parsed = parse(csv, 5);
+      const frameGroups = new Map();
+      parsed.forEach(row => {
+        const key = row.timestamp;
+        if (!frameGroups.has(key)) frameGroups.set(key, []);
+        frameGroups.get(key).push(row);
+      });
+      const values = [...frameGroups.entries()].map(([timestamp, rows]) => ({
+        timestamp, playerX: rows.find(row => row.player_id === '1')?.x
+      }));
+      let rejectsBlankInterval = false;
+      try { parse(csv, '  '); } catch (error) { rejectsBlankInterval = /positive number/.test(error.message); }
+      return { values, rejectsBlankInterval, rowCount: parsed.length };
+    });
+    assert.equal(metricaParserValidation.rejectsBlankInterval, true, 'blank sample intervals must be rejected');
+    assert.deepEqual(metricaParserValidation.values, [
+      { timestamp: 0, playerX: 20 },
+      { timestamp: 6, playerX: 40 },
+      { timestamp: 10, playerX: 60 }
+    ], 'Metrica samples must be chosen by chronological bucket order, including out-of-order input and period rollover');
+    assert.equal(metricaParserValidation.rowCount, 6, 'each selected frame must include player and ball records');
+
     assert.equal(trackingRowValidation.normalizedBoundary.x, 100, 'normalized coordinate boundary 1 must map to 100');
     assert.equal(trackingRowValidation.normalizedBoundary.y, 100, 'normalized coordinate boundary 1 must map to 100');
     for (const key of ['blankX', 'whitespaceY', 'nullX', 'blankTimestamp', 'whitespaceTimestamp', 'nullTimestamp', 'negativeX', 'oversizedX', 'negativeY', 'oversizedY']) {
