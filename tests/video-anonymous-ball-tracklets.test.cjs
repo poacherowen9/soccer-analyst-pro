@@ -73,4 +73,17 @@ assert.equal(bounded.detections.at(-1).associationStatus, 'tracklet_capacity_una
 assert.throws(() => tracker.updateState(state, { timestampSeconds: 1, detections: [] }), /strictly increasing/);
 assert.throws(() => tracker.updateState(tracker.createState(), { timestampSeconds: 0, detections: [] }, { maxGapSeconds: 0 }), /maxGapSeconds/);
 
+const cameraBallSeed = tracker.updateState(tracker.createState(), {
+  timestampSeconds: 0,
+  detections: [{ label: 'sports ball', score: 0.9, box: box(0.4) }]
+}).state;
+const cameraBallMatch = tracker.updateState(cameraBallSeed, {
+  timestampSeconds: 1,
+  cameraShift: { accepted: true, dx: 0.05, dy: 0 },
+  detections: [{ label: 'sports ball', score: 0.9, box: box(0.45) }]
+});
+assert.equal(cameraBallMatch.detections[0].trackletId, 'B1');
+assert.ok(Math.abs(cameraBallMatch.state.active[0].velocity.x) < 1e-9,
+  'accepted camera translation must be removed from ball motion velocity');
+
 console.log('Anonymous ball tracklet tests passed.');
