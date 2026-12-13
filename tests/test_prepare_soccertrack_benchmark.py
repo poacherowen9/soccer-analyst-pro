@@ -60,6 +60,24 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
             self.assertEqual([len(frame["objects"]) for frame in result["frames"]], [1, 1])
             self.assertEqual(result["frames"][0]["objects"][0]["id"], "1")
 
+    def test_preserves_explicit_source_and_license_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            info = root / "seqinfo.ini"
+            info.write_text(
+                "[Sequence]\\nframeRate=25\\nseqLength=5\\nimWidth=100\\nimHeight=50\\n",
+                encoding="utf-8",
+            )
+            gt = root / "gt.txt"
+            gt.write_text("1,7,10,10,10,20,1,1,1\\n", encoding="utf-8")
+            result = convert(
+                gt, info, start_frame=1, end_frame=1, stride=1,
+                source_name="Independent MOT dataset",
+                license_name="Dataset license not verified",
+            )
+            self.assertEqual(result["source"], "Independent MOT dataset")
+            self.assertEqual(result["license"], "Dataset license not verified")
+
     def test_rejects_invalid_bounds_and_bad_rows(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
