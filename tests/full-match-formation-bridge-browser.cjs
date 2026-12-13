@@ -155,6 +155,35 @@ const { chromium } = require('playwright');
     assert.equal(ballTracking.tracks[0].movement.segmentCount, 1);
     assert.equal(ballTracking.tracks[0].movement.maxObservationGapSeconds, 1);
     assert.equal(ballTracking.tracks[0].movement.screenSpaceOnly, true);
+
+    const associationCases = await page.evaluate(() => {
+      const assign = window.splMinimumCostTrackAssignment;
+      const geometry = window.splTrackletAssociationGeometry;
+      if (typeof assign !== 'function' || typeof geometry !== 'function') {
+        throw new Error('Player association helpers are not exposed for deterministic tests');
+      }
+      const contested = assign([[0.1, 0.2], [0.11, 0.9]], 0.5);
+      const oneDetection = assign([[0.1], [0.2]], 0.5);
+      const weakMatches = assign([[0.8, 0.9], [0.7, 0.6]], 0.5);
+      const box = (x, y, width = 8, height = 16) => ({
+        xmin: x - width / 2, xmax: x + width / 2,
+        ymin: y - height / 2, ymax: y + height / 2
+      });
+      return {
+        contested,
+        oneDetection,
+        weakMatches,
+        plausible: geometry(box(20, 30), box(22, 31)).plausible,
+        impossible: geometry(box(20, 30), box(90, 90)).plausible,
+        scaleMismatch: geometry(box(20, 30), box(21, 30, 40, 60)).plausible
+      };
+    });
+    assert.deepEqual(associationCases.contested, [1, 0], 'global assignment should preserve the lower total one-to-one match cost');
+    assert.deepEqual(associationCases.oneDetection, [0, -1], 'a detection may be assigned to only one track');
+    assert.deepEqual(associationCases.weakMatches, [-1, -1], 'weak candidate costs must remain unmatched');
+    assert.equal(associationCases.plausible, true, 'nearby similarly scaled detections should pass geometric gating');
+    assert.equal(associationCases.impossible, false, 'large unexplained movement must fail geometric gating');
+    assert.equal(associationCases.scaleMismatch, false, 'extreme box-size changes must fail geometric gating');
     await page.evaluate(() => {
       const camera = window.SoccerVideoCameraMotion;
       camera.estimateShift = () => ({ format: camera.FORMAT, version: camera.VERSION, attempted: true, accepted: true, dx: 0.01, dy: 0, confidence: 0.95, cost: 0.1, reason: 'synthetic-test-shift' });
