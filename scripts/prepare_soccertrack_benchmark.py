@@ -30,7 +30,7 @@ def load_sequence_info(path):
 
 def convert(gt_path, seqinfo_path, start_frame=1, end_frame=None, stride=25):
     fps, width, height, sequence_length = load_sequence_info(seqinfo_path)
-    end_frame = sequence_length if end_frame is None else end_frame
+    end_frame = sequence_length - 1 if end_frame is None else end_frame
     if type(start_frame) is not int or type(end_frame) is not int or type(stride) is not int:
         raise ValueError("frame bounds and stride must be integers")
     if start_frame < 0 or end_frame < start_frame or end_frame >= sequence_length or stride < 1:
