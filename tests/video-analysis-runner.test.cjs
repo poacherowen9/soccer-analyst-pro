@@ -99,6 +99,11 @@ function baseOptions(overrides = {}) {
   assert.equal(storedChunk.observations[0].detections[0].associationStatus, 'new_anonymous_tracklet');
   assert.equal(storedChunk.observations[1].detections[0].trackletId, 'T1');
   assert.equal(storedChunk.observations[1].detections[0].associationStatus, 'provisional_match');
+  const detailedExport = await runner.exportRunData(setup.store, first, setup.options.plan, { cryptoProvider: webcrypto });
+  const detailedPayload = JSON.parse(await detailedExport.text());
+  assert.equal(detailedPayload.observations.length, 2);
+  assert.equal(detailedPayload.observations[0].detections[0].trackletId, 'T1');
+  assert.equal(detailedPayload.observations[1].detections[0].associationStatus, 'provisional_match');
 
   const resumed = await runner.runVideoAnalysis(setup.options);
   assert.equal(resumed.status, 'complete');
