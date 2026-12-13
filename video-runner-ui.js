@@ -124,6 +124,7 @@
       ['Unique decoded timestamps', result.uniqueTimestampSamples ?? 'Not recorded'],
       ['Duplicate frames skipped', result.duplicateDecodedSamples ?? 'Not recorded'],
       ['Timestamp-rejected samples', result.timestampRejectedSamples ?? 'Not recorded'],
+      ['Timestamp acceptance tolerance', Number.isFinite(result.timestampToleranceUs) ? (result.timestampToleranceUs / 1000).toFixed(1) + ' ms' : 'Not recorded'],
       ['Inference coverage', Number.isFinite(result.inferenceCoverage) ? Math.round(result.inferenceCoverage * 100) + '%' : 'Not available'],
       ['Person detections', result.personDetections ?? 0],
       ['Sports-ball detections', result.ballDetections ?? 0],
