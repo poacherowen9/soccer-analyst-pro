@@ -11,13 +11,15 @@
     const coefficient = a.reduce((sum, value, index) => sum + Math.sqrt(value * b[index]), 0);
     return Math.sqrt(Math.max(0, 1 - Math.min(1, coefficient)));
   }
-  function meanDescriptor(tracks) {
+  function medoidDescriptor(tracks) {
     const values = tracks.map(track => track.appearance).filter(validDescriptor);
     if (!values.length) return null;
-    const mean = Array(12).fill(0);
-    values.forEach(value => value.forEach((bin, index) => { mean[index] += bin / values.length; }));
-    const total = mean.reduce((sum, value) => sum + value, 0);
-    return total > 0 ? mean.map(value => value / total) : null;
+    let best = values[0], bestCost = Infinity;
+    values.forEach(candidate => {
+      const cost = values.reduce((sum, other) => sum + (candidate === other ? 0 : distance(candidate, other)), 0);
+      if (cost < bestCost) { best = candidate; bestCost = cost; }
+    });
+    return best.slice();
   }
   function clusterAppearanceTeams(input, options = {}) {
     const minTracklets = options.minTracklets ?? 4;
@@ -54,7 +56,7 @@
       const nextLabels = tracks.map(track => distance(track.appearance, centroids[0]) <= distance(track.appearance, centroids[1]) ? 0 : 1);
       if (nextLabels.every((value, index) => value === labels[index])) break;
       labels = nextLabels;
-      centroids = [0, 1].map(cluster => meanDescriptor(tracks.filter((_, index) => labels[index] === cluster)));
+      centroids = [0, 1].map(cluster => medoidDescriptor(tracks.filter((_, index) => labels[index] === cluster)));
       if (centroids.some(value => !value)) {
         return { status: 'insufficient_cluster_support', reason: 'Two distinct supported shirt-colour groups could not be formed.', eligibleTracklets: tracks.length, assignments: [], ambiguousTrackIds: [] };
       }
@@ -78,12 +80,19 @@
       }
       assignments.push({ trackletId: track.id, cluster: cluster === 0 ? 'A' : 'B', distance: Number(best.toFixed(4)), margin: Number((second - best).toFixed(4)) });
     });
+    const confidentCounts = {
+      A: assignments.filter(item => item.cluster === 'A').length,
+      B: assignments.filter(item => item.cluster === 'B').length
+    };
+    if (confidentCounts.A < minClusterSize || confidentCounts.B < minClusterSize) {
+      return { status: 'insufficient_cluster_support', reason: 'Too few tracklets remain confidently assigned to both shirt-colour groups after ambiguous samples are withheld.', eligibleTracklets: tracks.length, clusterCounts: confidentCounts, assignments: [], ambiguousTrackIds };
+    }
     return {
       status: 'suggestions_available',
       reason: 'Two provisional appearance groups were found. The coach must choose which group is our team and review every suggestion.',
       eligibleTracklets: tracks.length,
       clusterSeparation: Number(separation.toFixed(4)),
-      clusterCounts: { A: clusterCounts[0], B: clusterCounts[1] },
+      clusterCounts: confidentCounts,
       assignments,
       ambiguousTrackIds
     };
