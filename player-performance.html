@@ -2,6 +2,57 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101a2c"><title>Player Performance Intelligence | Soccer Performance Lab</title>
 <style>
 :root{--navy:#101a2c;--blue:#2864e8;--green:#159b68;--bg:#f2f5f9;--ink:#192337;--muted:#6c788c;--line:#e2e8f0;--soft:#f7f9fc}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,Arial}button,input,select{font:inherit}.shell{max-width:1280px;margin:auto;padding:22px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--navy);color:#fff;padding:18px 22px;border-radius:15px}.brand{display:flex;align-items:center;gap:12px}.logo{width:40px;height:40px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(135deg,#2872ff,#16a66d);font-weight:900;font-size:18px}.eyebrow{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:#92b7e8;font-weight:800}.top h1{font-size:21px;margin:2px 0}.top p{margin:0;color:#c4d2e3;font-size:12px}.top a{color:#dceaff;text-decoration:none;font-size:12px}.intro{margin:18px 0;display:flex;justify-content:space-between;gap:18px;align-items:flex-start}.intro h2{font-size:25px;letter-spacing:-.6px;margin:0 0 4px}.intro p{margin:0;color:var(--muted);max-width:760px}.layout{display:grid;grid-template-columns:minmax(330px,.95fr) minmax(420px,1.05fr);gap:16px;align-items:start}.card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:17px;box-shadow:0 3px 14px #172b480a;margin-bottom:14px}.card h3{font-size:15px;margin:0 0 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{display:grid;gap:5px;margin-bottom:10px}.field label{font-size:10px;color:#59677d;font-weight:800;text-transform:uppercase;letter-spacing:.5px}.field input,.field select{border:1px solid #d8e0ea;border-radius:8px;padding:10px;background:#fff;color:var(--ink);min-width:0}.hint{font-size:11px;color:var(--muted)}.score-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.score{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fbfcfe}.score label{display:block;font-size:12px;font-weight:800;margin-bottom:5px}.score select{width:100%;padding:8px;border:1px solid #d8e0ea;border-radius:7px;background:white}.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:9px 12px;font-weight:750;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.btn.primary{background:var(--blue);border-color:var(--blue);color:white}.btn:hover{filter:brightness(.98)}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.hero{background:linear-gradient(120deg,#101a2c,#203e5b);color:white;border-radius:12px;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:12px}.hero small{color:#c4d2e3;font-size:10px;letter-spacing:1px;font-weight:800}.rating{font-size:38px;font-weight:900;letter-spacing:-1.5px;line-height:1.15}.rating span{font-size:13px;color:#c4d2e3;letter-spacing:0}.chart-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,.8fr);gap:8px;align-items:center}.chart{width:100%;max-width:360px;display:block;margin:auto}.legend{display:grid;gap:8px}.legend-item{display:flex;justify-content:space-between;gap:8px;font-size:11px;border-bottom:1px solid #edf0f4;padding-bottom:6px}.legend-item b{font-variant-numeric:tabular-nums}.insights{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.insight{border-radius:10px;padding:11px;background:#eef7f2;border:1px solid #dcefe4}.insight.weak{background:#fff6eb;border-color:#f2e4cd}.insight b{display:block;font-size:11px;margin-bottom:6px}.chip{display:inline-flex;margin:2px 3px 2px 0;padding:4px 7px;border-radius:20px;background:#fff;font-size:10px;font-weight:800;color:#2857b5}.weak .chip{color:#8b5a1d}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stat{background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:9px}.stat b{display:block;font-size:17px}.stat span{font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:800}.notice{padding:10px;border-radius:9px;background:#fff7e8;border:1px solid #f2dfb6;color:#76531c;font-size:11px;margin:10px 0}.history-item{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #edf0f4;font-size:11px}.history-item:last-child{border:0}.status{font-size:11px;color:var(--muted);min-height:17px}.hidden{display:none!important}@media(max-width:850px){.layout{grid-template-columns:1fr}.intro{display:block}.chart-wrap{grid-template-columns:1fr}.legend{grid-template-columns:1fr 1fr}}@media(max-width:520px){.shell{padding:12px}.top{align-items:flex-start}.top h1{font-size:17px}.grid,.score-grid,.insights{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.hero{align-items:flex-start}.legend{grid-template-columns:1fr 1fr}}@media print{body{background:#fff}.shell{max-width:none;padding:0}.top{background:#fff;color:#111;border-bottom:2px solid #172033;border-radius:0;padding:10px 0}.top p,.top a{color:#555}.layout{grid-template-columns:1fr 1fr}.card{box-shadow:none;break-inside:avoid}.actions,.intro .btn,.notice{display:none!important}}
+/* Shared Soccer Performance Lab visual language */
+:root{--navy:#0b1729;--blue:#3975f6;--green:#21b487;--bg:#f3f6fa;--ink:#142238;--muted:#74839a;--line:#e4eaf2;--soft:#f7f9fc}
+body{background:var(--bg);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;letter-spacing:0}
+.shell{max-width:1480px;padding:28px clamp(14px,3vw,42px)}
+.top{min-height:88px;padding:19px 24px;border:1px solid #203c5d;border-radius:15px;background:radial-gradient(circle at 85% 0,rgba(57,117,246,.26),transparent 35%),linear-gradient(115deg,#0b1729,#173b55);box-shadow:0 12px 28px rgba(12,29,49,.12)}
+.logo{width:43px;height:43px;border-radius:13px;background:linear-gradient(145deg,#4b83ff,#2f68e8 55%,#20b487);box-shadow:0 7px 17px rgba(48,105,232,.25)}
+.eyebrow{font-size:9px;letter-spacing:1.55px;color:#9bb9e4}
+.top h1{font-size:20px;font-weight:820;letter-spacing:-.55px}
+.top p{font-size:11px;color:#c2d1e2}
+.top a{font-weight:700;color:#e0ebff}
+.intro{align-items:center;margin:25px 0 22px}
+.intro h2{font-size:27px;font-weight:830;letter-spacing:-.9px;color:#14243a}
+.intro p{font-size:12px;line-height:1.7;color:#77869a}
+.layout{gap:17px}
+.card{border:1px solid var(--line);border-radius:13px;padding:20px;box-shadow:0 5px 20px rgba(18,35,59,.045),0 1px 2px rgba(18,35,59,.035);margin-bottom:15px;transition:box-shadow .18s ease,border-color .18s ease}
+.card:hover{border-color:#d5e0ef;box-shadow:0 10px 26px rgba(18,35,59,.07)}
+.card h3{font-size:14px;font-weight:820;letter-spacing:-.25px;color:#1c2e46;margin-bottom:15px}
+.field{gap:6px;margin-bottom:12px}
+.field label{font-size:9px;letter-spacing:.08em;color:#65758b}
+.field input,.field select,.score select{border:1px solid #dce4ee;border-radius:8px;padding:10px 11px;font-size:12px;transition:border-color .15s ease,box-shadow .15s ease}
+.field input:focus,.field select:focus,.score select:focus{outline:0;border-color:#6e99fa;box-shadow:0 0 0 3px rgba(57,117,246,.14)}
+.hint{font-size:10px;color:#8794a7;line-height:1.5}
+.score{border:1px solid var(--line);border-radius:10px;padding:12px;background:linear-gradient(180deg,#fff,#f9fbff)}
+.score label{font-size:11px;color:#34445b}
+.btn{border:1px solid #dce4ee;border-radius:8px;padding:9px 13px;font-size:11px;font-weight:750;transition:all .16s ease}
+.btn:hover{border-color:#b9cbe4;background:#f7faff;filter:none}
+.btn.primary{background:linear-gradient(135deg,#427cf8,#2e65e7);border-color:#356df3;box-shadow:0 5px 13px rgba(53,109,243,.2)}
+.actions{gap:9px}
+.hero{border:1px solid #203c5d;border-radius:13px;padding:19px;background:radial-gradient(circle at 90% 0,rgba(71,133,255,.25),transparent 36%),linear-gradient(120deg,#0b1728,#193957);box-shadow:0 8px 20px rgba(10,25,44,.1)}
+.hero small{font-size:9px;letter-spacing:1.3px}
+.rating{font-size:42px;letter-spacing:-1.8px}
+.chart-wrap{gap:14px}
+.legend{gap:9px}
+.legend-item{font-size:10px;color:#52627a;padding-bottom:8px}
+.insights{gap:11px}
+.insight{border-radius:10px;padding:13px}
+.insight b{font-size:11px}
+.chip{border-radius:6px;padding:5px 8px;font-size:9px}
+.stats{gap:9px}
+.stat{border:1px solid var(--line);border-radius:9px;padding:11px;background:#f8fafd}
+.stat b{font-size:19px;color:#1a2e47}
+.stat span{font-size:8px;letter-spacing:.08em}
+.notice{border-radius:10px;padding:12px 13px;line-height:1.55}
+.history-item{padding:11px 0;font-size:10px;color:#40516a}
+.status{font-size:10px;color:#7d8ba0}
+a{color:#356de8}
+@media(max-width:850px){.shell{padding:18px}.intro{display:block}.intro .btn{margin-top:12px}.layout{grid-template-columns:1fr}}
+@media(max-width:520px){.shell{padding:12px}.top{padding:16px;align-items:flex-start}.top h1{font-size:17px}.intro h2{font-size:23px}.card{padding:15px}.hero{align-items:flex-start}.rating{font-size:36px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+
 </style></head><body><main class="shell">
 <header class="top"><div class="brand"><div class="logo">S</div><div><div class="eyebrow">Soccer Performance Lab</div><h1>Player Performance Intelligence</h1><p>Match evaluation · strengths · development priorities</p></div></div><a href="./">← Back to main workspace</a></header>
 <section class="intro"><div><h2>Build a player match profile</h2><p>Turn coach-observed performance into a transparent match rating, a six-domain radial profile, and clear priorities for the next training block.</p></div><a class="btn" href="./">Main workspace</a></section>
