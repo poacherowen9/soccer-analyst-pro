@@ -426,7 +426,7 @@ const { chromium } = require('playwright');
     assert.match(readableHtml, /Consistent frames/);
     assert.match(readableHtml, /Longest sustained run/);
     assert.match(readableHtml, /Longest sustained run[\\s\\S]*?0\\.0s/);
-    assert.match(readableHtml, /<td>0<\\/td><td>0 \/ 0<\\/td><td>0\\.0s<\\/td>/,
+    assert.ok(readableHtml.includes('<td>0</td><td>0 / 0</td><td>0.0s</td>'),
       'zero sustained runs must be reported as zero seconds, not mistaken for missing data');
     assert.match(readableHtml, /caption>Coach-reviewed sample-based formation evidence/);
     assert.match(readableHtml, /scope="col"/);
