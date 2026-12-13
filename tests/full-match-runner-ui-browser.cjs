@@ -250,8 +250,8 @@ const { chromium } = require('playwright');
     ], 'numeric strings must not be accepted as numeric timestamps');
     assert.deepEqual(possessionRuns.backwards, [
       'repeated-proximity-estimate', 'repeated-proximity-estimate',
-      'single-sample-estimate', 'repeated-proximity-estimate'
-    ], 'out-of-order timestamps must split rather than bridge possession evidence');
+      'unknown', 'single-sample-estimate'
+    ], 'out-of-order timestamps must be rejected and must not bridge possession evidence');
     assert.deepEqual(possessionRuns.explicitBoundary, [
       'repeated-proximity-estimate', 'repeated-proximity-estimate', 'explicit',
       'repeated-proximity-estimate', 'repeated-proximity-estimate'
