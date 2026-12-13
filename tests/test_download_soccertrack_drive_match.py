@@ -36,6 +36,17 @@ class SoccerTrackDriveSelectionTests(unittest.TestCase):
             "production/mot/117093/gt/gt.txt", "117092", ("mot",),
         ))
 
+    def test_selects_per_half_mot_test_sequences(self):
+        self.assertTrue(belongs_to_match(
+            "production/mot/128057_1st/gt/gt.txt", "128057", ("mot",),
+        ))
+        self.assertTrue(belongs_to_match(
+            "production/mot/128057_2nd/gt/gt.txt", "128057", ("mot",),
+        ))
+        self.assertFalse(belongs_to_match(
+            "production/mot/128058_1st/gt/gt.txt", "128057", ("mot",),
+        ))
+
     def test_matches_asset_directories_case_insensitively(self):
         self.assertTrue(belongs_to_match(
             "Production/MOT/117093/gt/gt.txt", "117093", ("mot",),
