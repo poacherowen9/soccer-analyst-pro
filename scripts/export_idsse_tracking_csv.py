@@ -99,7 +99,8 @@ def frame_to_rows(frame, pitch_dimensions, match_start):
     return rows
 
 
-def export_dataset(dataset, output_path, start_seconds=None, end_seconds=None,\n                   match_id=None, sample_rate=None):
+def export_dataset(dataset, output_path, start_seconds=None, end_seconds=None,
+                   match_id=None, sample_rate=None):
     if start_seconds is not None and (not math.isfinite(start_seconds) or start_seconds < 0):
         raise ValueError("start_seconds must be a non-negative finite number")
     if end_seconds is not None and (not math.isfinite(end_seconds) or end_seconds <= 0):
@@ -145,11 +146,13 @@ def export_dataset(dataset, output_path, start_seconds=None, end_seconds=None,\n
     ]
     sidecar = {
         "source": "IDSSE Sportec Open Tracking & Event Data",
-        "match_id": match_id or metadata.game_id,\n        "provider_game_id": metadata.game_id,
+        "match_id": match_id or metadata.game_id,
+        "provider_game_id": metadata.game_id,
         "license": "CC BY 4.0",
         "citation": "Bassek et al. (2025), Scientific Data 12:195, DOI 10.1038/s41597-025-04505-y",
         "coordinates": "Kloppy Sportec metric coordinates mapped to normalized portrait pitch coordinates",
-        "source_frame_rate_hz": metadata.frame_rate,\n        "sample_rate_hz": sample_rate,
+        "source_frame_rate_hz": metadata.frame_rate,
+        "sample_rate_hz": sample_rate,
         "teams": teams,
         **counts,
     }
@@ -186,7 +189,10 @@ def main():
         parser.error("--sample-rate must be positive and finite")
     try:
         dataset = load_open_dataset(args.match_id, args.sample_rate)
-        result = export_dataset(\n            dataset, args.out, args.start_seconds, args.end_seconds,\n            match_id=args.match_id, sample_rate=args.sample_rate\n        )
+        result = export_dataset(
+            dataset, args.out, args.start_seconds, args.end_seconds,
+            match_id=args.match_id, sample_rate=args.sample_rate
+        )
         print(json.dumps({"output": str(args.out), **result}, indent=2))
     except (OSError, ValueError, RuntimeError) as error:
         parser.error(str(error))
