@@ -107,6 +107,7 @@ const { chromium } = require('playwright');
     assert.match(reportHtml, /Unique decoded timestamps/);
     assert.match(reportHtml, /Duplicate frames skipped/);
     assert.match(reportHtml, /Timestamp-rejected samples/);
+    assert.match(reportHtml, /Timestamp acceptance tolerance/);
     assert.match(reportHtml, /caption>Sampled video processing metrics/);
     assert.match(reportHtml, /caption>Coach-reviewed sample-based formation evidence/);
     assert.match(reportHtml, /scope="row"/);
