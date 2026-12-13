@@ -41,14 +41,18 @@ assert.equal(final.length, 2);
 assert.ok(final.every(track => track.identityStatus === 'unassigned_tracklet'));
 assert.ok(final.every(track => track.physicalDistanceAvailable === false));
 
-const ambiguous = tracker.updateState(tracker.createState(), {
+let ambiguityState = tracker.updateState(tracker.createState(), {
   timestampSeconds: 0,
+  detections: [{ label: 'person', score: 0.9, box: box(0.2) }]
+}).state;
+const ambiguous = tracker.updateState(ambiguityState, {
+  timestampSeconds: 0.5,
   detections: [
     { label: 'person', score: 0.9, box: box(0.2) },
     { label: 'person', score: 0.9, box: box(0.205) }
   ]
 });
-assert.ok(ambiguous.detections.some(item => item.associationStatus === 'ambiguous_unassigned'));
+assert.ok(ambiguous.detections.every(item => item.associationStatus === 'ambiguous_unassigned'));
 
 assert.throws(() => tracker.updateState(state, { timestampSeconds: 4, detections: [] }), /strictly increasing/);
 assert.throws(() => tracker.restoreState({ ...state, nextId: 0 }), /Invalid anonymous/);
