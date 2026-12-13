@@ -31,6 +31,14 @@ def iou(a, b):
     intersection = max(0, min(ax2, bx2) - max(ax1, bx1)) * max(0, min(ay2, by2) - max(ay1, by1))
     return intersection / ((ax2 - ax1) * (ay2 - ay1) + (bx2 - bx1) * (by2 - by1) - intersection)
 
+def prediction_coverage(predicted_box, ignore_box):
+    """Fraction of a predicted box covered by an annotated ignore region."""
+    px1, py1, px2, py2 = predicted_box
+    ix1, iy1, ix2, iy2 = ignore_box
+    intersection = max(0, min(px2, ix2) - max(px1, ix1)) * max(0, min(py2, iy2) - max(py1, iy1))
+    area = (px2 - px1) * (py2 - py1)
+    return intersection / area if area > 0 else 0.0
+
 
 def match_boxes(truth, predicted, threshold):
     """Maximize valid match count first, then total IoU, with optional unmatched rows."""
@@ -104,7 +112,10 @@ def validate_frames(frames, reference):
                 raise ValueError("person IDs must be non-empty strings and unique within a frame")
             if identity is not None:
                 ids.add(identity)
-            converted.append({"label": label, "box": box(item.get("boxPercent")), "id": identity})
+            converted.append({
+                "label": label, "box": box(item.get("boxPercent")), "id": identity,
+                "ignore": bool(item.get("ignore", False)) if reference else False,
+            })
         if not reference and frame.get("detectionError") and converted:
             raise ValueError("failed inference frame cannot contain detections")
         result.append({"time": time, "objects": converted, "failed": bool(frame.get("detectionError"))})
@@ -167,7 +178,9 @@ def evaluate(reference, prediction, threshold):
     frames = validate_frames(prediction.get("frames"), False)
     if [f["time"] for f in truth] != [f["time"] for f in frames]:
         raise ValueError("reference and export must have exactly the same ordered sampled timestamps")
-    counts = {label: {"tp": 0, "fp": 0, "fn": 0} for label in ("person", "sports ball")}
+    counts = {label: {"tp": 0, "fp": 0, "fn": 0,
+                       "ignored_ground_truth_boxes": 0, "ignored_predictions": 0}
+              for label in ("person", "sports ball")}
     previous, seen, interrupted = {}, set(), set()
     switches, fragments, tracked, matched_people, failed = 0, 0, 0, 0, 0
     ground_truth_people, predicted_people = 0, 0
@@ -178,18 +191,30 @@ def evaluate(reference, prediction, threshold):
             previous, seen, interrupted = {}, set(), set()
             continue
         current, present = {}, set()
-        expected_people = [o for o in ref["objects"] if o["label"] == "person"]
+        expected_people = [o for o in ref["objects"] if o["label"] == "person" and not o["ignore"]]
         observed_people = [o for o in frame["objects"] if o["label"] == "person"]
-        ground_truth_people += len(expected_people)
-        predicted_people += len(observed_people)
         for label in counts:
-            expected = [o for o in ref["objects"] if o["label"] == label]
+            all_expected = [o for o in ref["objects"] if o["label"] == label]
+            ignored = [o for o in all_expected if o["ignore"]]
+            expected = [o for o in all_expected if not o["ignore"]]
             observed = [o for o in frame["objects"] if o["label"] == label]
             matches = match_boxes(expected, observed, threshold)
+            matched_predictions = {j for _, j in matches}
+            ignored_predictions = {
+                j for j, item in enumerate(observed)
+                if j not in matched_predictions and any(
+                    prediction_coverage(item["box"], ignore_box["box"]) >= threshold
+                    for ignore_box in ignored
+                )
+            }
             counts[label]["tp"] += len(matches)
             counts[label]["fn"] += len(expected) - len(matches)
-            counts[label]["fp"] += len(observed) - len(matches)
+            counts[label]["fp"] += len(observed) - len(matches) - len(ignored_predictions)
+            counts[label]["ignored_ground_truth_boxes"] += len(ignored)
+            counts[label]["ignored_predictions"] += len(ignored_predictions)
             if label == "person":
+                ground_truth_people += len(expected_people)
+                predicted_people += len(observed_people) - len(ignored_predictions)
                 present = {o["id"] for o in expected}
                 matched_people += len(matches)
                 for i, j in matches:
