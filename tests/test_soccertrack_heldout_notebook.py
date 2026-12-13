@@ -28,7 +28,7 @@ class HeldoutSoccerTrackNotebookTests(unittest.TestCase):
         self.assertIn("not a substitute for held-out 128057 ground truth", self.sources[0])
 
     def test_download_cell_is_valid_python(self):
-        download_cell = self.code_cells[1]
+        download_cell = next(cell for cell in self.code_cells if "download_match(" in cell)
         compile(download_cell, str(NOTEBOOK), "exec")
 
     def test_secondary_challenge_folder_is_inventory_only(self):
