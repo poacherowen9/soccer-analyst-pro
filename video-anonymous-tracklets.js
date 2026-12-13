@@ -221,6 +221,7 @@
       assignment.forEach((candidateIndex, trackIndex) => {
         if (candidateIndex < 0) return;
         const track = availableTracks[trackIndex], item = candidates[candidateIndex];
+        if (usedTrackIds.has(track.id) || usedDetectionIndices.has(item.index)) return;
         const g = geometryRows[trackIndex][candidateIndex];
         const amb = ambiguity(costs, trackIndex, candidateIndex, settings.ambiguityMargin, settings.unmatchedCost);
         if (amb.ambiguous) {
