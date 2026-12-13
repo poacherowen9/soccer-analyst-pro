@@ -17,6 +17,7 @@
   let pauseResolvers = [];
   let active = false;
   let lastResult = null;
+  let lastPlan = null;
 
   function setStatus(message, error = false) {
     status.textContent = message;
@@ -49,6 +50,14 @@
     if (!paused) return Promise.resolve();
     return new Promise(resolve => pauseResolvers.push(resolve));
   }
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
   function downloadSummary(result) {
     const payload = {
       format: 'soccer-performance-lab-sequential-video-summary',
@@ -58,12 +67,21 @@
       result
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'sequential-video-analysis-summary.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    downloadBlob(blob, 'sequential-video-analysis-summary.json');
+  }
+  async function downloadDetailed() {
+    if (!lastResult || !lastPlan) return;
+    let store = null;
+    try {
+      store = await window.SoccerVideoAnalysisRunner.openLocalStore();
+      const blob = await window.SoccerVideoAnalysisRunner.exportRunData(store, lastResult, lastPlan);
+      downloadBlob(blob, 'sequential-video-analysis-detections.json');
+      setStatus('Detailed sampled detections and provisional tracklet assignments exported.');
+    } catch (error) {
+      setStatus('Could not export detailed detections: ' + (error?.message || error), true);
+    } finally {
+      if (store) store.close();
+    }
   }
   function renderResult(result) {
     results.replaceChildren();
@@ -125,6 +143,12 @@
     exportButton.textContent = 'Download summary JSON';
     exportButton.addEventListener('click', () => downloadSummary(result));
     results.appendChild(exportButton);
+    const detailedButton = document.createElement('button');
+    detailedButton.type = 'button';
+    detailedButton.className = 'btn';
+    detailedButton.textContent = 'Download detailed sampled detections';
+    detailedButton.addEventListener('click', downloadDetailed);
+    results.appendChild(detailedButton);
   }
 
   async function run() {
@@ -207,6 +231,7 @@
         waitWhilePaused
       });
       lastResult = result;
+      lastPlan = plan;
       renderResult(result);
       setStatus('Sequential analysis complete. ' + result.processedSamples + ' samples processed; ' +
         result.trackletCount + ' provisional tracklets. Results and checkpoints remain in this browser.');
@@ -249,6 +274,7 @@
       await window.SoccerVideoAnalysisRunner.clearLocalStore();
       results.replaceChildren();
       lastResult = null;
+      lastPlan = null;
       setStatus('All local sequential analysis data and checkpoints have been cleared from this browser.');
     } catch (error) {
       setStatus('Could not clear local analysis data: ' + (error?.message || error), true);
