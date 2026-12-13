@@ -16,6 +16,7 @@
   let paused = false;
   let pauseResolvers = [];
   let active = false;
+  let modelLoading = false;
   let lastResult = null;
   let lastPlan = null;
   let lastVideoObjectUrl = null;
@@ -23,6 +24,17 @@
   function setStatus(message, error = false) {
     status.textContent = message;
     status.style.color = error ? 'var(--danger, #b42318)' : '';
+  }
+  function waitWithAbort(promise, signal) {
+    if (!signal) return Promise.resolve(promise);
+    if (signal.aborted) return Promise.reject(new DOMException('Analysis cancelled', 'AbortError'));
+    return new Promise((resolve, reject) => {
+      const onAbort = () => { signal.removeEventListener('abort', onAbort); reject(new DOMException('Analysis cancelled', 'AbortError')); };
+      signal.addEventListener('abort', onAbort, { once: true });
+      Promise.resolve(promise).then(value => { signal.removeEventListener('abort', onAbort); resolve(value); }, error => {
+        signal.removeEventListener('abort', onAbort); reject(error);
+      });
+    });
   }
   function localSourceReady() {
     const file = fileInput.files && fileInput.files[0];
@@ -32,7 +44,7 @@
       video.duration > 0 && video.readyState >= 2;
   }
   function refreshAvailability() {
-    runButton.disabled = active || !localSourceReady();
+    runButton.disabled = active || modelLoading || !localSourceReady();
     if (!active && !fileInput.files?.length) {
       setStatus('Choose a local video file first. Embedded and remote video links are not supported by this sequential runner.');
     } else if (!active && fileInput.files?.length && !localSourceReady()) {
@@ -213,7 +225,13 @@
         setStatus('Loading the pinned free RF-DETR Nano model/runtime in this browser. User footage remains local…');
         const loadModel = window.loadDetectionModel;
         if (typeof loadModel !== 'function') throw new Error('The existing on-device detector loader is unavailable.');
-        await loadModel();
+        modelLoading = true;
+        const modelLoadPromise = Promise.resolve().then(loadModel);
+        modelLoadPromise.finally(() => {
+          modelLoading = false;
+          if (!active) runButton.disabled = !localSourceReady();
+        }).catch(() => {});
+        await waitWithAbort(modelLoadPromise, controller.signal);
       }
       const pipe = window.splDetectionPipeline;
       const normalize = window.normalizeFootballDetection;
@@ -285,7 +303,7 @@
       pauseButton.disabled = true;
       cancelButton.disabled = true;
       clearButton.disabled = false;
-      runButton.disabled = !localSourceReady();
+      runButton.disabled = modelLoading || !localSourceReady();
       lockedControls.forEach((control, index) => { control.disabled = previousControlStates[index]; });
       video.controls = previousVideoControls;
       video.style.pointerEvents = previousPointerEvents;
