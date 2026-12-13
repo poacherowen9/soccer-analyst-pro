@@ -1552,7 +1552,127 @@ function selectedValues(id){return Array.from($(id).selectedOptions).map(o=>o.va
  const starters=(x.startingXI||[]).map(id=>'<li>'+safe(playerName(id))+'</li>').join(''),subs=(x.substitutes||[]).map(id=>'<li>'+safe(playerName(id))+'</li>').join('');
  const events=(x.events||[]).slice().sort((a,b)=>a.minute-b.minute).map(e=>'<tr><td>'+safe(e.minute)+'’</td><td>'+safe(e.type)+'</td><td>'+safe(e.playerId?playerName(e.playerId):'—')+'</td><td>'+safe(e.notes||'')+'</td></tr>').join('');
  const ratings=(x.ratings||[]).map(r=>'<tr><td>'+safe(playerName(r.playerId))+'</td><td>'+safe(r.rating)+'/5</td><td>'+safe(r.notes||'')+'</td></tr>').join('');
- const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Matchday report • '+safe(m.opponent||'Match')+'</title><style>*{box-sizing:border-box}body{font:14px/1.5 Arial,sans-serif;color:#182230;margin:32px auto;padding:0 24px;max-width:1000px}h1{font-size:25px;margin:0}h2{font-size:17px;margin:24px 0 8px;border-bottom:1px solid #cbd5e1;padding-bottom:5px}.muted{color:#526071}.meta{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0 20px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.panel{background:#f4f7fa;padding:14px;border-radius:8px}table{width:100%;border-collapse:collapse;margin:8px 0 18px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;vertical-align:top}th{background:#edf2f7}p{margin:7px 0;white-space:pre-wrap}li{margin:4px 0}@media print{body{margin:0 auto;padding:0 12px}h2{break-after:avoid}table{break-inside:avoid}}</style></head><body><h1>Matchday Report</h1><div class="muted">Soccer Performance Lab • Coach review</div><div class="meta"><span><b>Fixture:</b> '+safe(m.team||x.team)+' vs '+safe(m.opponent||'Match removed')+'</span><span><b>Date:</b> '+safe(m.date||'Not set')+'</span><span><b>Score:</b> '+safe(m.for??'—')+' - '+safe(m.against??'—')+'</span><span><b>Formation:</b> '+safe(x.formation)+'</span></div><div class="grid"><section class="panel"><b>Starting XI ('+(x.startingXI||[]).length+')</b><ol>'+(starters||'<li>Not recorded</li>')+'</ol></section><section class="panel"><b>Substitutes ('+(x.substitutes||[]).length+')</b><ol>'+(subs||'<li>Not recorded</li>')+'</ol></section></div><h2>Pre-match plan</h2><p>'+safe(x.plan||'Not recorded')+'</p><p><b>Set pieces:</b> '+safe(x.setPieces||'Not recorded')+'</p><h2>Match events</h2><table><thead><tr><th>Minute</th><th>Event</th><th>Player</th><th>Notes</th></tr></thead><tbody>'+(events||'<tr><td colspan="4">No events recorded.</td></tr>')+'</tbody></table><h2>Player ratings</h2><table><thead><tr><th>Player</th><th>Rating</th><th>Coach note</th></tr></thead><tbody>'+(ratings||'<tr><td colspan="3">No ratings recorded.</td></tr>')+'</tbody></table><h2>Half-time review</h2><p><b>Observations:</b> '+safe(x.halfNotes||'Not recorded')+'</p><p><b>Adjustments:</b> '+safe(x.halfChanges||'Not recorded')+'</p><h2>Post-match review</h2><p>'+safe(x.postNotes||'Not recorded')+'</p><p class="muted">Generated '+new Date().toLocaleDateString()+' • Stored locally in this browser. Share only with authorized people.</p><p><button onclick="window.print()">Print / Save as PDF</button></p></body></html>';
+ const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Matchday report • '+safe(m.opponent||'Match')+'</title><style>*{box-sizing:border-box}body{font:14px/1.5 Arial,sans-serif;color:#182230;margin:32px auto;padding:0 24px;max-width:1000px}h1{font-size:25px;margin:0}h2{font-size:17px;margin:24px 0 8px;border-bottom:1px solid #cbd5e1;padding-bottom:5px}.muted{color:#526071}.meta{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0 20px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.panel{background:#f4f7fa;padding:14px;border-radius:8px}table{width:100%;border-collapse:collapse;margin:8px 0 18px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;vertical-align:top}th{background:#edf2f7}p{margin:7px 0;white-space:pre-wrap}li{margin:4px 0}@media print{body{margin:0 auto;padding:0 12px}h2{break-after:avoid}table{break-inside:avoid}}
+/* Professional visual refresh: restrained football-performance SaaS system */
+:root{
+ --navy:#0a1424;--navy-2:#10243b;--blue:#3975f6;--blue-2:#245cda;
+ --green:#21b487;--bg:#f3f6fa;--ink:#142238;--muted:#74839a;
+ --line:#e4eaf2;--surface:#fff;--surface-soft:#f7f9fc;
+ --shadow-card:0 5px 20px rgba(18,35,59,.045),0 1px 2px rgba(18,35,59,.035);
+ --shadow-hover:0 12px 28px rgba(18,35,59,.085);
+}
+*{scrollbar-color:#cbd5e1 transparent;scrollbar-width:thin}
+body{background:var(--bg);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;line-height:1.55;letter-spacing:0}
+.app{grid-template-columns:264px minmax(0,1fr)}
+.side{
+ background:linear-gradient(180deg,#0b1729 0%,#10243a 58%,#0c1c30 100%);
+ padding:25px 16px 18px;gap:26px;box-shadow:7px 0 26px rgba(8,20,37,.08);
+ border-right:1px solid rgba(255,255,255,.055)
+}
+.brand{padding:2px 9px 5px;gap:12px}
+.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#4b83ff 0%,#2f68e8 52%,#20b487 100%);box-shadow:0 8px 20px rgba(48,105,232,.28);font-size:19px}
+.brand b{font-size:12px;letter-spacing:.055em;font-weight:850}
+.brand small{font-size:9px;letter-spacing:.075em;color:#91a6c1;margin-top:4px}
+.group{gap:5px}
+.label{padding:9px 11px 6px;color:#8196b2;font-size:9px;letter-spacing:1.45px;font-weight:800}
+.nav{position:relative;display:flex;align-items:center;min-height:39px;padding:9px 12px;border:1px solid transparent;border-radius:9px;color:#b7c6d9;font-size:12px;font-weight:650;letter-spacing:.005em;transition:background .16s ease,border-color .16s ease,color .16s ease}
+.nav:hover{background:rgba(255,255,255,.065);color:#fff;transform:none}
+.nav.active{background:linear-gradient(90deg,rgba(57,117,246,.24),rgba(57,117,246,.085));border-color:rgba(113,157,255,.12);color:#fff;box-shadow:inset 3px 0 #6e9bff}
+.foot{font-size:9px;line-height:1.75;letter-spacing:.055em;color:#8ea2bd;border-top:1px solid rgba(255,255,255,.1);padding:15px 9px 4px}
+.main{min-width:0;background:var(--bg)}
+.top{height:68px;padding:0 clamp(20px,3vw,42px);background:rgba(255,255,255,.94);border-bottom:1px solid var(--line);box-shadow:0 2px 10px rgba(20,34,56,.025);backdrop-filter:blur(16px)}
+.top h1{font-size:14px;font-weight:800;letter-spacing:-.2px;color:#243650}
+.status{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border-radius:7px;background:#eff8f4;border:1px solid #d9eee5;color:#167653;font-size:10px;font-weight:750;letter-spacing:.025em}
+.content{max-width:1660px;padding:clamp(22px,3vw,42px)}
+.head{margin-bottom:23px;align-items:center}
+.head h2{font-size:clamp(23px,2.1vw,29px);font-weight:820;line-height:1.16;letter-spacing:-.9px;color:#14243a}
+.muted{color:#7a889c;font-size:12px}
+.page#page-home>.head{
+ position:relative;overflow:hidden;isolation:isolate;min-height:150px;
+ padding:25px 27px;margin:0 0 20px;border:1px solid #203c5d;border-radius:16px;
+ background:radial-gradient(ellipse at 88% 10%,rgba(48,116,244,.32),transparent 36%),radial-gradient(ellipse at 72% 110%,rgba(32,180,135,.16),transparent 40%),linear-gradient(115deg,#0d1c30 0%,#142e49 58%,#173b55 100%);
+ box-shadow:0 12px 28px rgba(12,29,49,.12)
+}
+.page#page-home>.head:after{content:"";position:absolute;z-index:-1;right:7%;top:-75px;width:240px;height:240px;border:1px solid rgba(255,255,255,.07);border-radius:50%;box-shadow:0 0 0 25px rgba(255,255,255,.018),0 0 0 52px rgba(255,255,255,.014)}
+.page#page-home>.head h2{color:#fff;font-size:27px;letter-spacing:-.9px}
+.page#page-home>.head .muted{color:#b8c9dc;margin-top:6px}
+.page#page-home>.head .actions{position:relative;z-index:1}
+.page#page-home>.head .btn{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.2);color:#f5f8ff;box-shadow:none}
+.page#page-home>.head .btn:hover{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.34)}
+.page#page-home>.head .btn.primary{background:#3975f6;border-color:#3975f6;color:#fff;box-shadow:0 6px 16px rgba(28,80,190,.28)}
+.grid{gap:15px}
+.stats{gap:14px;margin-bottom:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:19px;box-shadow:var(--shadow-card);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.card:hover{transform:translateY(-2px);border-color:#d5e0ef;box-shadow:var(--shadow-hover)}
+.statlabel{font-size:9px;font-weight:800;letter-spacing:.09em;color:#8290a3}
+.value{font-size:30px;font-weight:850;letter-spacing:-1.2px;color:#172a43;margin:7px 0 3px}
+.card .muted{font-size:11px}
+.title{font-size:14px;font-weight:800;letter-spacing:-.25px;color:#1c2e46;margin-bottom:14px}
+.btn{border:1px solid #dce4ee;border-radius:8px;padding:9px 13px;background:#fff;color:#263750;font-size:11px;font-weight:750;box-shadow:0 1px 2px rgba(15,30,50,.035);transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+.btn:hover{background:#f7faff;border-color:#b9cbe4;transform:translateY(-1px);box-shadow:0 4px 10px rgba(18,42,75,.07)}
+.btn.primary{background:linear-gradient(135deg,#427cf8,#2e65e7);border-color:#356df3;color:#fff;box-shadow:0 5px 13px rgba(53,109,243,.2)}
+.btn.primary:hover{background:linear-gradient(135deg,#326de9,#2458d2);box-shadow:0 7px 17px rgba(53,109,243,.26)}
+.btn.danger{color:#c43d50}
+.actions{gap:9px}
+input,select,textarea{border:1px solid #dce4ee;border-radius:8px;padding:10px 11px;background:#fff;color:#1b2b42;font-size:12px;transition:border-color .15s ease,box-shadow .15s ease}
+input::placeholder,textarea::placeholder{color:#a0acbc}
+input:hover,select:hover,textarea:hover{border-color:#bdcbe0}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:0;border-color:#6e99fa;box-shadow:0 0 0 3px rgba(57,117,246,.14)}
+.field{gap:6px;margin-bottom:13px}
+.field label{font-size:10px;letter-spacing:.035em;color:#596c84;font-weight:750}
+.tablewrap{border:1px solid var(--line);border-radius:10px;background:#fff}
+table{border-collapse:separate;border-spacing:0}
+th{background:#f7f9fc;color:#77869b;font-size:9px;letter-spacing:.085em;padding:12px 11px}
+td{padding:12px 11px;border-bottom:1px solid #edf1f6;font-size:11px;color:#34445b}
+tr:last-child td{border-bottom:0}
+tr:hover td{background:#f9fbfe}
+.tag,.pill{border-radius:6px;font-size:9px;padding:5px 8px;font-weight:800;letter-spacing:.025em}
+.notice{border-radius:10px;padding:13px 14px;line-height:1.55}
+.empty{padding:34px 18px;color:#8794a7;font-size:12px}
+.modal{backdrop-filter:blur(5px)}
+.modalbox{border:1px solid #e6ebf2;border-radius:15px;padding:23px;box-shadow:0 24px 70px rgba(5,16,32,.25)}
+.kpi{border:1px solid var(--line);border-radius:11px;padding:15px;background:linear-gradient(180deg,#fff,#f9fbff)}
+.kpi strong{font-size:25px;letter-spacing:-.8px;color:#172b45}
+.kpi span{font-size:9px;letter-spacing:.08em}
+.session{border:1px solid var(--line);border-radius:11px;background:#fff;padding:15px}
+.session-hero{border-radius:15px;padding:22px;background:radial-gradient(circle at 90% 5%,rgba(71,133,255,.28),transparent 35%),linear-gradient(120deg,#0b1728,#193957)}
+.planner-intro{border-radius:15px;padding:22px;background:radial-gradient(circle at 90% 0%,rgba(36,171,128,.22),transparent 35%),linear-gradient(120deg,#0b1728,#1b3855)}
+.pitch{border-radius:10px;box-shadow:0 8px 22px rgba(10,35,22,.16),inset 0 0 0 1px rgba(255,255,255,.15)}
+.video,#videoEmbed{border-radius:12px;box-shadow:0 8px 22px rgba(8,20,37,.12)}
+.bar{height:8px;background:#edf1f6}
+.bar span{border-radius:8px}
+.page h2:not(.head h2){letter-spacing:-.45px}
+.page h3{letter-spacing:-.25px}
+.page button:not(.nav):not(.btn){border-radius:8px}
+a{color:#356de8}
+a:hover{color:#2457c9}
+@media(max-width:1050px){.app{grid-template-columns:232px minmax(0,1fr)}.side{padding:21px 13px}}
+@media(max-width:850px){
+ .app{grid-template-columns:minmax(0,1fr)}
+ .side{box-shadow:12px 0 36px rgba(5,16,32,.22)}
+ .top{height:62px}
+ .content{padding:18px}
+ .page#page-home>.head{min-height:0;padding:22px}
+ .page#page-home>.head h2{font-size:24px}
+ .card{padding:16px}
+}
+@media(max-width:560px){
+ .content{padding:13px}
+ .top{padding:0 13px}
+ .head h2{font-size:23px}
+ .page#page-home>.head{align-items:flex-start;gap:16px}
+ .page#page-home>.head .actions{width:100%}
+ .page#page-home>.head .actions .btn{flex:1}
+ .card{border-radius:11px;padding:14px}
+ .value{font-size:25px}
+ .btn{padding:9px 11px}
+ .status{font-size:9px;padding:6px 8px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+
+</style></head><body><h1>Matchday Report</h1><div class="muted">Soccer Performance Lab • Coach review</div><div class="meta"><span><b>Fixture:</b> '+safe(m.team||x.team)+' vs '+safe(m.opponent||'Match removed')+'</span><span><b>Date:</b> '+safe(m.date||'Not set')+'</span><span><b>Score:</b> '+safe(m.for??'—')+' - '+safe(m.against??'—')+'</span><span><b>Formation:</b> '+safe(x.formation)+'</span></div><div class="grid"><section class="panel"><b>Starting XI ('+(x.startingXI||[]).length+')</b><ol>'+(starters||'<li>Not recorded</li>')+'</ol></section><section class="panel"><b>Substitutes ('+(x.substitutes||[]).length+')</b><ol>'+(subs||'<li>Not recorded</li>')+'</ol></section></div><h2>Pre-match plan</h2><p>'+safe(x.plan||'Not recorded')+'</p><p><b>Set pieces:</b> '+safe(x.setPieces||'Not recorded')+'</p><h2>Match events</h2><table><thead><tr><th>Minute</th><th>Event</th><th>Player</th><th>Notes</th></tr></thead><tbody>'+(events||'<tr><td colspan="4">No events recorded.</td></tr>')+'</tbody></table><h2>Player ratings</h2><table><thead><tr><th>Player</th><th>Rating</th><th>Coach note</th></tr></thead><tbody>'+(ratings||'<tr><td colspan="3">No ratings recorded.</td></tr>')+'</tbody></table><h2>Half-time review</h2><p><b>Observations:</b> '+safe(x.halfNotes||'Not recorded')+'</p><p><b>Adjustments:</b> '+safe(x.halfChanges||'Not recorded')+'</p><h2>Post-match review</h2><p>'+safe(x.postNotes||'Not recorded')+'</p><p class="muted">Generated '+new Date().toLocaleDateString()+' • Stored locally in this browser. Share only with authorized people.</p><p><button onclick="window.print()">Print / Save as PDF</button></p></body></html>';
  const slug=String(m.opponent||'match').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'match',blob=new Blob([html],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='matchday-'+slug+'-report.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 function renderMatchday(){let select=$('mdMatch');if(!select)return;let current=select.value;select.innerHTML='<option value="">Select a match</option>'+db.matches.map(m=>'<option value="'+m.id+'">'+esc(m.date||'No date')+' • '+esc(m.team)+' vs '+esc(m.opponent)+'</option>').join('');if(db.matches.some(m=>m.id===current))select.value=current;else if(db.matches.length)select.value=db.matches[0].id;let match=db.matches.find(m=>m.id===select.value);if(match&&!editingMatchdayId)$('mdTeam').value=match.team||"Men's";renderMatchdayPlayers();renderMatchdayLists();renderMatchdayRecords()}function addMatchdayEvent(){let minute=Number($('mdEventMinute').value),playerId=$('mdEventPlayer').value;if($('mdEventMinute').value===''||!Number.isFinite(minute)||minute<0||minute>130)return alert('Enter a match minute between 0 and 130.');matchdayEvents.push({id:uid(),minute,type:$('mdEventType').value,playerId,notes:$('mdEventNotes').value.trim()});$('mdEventMinute').value='';$('mdEventNotes').value='';renderMatchdayLists()}function addMatchdayRating(){let playerId=$('mdRatingPlayer').value;if(!playerId)return alert('Select a player to rate.');let rating=Number($('mdRating').value),existing=matchdayRatings.find(x=>x.playerId===playerId),item={playerId,rating,notes:$('mdRatingNotes').value.trim()};if(existing)Object.assign(existing,item);else matchdayRatings.push(item);$('mdRatingNotes').value='';renderMatchdayLists()}function clearMatchdayForm(){editingMatchdayId=null;matchdayEvents=[];matchdayRatings=[];['mdStartingXI','mdSubs'].forEach(id=>Array.from($(id).options).forEach(o=>o.selected=false));$('mdPlan').value='';$('mdSetPieces').value='';$('mdHalfNotes').value='';$('mdHalfChanges').value='';$('mdPostNotes').value='';$('mdEventMinute').value='';$('mdEventNotes').value='';$('mdRatingNotes').value='';$('saveMatchday').textContent='Save matchday';renderMatchdayPlayers();renderMatchdayLists()}function saveMatchday(){let matchId=$('mdMatch').value,match=db.matches.find(x=>x.id===matchId);if(!match)return alert('Add or select a match first.');if(match.team&&$('mdTeam').value!==match.team)return alert('The selected team must match the team assigned to this match.');let startingXI=selectedValues('mdStartingXI'),substitutes=selectedValues('mdSubs');if(startingXI.length>11)return alert('A starting XI can contain no more than 11 players.');if(startingXI.some(id=>substitutes.includes(id)))return alert('A player cannot be selected as both a starter and a substitute.');let old=db.matchdays.find(x=>x.id===editingMatchdayId),item={id:editingMatchdayId||uid(),matchId,team:$('mdTeam').value,formation:$('mdFormation').value,startingXI,substitutes,plan:$('mdPlan').value,setPieces:$('mdSetPieces').value,halfNotes:$('mdHalfNotes').value,halfChanges:$('mdHalfChanges').value,postNotes:$('mdPostNotes').value,events:cloneTacticalState(matchdayEvents),ratings:cloneTacticalState(matchdayRatings),createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};if(editingMatchdayId)db.matchdays=db.matchdays.map(x=>x.id===editingMatchdayId?item:x);else db.matchdays.unshift(item);editingMatchdayId=null;$('saveMatchday').textContent='Save matchday';save();$('mdSummary').textContent='Matchday record saved.'}function loadMatchday(id){let x=db.matchdays.find(y=>y.id===id);if(!x)return;editingMatchdayId=id;$('mdMatch').value=x.matchId;$('mdTeam').value=x.team;renderMatchdayPlayers();$('mdFormation').value=x.formation;['mdPlan','mdSetPieces','mdHalfNotes','mdHalfChanges','mdPostNotes'].forEach((id,i)=>$(id).value=[x.plan,x.setPieces,x.halfNotes,x.halfChanges,x.postNotes][i]||'');Array.from($('mdStartingXI').options).forEach(o=>o.selected=x.startingXI.includes(o.value));Array.from($('mdSubs').options).forEach(o=>o.selected=x.substitutes.includes(o.value));matchdayEvents=cloneTacticalState(x.events||[]);matchdayRatings=cloneTacticalState(x.ratings||[]);$('saveMatchday').textContent='Update matchday';renderMatchdayLists();renderMatchdaySummary();$('page-matchday').scrollIntoView({behavior:'smooth',block:'start'})}$('mdMatch').onchange=()=>{let m=db.matches.find(x=>x.id===$('mdMatch').value);if(m)$('mdTeam').value=m.team||"Men's";renderMatchdayPlayers()};$('mdTeam').onchange=renderMatchdayPlayers;$('mdStartingXI').onchange=renderMatchdaySummary;$('mdSubs').onchange=renderMatchdaySummary;$('addMatchdayEvent').onclick=addMatchdayEvent;$('addMatchdayRating').onclick=addMatchdayRating;$('saveMatchday').onclick=saveMatchday;$('clearMatchday').onclick=clearMatchdayForm;$('saveGps').onclick=()=>{if(!$('gPlayer').value)return alert('Select a player.');const vals=['gDistance','gTop','gHsr','gRpeInput'].map(id=>$(id).value.trim());if(vals.some(v=>v===''))return alert('Enter distance, top speed, high-speed distance, and RPE.');const nums=vals.map(Number);if(nums.some(v=>!Number.isFinite(v)||v<0)||nums[3]<1||nums[3]>10)return alert('Enter valid non-negative numbers. RPE must be between 1 and 10.');db.gps.unshift({id:uid(),player:$('gPlayer').value,date:$('gDate').value,distance:nums[0],top:nums[1],hsr:nums[2],rpe:nums[3]});save()};
