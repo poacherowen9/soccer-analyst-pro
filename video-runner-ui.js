@@ -117,14 +117,20 @@
     const camera = result.cameraMotionStats || {};
     const ball = result.ballTrackingStats || {};
     const trackletGradeCounts = { consistent: 0, reviewRecommended: 0, limited: 0, unclassified: 0 };
+    const trackletFlagCounts = new Map();
+    let trackletsWithReviewFlags = 0;
     if (Array.isArray(result.tracklets) && typeof window.splTrackletQualitySummary === 'function') {
       result.tracklets.forEach(track => {
         try {
-          const grade = window.splTrackletQualitySummary(track)?.evidenceGrade;
+          const quality = window.splTrackletQualitySummary(track);
+          const grade = quality?.evidenceGrade;
           if (grade === 'consistent sampled detections') trackletGradeCounts.consistent++;
           else if (grade === 'review recommended') trackletGradeCounts.reviewRecommended++;
           else if (grade === 'limited evidence') trackletGradeCounts.limited++;
           else trackletGradeCounts.unclassified++;
+          const flags = typeof window.splTrackletReviewFlags === 'function' ? window.splTrackletReviewFlags(quality) : [];
+          if (flags.length) trackletsWithReviewFlags++;
+          flags.forEach(flag => trackletFlagCounts.set(flag, (trackletFlagCounts.get(flag) || 0) + 1));
         } catch (error) {
           trackletGradeCounts.unclassified++;
         }
@@ -136,6 +142,10 @@
       ? 'Consistent: ' + trackletGradeCounts.consistent + '; review recommended: ' + trackletGradeCounts.reviewRecommended +
         '; limited evidence: ' + trackletGradeCounts.limited + '; unclassified: ' + trackletGradeCounts.unclassified
       : 'Not available';
+    const commonTrackletFlags = [...trackletFlagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
+    const trackletFlagSummary = commonTrackletFlags.length
+      ? commonTrackletFlags.map(([flag, count]) => flag + ' (' + count + ')').join('; ')
+      : 'No review flags recorded';
     const rows = [
       ['Video sample window', (result.sampleStartSeconds ?? 0) + 's to ' + (result.sampleEndSeconds ?? 0) + 's'],
       ['Sampling interval', (result.sampleIntervalSeconds ?? 'Not recorded') + ' seconds'],
@@ -150,6 +160,8 @@
       ['Sports-ball detections', result.ballDetections ?? 0],
       ['Anonymous person tracklets', result.trackletCount ?? (result.tracklets || []).length],
       ['Tracklet evidence grades', trackletEvidenceSummary],
+      ['Tracklets with review flags', trackletsWithReviewFlags],
+      ['Most common tracklet review flags', trackletFlagSummary],
       ['Anonymous ball tracklets', result.ballTrackletCount ?? (result.ballTracklets || []).length],
       ['Accepted camera-shift estimates', (camera.accepted ?? 0) + ' / ' + (camera.attempted ?? 0)],
       ['Ambiguous ball associations', ball.ambiguousDetections ?? 'Not recorded'],
