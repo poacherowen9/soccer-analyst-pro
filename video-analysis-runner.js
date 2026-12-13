@@ -24,6 +24,21 @@
   function throwIfAborted(signal) {
     if (signal && signal.aborted) throw abortError();
   }
+  function waitWithAbort(promise, signal) {
+    if (!signal) return Promise.resolve(promise);
+    throwIfAborted(signal);
+    return new Promise((resolve, reject) => {
+      const onAbort = () => { signal.removeEventListener('abort', onAbort); reject(abortError()); };
+      signal.addEventListener('abort', onAbort, { once: true });
+      Promise.resolve(promise).then(value => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      }, error => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      });
+    });
+  }
   function stable(value, depth = 0, seen = new Set()) {
     if (depth > 32) throw new RangeError('Processing settings exceed maximum nesting depth');
     if (value === null || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
@@ -204,6 +219,7 @@
     const checkpointKey = 'checkpoint:' + makeKey(sourceFingerprint, settingsSignature, planSignature, 'all');
     const storagePrefix = makeKey(sourceFingerprint, settingsSignature, planSignature, '');
     let record = await store.get(checkpointKey);
+    throwIfAborted(signal);
     let checkpointText;
     if (record) {
       if (record.sourceFingerprint !== sourceFingerprint || record.settingsSignature !== settingsSignature ||
@@ -217,6 +233,7 @@
       checkpointText = checkpoint.serializeCheckpoint(plan.checkpointPlan, sourceFingerprint, 0);
       record = { key: checkpointKey, sourceFingerprint, settingsSignature, planSignature, runnerVersion, modelVersion, runtimeVersion, checkpointText };
       await store.put(record);
+      throwIfAborted(signal);
     }
     let validated = checkpoint.validateCheckpoint(checkpointText, plan.checkpointPlan, sourceFingerprint);
     const completedCount = validated.nextChunkIndex;
@@ -230,6 +247,7 @@
     const detectionsSummary = { person: 0, sportsBall: 0 };
     for (let index = 0; index < completedCount; index++) {
       const saved = await store.get(storagePrefix + index);
+      throwIfAborted(signal);
       if (!saved || saved.chunkIndex !== index || saved.sourceFingerprint !== sourceFingerprint ||
           saved.settingsSignature !== settingsSignature || saved.planSignature !== planSignature ||
           !Array.isArray(saved.observations)) {
@@ -278,7 +296,7 @@
       throwIfAborted(signal);
       while (isPaused()) {
         onProgress({ status: 'paused', completedSamples, totalSamples: plan.totalFrames, completedChunks: chunkIndex, totalChunks: plan.chunkCount });
-        await waitWhilePaused();
+        await waitWithAbort(waitWhilePaused(), signal);
         throwIfAborted(signal);
       }
       const chunk = planner.getChunk(plan, chunkIndex);
@@ -287,7 +305,7 @@
         throwIfAborted(signal);
         while (isPaused()) {
           onProgress({ status: 'paused', completedSamples, totalSamples: plan.totalFrames, completedChunks: chunkIndex, totalChunks: plan.chunkCount });
-          await waitWhilePaused();
+          await waitWithAbort(waitWhilePaused(), signal);
           throwIfAborted(signal);
         }
         const timing = await seekVideo(video, sample.timestampSeconds, { signal, timeoutMs });
@@ -308,8 +326,9 @@
             requestedTimestampUs: sample.timestampUs,
             decodedTimestampUs,
             timestampSource: timing.timestampSource,
-            coordinateSpace: 'source-video-pixels'
+            coordinateSpace: 'source-video-pixels', signal
           }), frame.width, frame.height);
+          throwIfAborted(signal);
           detections = inference.detections;
           sampleStatus = 'inferred';
           inferredSamples++;
@@ -351,9 +370,11 @@
       if (serializedBytes > MAX_CHUNK_RECORD_BYTES) throw new RangeError('Chunk output exceeds the local storage size bound');
       chunkRecord.integrityDigest = await sha256Text(stable(chunkRecord), cryptoProvider);
       await store.put(chunkRecord);
+      throwIfAborted(signal);
       checkpointText = checkpoint.serializeCheckpoint(plan.checkpointPlan, sourceFingerprint, chunkIndex + 1);
       record = { ...record, checkpointText, updatedAt: new Date().toISOString() };
       await store.put(record);
+      throwIfAborted(signal);
     }
 
     const complete = completedSamples === plan.totalFrames && validated.chunkCount === plan.chunkCount;
@@ -362,6 +383,7 @@
       for (let chunkIndex = 0; chunkIndex < plan.chunkCount; chunkIndex++) {
         throwIfAborted(signal);
         const saved = await store.get(storagePrefix + chunkIndex);
+        throwIfAborted(signal);
         for (let offset = 0; offset < saved.observations.length; offset++) {
           const observation = saved.observations[offset];
           if (observation.duplicateDecodedFrame || observation.sampleStatus !== 'inferred') continue;
