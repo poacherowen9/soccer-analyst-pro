@@ -20,11 +20,13 @@
     return Math.max(0.005, Math.hypot(box.xmax - box.xmin, box.ymax - box.ymin));
   }
   function assignment(costs, unmatchedCost) {
-    const rows = costs.length, cols = Math.max(0, ...costs.map(row => row.length)), n = Math.max(rows, cols);
+    const rows = costs.length, cols = Math.max(0, ...costs.map(row => row.length)), n = rows + cols;
     if (!n) return [];
-    const matrix = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) =>
-      i < rows && j < cols ? (Number.isFinite(costs[i]?.[j]) ? costs[i][j] : 1e6) :
-        (i < rows ? unmatchedCost : 0)));
+    const matrix = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => {
+      if (i < rows && j < cols) return Number.isFinite(costs[i]?.[j]) ? costs[i][j] : 1e6;
+      if (i < rows && j >= cols) return unmatchedCost;
+      return 0;
+    }));
     const u = Array(n + 1).fill(0), v = Array(n + 1).fill(0), p = Array(n + 1).fill(0), way = Array(n + 1).fill(0);
     for (let i = 1; i <= n; i++) {
       p[0] = i;
@@ -138,36 +140,45 @@
             (scaleRatio - 1) / Math.max(0.01, settings.maxScaleRatio - 1) * 0.2 : 1e6 };
       }));
       const costs = geometry.map(row => row.map(item => item.plausible ? item.cost : 1e6));
-      assignment(costs, settings.unmatchedCost).forEach((column, row) => {
+      const assignedColumns = assignment(costs, settings.unmatchedCost);
+      const ambiguousTrackIds = new Set(), ambiguousDetectionIndices = new Set();
+      assignedColumns.forEach((column, row) => {
         if (column < 0) return;
-        const pair = geometry[row][column];
-        const track = active[row], item = candidates[column];
-        if (usedTracks.has(track.id) || usedDetections.has(item.index)) return;
+        const chosen = costs[row][column];
         const competingDetectionCost = Math.min(Infinity, ...costs[row].filter((_, index) => index !== column));
         const competingTrackCost = Math.min(Infinity, ...costs.map((values, index) => index === row ? Infinity : values[column]));
-        const ambiguousPair = [competingDetectionCost, competingTrackCost].some(competing =>
-          Number.isFinite(competing) && competing < settings.unmatchedCost &&
-          Math.abs(competing - costs[row][column]) <= settings.ambiguityMargin);
-        if (ambiguousPair) {
-          const markAmbiguous = candidate => {
-            candidate.raw.associationStatus = 'ambiguous_unassigned';
-            candidate.raw.competingDetectionCost = Number.isFinite(competingDetectionCost) ? Number(competingDetectionCost.toFixed(4)) : null;
-            candidate.raw.competingTrackCost = Number.isFinite(competingTrackCost) ? Number(competingTrackCost.toFixed(4)) : null;
-            usedDetections.add(candidate.index);
-            ambiguous.add(candidate.index);
-          };
-          markAmbiguous(item);
-          candidates.forEach((candidate, candidateIndex) => {
-            if (candidateIndex !== column && costs[row][candidateIndex] < settings.unmatchedCost &&
-                Math.abs(costs[row][candidateIndex] - costs[row][column]) <= settings.ambiguityMargin) markAmbiguous(candidate);
-          });
-          active.forEach((otherTrack, trackIndex) => {
-            if (trackIndex !== row && costs[trackIndex][column] < settings.unmatchedCost &&
-                Math.abs(costs[trackIndex][column] - costs[row][column]) <= settings.ambiguityMargin) usedTracks.add(otherTrack.id);
-          });
-          usedTracks.add(track.id);
-          return;
-        }
+        const near = competing => Number.isFinite(competing) && competing < settings.unmatchedCost &&
+          Math.abs(competing - chosen) <= settings.ambiguityMargin;
+        if (!near(competingDetectionCost) && !near(competingTrackCost)) return;
+        ambiguousDetectionIndices.add(candidates[column].index);
+        ambiguousTrackIds.add(active[row].id);
+        candidates.forEach((candidate, candidateIndex) => {
+          if (candidateIndex !== column && costs[row][candidateIndex] < settings.unmatchedCost &&
+              Math.abs(costs[row][candidateIndex] - chosen) <= settings.ambiguityMargin) {
+            ambiguousDetectionIndices.add(candidate.index);
+          }
+        });
+        active.forEach((track, trackIndex) => {
+          if (trackIndex !== row && costs[trackIndex][column] < settings.unmatchedCost &&
+              Math.abs(costs[trackIndex][column] - chosen) <= settings.ambiguityMargin) {
+            ambiguousTrackIds.add(track.id);
+          }
+        });
+      });
+      for (const item of candidates) {
+        if (!ambiguousDetectionIndices.has(item.index)) continue;
+        delete item.raw.trackletId;
+        item.raw.associationStatus = 'ambiguous_unassigned';
+        usedDetections.add(item.index);
+        ambiguous.add(item.index);
+      }
+      ambiguousTrackIds.forEach(id => usedTracks.add(id));
+
+      assignedColumns.forEach((column, row) => {
+        if (column < 0) return;
+        const track = active[row], item = candidates[column];
+        if (ambiguousTrackIds.has(track.id) || usedTracks.has(track.id) || usedDetections.has(item.index)) return;
+        const pair = geometry[row][column];
         const previous = center(track.lastBox), next = center(item.raw.box);
         const dt = Math.max(0.001, timestamp - track.lastTimestampSeconds);
         const measured = { x: (next.x - previous.x - cameraShift.dx) / dt, y: (next.y - previous.y - cameraShift.dy) / dt };
