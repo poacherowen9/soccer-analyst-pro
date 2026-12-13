@@ -184,6 +184,69 @@ const { chromium } = require('playwright');
     assert.equal(associationCases.plausible, true, 'nearby similarly scaled detections should pass geometric gating');
     assert.equal(associationCases.impossible, false, 'large unexplained movement must fail geometric gating');
     assert.equal(associationCases.scaleMismatch, false, 'extreme box-size changes must fail geometric gating');
+
+    const trackingQuality = await page.evaluate(() => {
+      const summarize = window.splTrackletQualitySummary;
+      const flagsFor = window.splTrackletReviewFlags;
+      if (typeof summarize !== 'function' || typeof flagsFor !== 'function') {
+        throw new Error('Tracklet quality audit helpers are not exposed for deterministic tests');
+      }
+      window.splDetectionTracks = [];
+      window.splTrackletAssignments = {};
+      window.splTrackletTeams = {};
+      window.splTrackletRoles = {};
+      window.splTrackletCustomLabels = {};
+      window.splTrackletTeamSources = {};
+      const observation = (frameIndex, timestampSeconds, associationCost = null) => ({
+        frameIndex, timestampSeconds, confidence: 0.8, role: 'player',
+        associationCost, relativeCenterDistance: 0.2, boxScaleRatio: 1.1,
+        associationAmbiguous: false
+      });
+      const fragmented = summarize({
+        id: 'QUALITY-1', role: 'player',
+        observations: [
+          observation(0, 0),
+          observation(1, 4, 0.1),
+          observation(3, 9, 0.2)
+        ]
+      });
+      const fragmentedFlags = flagsFor(fragmented);
+      const single = summarize({
+        id: 'QUALITY-2', role: 'player',
+        observations: [observation(0, 12)]
+      });
+      return {
+        fragmented: {
+          observationCount: fragmented.observationCount,
+          longGapCount: fragmented.longGapCount,
+          continuitySegments: fragmented.continuitySegments,
+          continuityCoverage: fragmented.continuityCoverage,
+          sampledFrameCoverage: fragmented.sampledFrameCoverage,
+          associationEvidenceCount: fragmented.associationEvidenceCount,
+          evidenceGrade: fragmented.evidenceGrade,
+          flags: fragmentedFlags
+        },
+        single: {
+          observationCount: single.observationCount,
+          continuityCoverage: single.continuityCoverage,
+          evidenceGrade: single.evidenceGrade,
+          flags: flagsFor(single)
+        }
+      };
+    });
+    assert.equal(trackingQuality.fragmented.observationCount, 3);
+    assert.equal(trackingQuality.fragmented.longGapCount, 1, 'gaps strictly greater than four seconds should be flagged');
+    assert.equal(trackingQuality.fragmented.continuitySegments, 2);
+    assert.equal(trackingQuality.fragmented.continuityCoverage, 0.4444);
+    assert.equal(trackingQuality.fragmented.sampledFrameCoverage, 0.75);
+    assert.equal(trackingQuality.fragmented.associationEvidenceCount, 2);
+    assert.equal(trackingQuality.fragmented.evidenceGrade, 'review recommended');
+    assert.ok(trackingQuality.fragmented.flags.includes('long observation gap'));
+    assert.ok(trackingQuality.fragmented.flags.includes('low observed continuity (44% of span within 4-second links)'));
+    assert.equal(trackingQuality.single.observationCount, 1);
+    assert.equal(trackingQuality.single.continuityCoverage, null, 'single observations must not be assigned fabricated continuity coverage');
+    assert.equal(trackingQuality.single.evidenceGrade, 'limited evidence');
+    assert.ok(trackingQuality.single.flags.includes('limited match evidence'));
     await page.evaluate(() => {
       const camera = window.SoccerVideoCameraMotion;
       camera.estimateShift = () => ({ format: camera.FORMAT, version: camera.VERSION, attempted: true, accepted: true, dx: 0.01, dy: 0, confidence: 0.95, cost: 0.1, reason: 'synthetic-test-shift' });
