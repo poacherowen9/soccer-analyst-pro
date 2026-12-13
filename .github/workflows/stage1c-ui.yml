@@ -24,12 +24,16 @@ jobs:
           python3 -c "import re; s=open('index.html', encoding='utf-8').read(); m=re.search(r'<script>(.*?)</script>', s, re.S); assert m, 'No app script'; open('/tmp/spl-index.js','w',encoding='utf-8').write(m.group(1))"
           node --check /tmp/spl-index.js
           node --check video-runner-ui.js
+          node --check video-appearance.js
+          node --check tests/video-appearance.test.cjs
+          node tests/video-appearance.test.cjs
           node --check video-detection-validation.js
           node --check tests/video-detection-validation.test.cjs
           node tests/video-detection-validation.test.cjs
           node --check video-analysis-runner.js
           node --check video-sample-planner.js
           node --check video-anonymous-tracklets.js
+          node --check tests/video-anonymous-tracklets.test.cjs
           node --check video-anonymous-ball-tracklets.js
           node --check video-camera-motion.js
           node --check tests/full-match-runner-ui-browser.cjs
