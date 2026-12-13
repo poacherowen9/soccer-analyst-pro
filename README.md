@@ -90,7 +90,7 @@ python scripts/export_idsse_tracking_csv.py \\
   --out data/idsse-J03WMX-tracking.csv
 ```
 
-The CSV can be imported using the existing tracking-data importer. A matching `.metadata.json` sidecar records source, licence, match, teams, sampling rate and export counts. Use `--start-seconds` and `--end-seconds` to export a smaller window. The upstream dataset is 25 Hz; the exporter defaults to 5 Hz to keep browser imports manageable. See `docs/SOCCERTRACK-BENCHMARK.md` for the scope and provenance notes.
+The CSV can be imported using the existing tracking-data importer. A matching `.metadata.json` sidecar records source, licence, match, teams, sampling rate and export counts. The exporter deliberately leaves `possession_team` blank: Kloppy's current Sportec deserializer maps every raw possession value other than `1` to away, which can mislabel unknown values. The website may add separately marked nearest-player proximity estimates when the ball and both teams are present. Use `--start-seconds` and `--end-seconds` to export a smaller window. The upstream dataset is 25 Hz; the exporter defaults to 5 Hz to keep browser imports manageable. See `docs/SOCCERTRACK-BENCHMARK.md` for the scope and provenance notes.
 
 
 ### Training session planner
