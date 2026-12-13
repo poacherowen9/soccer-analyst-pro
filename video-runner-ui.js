@@ -845,7 +845,36 @@
     controller.abort();
     resumePausedWork();
   });
-  fileInput.addEventListener('change', refreshAvailability);
+  function handleVideoSourceChange() {
+    if (active) return;
+    lastResult = null;
+    lastPlan = null;
+    lastVideoObjectUrl = null;
+    lastAssignmentKey = null;
+    formationPrepared = false;
+    invalidateFormationAnalysis();
+    window.splSampledFrames = [];
+    window.splDetectionCameraShifts = [];
+    window.splDetectionTracks = [];
+    window.splTrackletTeams = {};
+    window.splTrackletRoles = {};
+    window.splTrackletCustomLabels = {};
+    window.splTrackletAssignments = {};
+    window.splTrackletTeamSources = {};
+    window.splBallTracklets = [];
+    window.splBallPassCandidates = [];
+    window.splPitchCalibration = null;
+    window.splPitchCalibrationPoints = [];
+    window.splDetectionComplete = false;
+    results.replaceChildren();
+    formationAssignments.replaceChildren();
+    prepareFormationButton.disabled = true;
+    analyzeFormationButton.disabled = true;
+    setFormationStatus('New local video selected. Previous match review state was cleared; existing local checkpoints remain stored under their original source.');
+    refreshAvailability();
+  }
+
+  fileInput.addEventListener('change', handleVideoSourceChange);
   video.addEventListener('loadedmetadata', refreshAvailability);
   video.addEventListener('loadeddata', refreshAvailability);
   refreshAvailability();
