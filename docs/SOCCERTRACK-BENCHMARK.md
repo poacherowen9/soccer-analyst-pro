@@ -103,6 +103,13 @@ The output reports, for each reference player ID, total annotated observations, 
 Use this as a diagnostic, not as proof of a real player's identity. The reference IDs are ground-truth annotation labels; they are never supplied to the detector or tracker. Results are only comparable when the reference and prediction exports have identical ordered timestamps and use the same frames. The tool requires the version 1 Soccer Performance Lab frame-detection export.
 
 
+
+## Browser track-assignment safeguard
+
+The browser tracklet matcher uses a global one-to-one assignment with explicit dummy rows and columns for unmatched detections and tracks. This matters when players overlap or several detections are plausible: the solver must be able to leave a track unmatched rather than force a weak match that steals a better detection from another track. A browser smoke regression test covers a case where the optimal decision is one strong match plus one unmatched track.
+
+This is a correctness safeguard, not a measured accuracy gain. Its effect on identity switches and fragmentation must still be measured on held-out annotated match footage.
+
 ## Experimental motion-predictive tracker
 
 The local baseline can now run either the original greedy one-frame association or an opt-in motion-predictive global-assignment tracker:
