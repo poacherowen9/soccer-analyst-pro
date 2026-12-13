@@ -12,7 +12,7 @@ The physical-data CSV importer accepts roster-matched player/athlete names and c
 
 - A public Kaggle v6 TeamTrack pilot notebook is available for one 30-second soccer-side test sequence: [open in Google Colab](https://colab.research.google.com/github/poacherowen9/soccer-analyst-pro/blob/agent/soccertrack-colab-integration/notebooks/teamtrack_kaggle_v6_soccer_side_test_colab.ipynb). It downloads only the selected test sequence, without Kaggle credentials, and compares local greedy, motion, and ByteTrack association using the saved local detector checkpoint.
 - `scripts/validate_mot_sequence.py` checks video decoding, FPS, dimensions, frame count, MOT row consistency, identity uniqueness and frame ranges before scoring.
-- The TeamTrack notebook is a one-sequence pilot, not a match-level generalisation benchmark. The author has not yet clarified licence scope and parent-match split grouping; do not redistribute source media or use it for training. No real-footage accuracy score is claimed until the notebook is successfully run and its provenance is reviewed.
+- The TeamTrack notebook is a one-sequence pilot, not a match-level generalisation benchmark. The author has not yet clarified licence scope and parent-match split grouping; do not redistribute source media or use it for training. No real-footage accuracy score is claimed until the notebook is successfully run, dataset provenance is reviewed, and the checkpoint is confirmed not to have been trained or tuned on the test sequence or an overlapping parent match.
 
 ## Main workflows
 
