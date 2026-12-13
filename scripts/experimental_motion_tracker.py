@@ -25,6 +25,36 @@ def center(box):
     return ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
 
 
+def assign_eligible_matches(weights, min_match_score):
+    """Assign only edges that already meet the acceptance threshold.
+
+    Thresholding before global optimization prevents several individually
+    unacceptable low-score edges from collectively displacing one valid edge.
+    Zero-weight edges always mean unmatched, including when the configured
+    minimum score is zero.
+    """
+    if isinstance(min_match_score, bool) or not isinstance(min_match_score, (int, float)):
+        raise ValueError("min_match_score must be a finite number")
+    if not math.isfinite(min_match_score) or not 0 <= min_match_score <= 1:
+        raise ValueError("min_match_score must be between 0 and 1")
+    eligible = []
+    for row in weights:
+        if not isinstance(row, (list, tuple)):
+            raise ValueError("weights must be a rectangular matrix")
+        converted = []
+        for score in row:
+            if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score):
+                raise ValueError("association scores must be finite numbers")
+            if not 0 <= score <= 1:
+                raise ValueError("association scores must be between 0 and 1")
+            converted.append(float(score) if score > 0 and score >= min_match_score else 0.0)
+        eligible.append(converted)
+    assignments = maximum_weight_assignment(eligible)
+    return [(detection_index, track_index)
+            for detection_index, track_index in assignments
+            if eligible[detection_index][track_index] > 0]
+
+
 class MotionTracker:
     """Global one-to-one association with constant-velocity box prediction."""
 
@@ -93,10 +123,7 @@ class MotionTracker:
             weights.append(row)
 
         matched_detections, matched_tracks = set(), set()
-        for detection_index, track_index in maximum_weight_assignment(weights):
-            score = weights[detection_index][track_index]
-            if score < self.min_match_score:
-                continue
+        for detection_index, track_index in assign_eligible_matches(weights, self.min_match_score):
             track_id = track_ids[track_index]
             detection = detections[detection_index]
             track = self.tracks[track_id]
