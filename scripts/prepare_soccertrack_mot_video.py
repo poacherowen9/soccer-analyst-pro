@@ -17,8 +17,6 @@ from pathlib import Path
 def load_padding_info(path):
     with Path(path).open(newline="", encoding="utf-8-sig") as source:
         rows = list(csv.DictReader(source))
-    if len(rows) != 2:
-        raise ValueError("padding_info.csv must contain exactly two half rows")
     required = {"Event Period", "Padding", "Start Match Time", "End Match Time"}
     for row in rows:
         missing = required.difference(row)
@@ -27,6 +25,8 @@ def load_padding_info(path):
     first = [row for row in rows if row["Event Period"].strip().upper() == "FIRST_HALF"]
     if len(first) != 1:
         raise ValueError("padding_info.csv must contain exactly one FIRST_HALF row")
+    if len(rows) != 2:
+        raise ValueError("padding_info.csv must contain exactly two half rows")
     return first[0]
 
 
