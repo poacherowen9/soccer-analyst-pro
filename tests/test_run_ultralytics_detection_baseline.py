@@ -61,7 +61,7 @@ class UltralyticsAdapterTests(unittest.TestCase):
             [0, 1], [0.1, 0.9],
         ))
         people, other = yolo_result_detections(
-            result, ["player", "referee"], 100, 100, 0.25,
+            result, ["player", "grass"], 100, 100, 0.25,
         )
         self.assertEqual(people, [])
         self.assertEqual(other, [])
