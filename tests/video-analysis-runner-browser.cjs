@@ -68,7 +68,59 @@ const { chromium } = require('playwright');
     assert.equal(result.firstCalls, 2);
     assert.equal(result.totalCalls, 2, 'IndexedDB resume must not rerun completed inference');
     assert.equal(result.identityStatus, 'not_established');
-    console.log('Browser IndexedDB/local Blob runner test passed.');
+
+    const resumeFile = new Blob([new Uint8Array(96 * 1024).fill(17)], { type: 'video/mp4' });
+    const resumeUrl = URL.createObjectURL(resumeFile);
+    const resumeVideo = new FakeVideo(4, resumeUrl);
+    const resumePlan = SoccerVideoSamplePlanner.createPlan({ durationSeconds: 4, targetFps: 1, chunkSeconds: 2 });
+    assert.equal(resumePlan.chunkCount, 2, 'resume scenario should contain two independently checkpointed chunks');
+    let resumeCalls = 0;
+    let pauseAfterFirstChunk = false;
+    const interruptedController = new AbortController();
+    const resumeOptions = {
+      video: resumeVideo, file: resumeFile, plan: resumePlan, store,
+      signal: interruptedController.signal,
+      modelVersion: 'browser-test-model@resume-1',
+      runtimeVersion: 'browser-test-runtime@resume-1',
+      inferenceSettings: { scoreThreshold: 0.5 },
+      captureFrame: async () => ({ width: 640, height: 360, canvas: null }),
+      inferFrame: async () => {
+        resumeCalls++;
+        return { detections: [{
+          label: 'person', score: 0.9,
+          box: { xmin: 12, ymin: 12, xmax: 42, ymax: 102 }
+        }] };
+      },
+      isPaused: () => pauseAfterFirstChunk,
+      waitWhilePaused: () => new Promise(() => {}),
+      onProgress: progress => {
+        if (progress.status === 'running' && progress.completedSamples === 2) pauseAfterFirstChunk = true;
+        if (progress.status === 'paused' && progress.completedSamples === 2) interruptedController.abort();
+      }
+    };
+    let interrupted = false;
+    try {
+      await SoccerVideoAnalysisRunner.runVideoAnalysis(resumeOptions);
+    } catch (error) {
+      interrupted = error?.name === 'AbortError';
+    }
+    assert.equal(interrupted, true, 'the first run should stop after its first completed chunk is checkpointed');
+    assert.equal(resumeCalls, 2, 'only the first chunk should be inferred before interruption');
+    const resumedProgress = [];
+    const resumed = await SoccerVideoAnalysisRunner.runVideoAnalysis({
+      ...resumeOptions,
+      signal: new AbortController().signal,
+      isPaused: () => false,
+      waitWhilePaused: async () => {},
+      onProgress: progress => resumedProgress.push(progress)
+    });
+    assert.equal(resumed.status, 'complete');
+    assert.equal(resumed.processedSamples, 4);
+    assert.equal(resumeCalls, 4, 'resuming must infer only the remaining chunk, not repeat completed inference');
+    assert.equal(resumedProgress[0]?.completedSamples, 2,
+      'resume progress should begin at the saved two-sample checkpoint');
+    URL.revokeObjectURL(resumeUrl);
+    console.log('Browser IndexedDB/local Blob runner test passed, including interrupted checkpoint resume without repeated inference.');
   } finally {
     await browser.close();
   }
