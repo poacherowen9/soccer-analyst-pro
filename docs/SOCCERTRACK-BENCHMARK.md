@@ -1,40 +1,18 @@
 # SoccerTrack v2 benchmark setup
 
-This is the first real-video benchmark target for Soccer Performance Lab's player detector and tracker. It uses the official SoccerTrack v2 videos and MOTChallenge annotations, rather than synthetic detections.
+This document describes the prepared evaluation pipeline. **A real-video MOT benchmark has not yet been completed.** Do not interpret synthetic tests, pitch-space GSR imports, or successful CI as measured detector/tracker accuracy.
 
-## Access and license
+## Access, licence and current blocker
 
-- Dataset: https://huggingface.co/datasets/atomscott/soccertrack-v2
-- Dataset documentation and file layout: https://atomscott.github.io/SoccerTrack-v2/
-- Dataset license: CC BY 4.0. Attribute Atom Scott et al., link the license, and note modifications.
-- The Hugging Face dataset is gated. Sign in, review and accept the dataset conditions, then authenticate with your own Hugging Face account. Do not put an access token in this repository, a manifest, or a commit.
-- The full release is about 145 GB. The MOT subset includes paired four-minute clips, so start with one MOT match instead of downloading all full-match footage.
+- Dataset and official documentation: https://atomscott.github.io/SoccerTrack-v2/
+- Canonical dataset card: https://huggingface.co/datasets/atomscott/soccertrack-v2
+- The publisher identifies the videos and annotations as CC BY 4.0. Preserve attribution and note modifications when reusing them.
+- The canonical Hugging Face file browser is access-gated and asks a signed-in user to agree to share account information. This project does not ask the user to accept that gate, provide credentials, or share a token.
+- The public Google Drive mirror was tested from the user's Colab run on 2026-12-13. It returned the raw calibration files for match 128057 but did not contain the required `mot/` annotations. The notebook correctly stops rather than substituting GSR image boxes or training labels for held-out MOT ground truth.
+- A secondary public SoccerTrack Challenge folder is inventoried only. The published challenge rules identify its bounding-box files as training-set data, so they are not treated as held-out 128057 ground truth.
+- Therefore the current benchmark status is **blocked on a publicly accessible, correctly paired video and MOT annotation set**. The code is prepared, but no visual MOT score is claimed.
 
-## Get one annotated training match
-
-Install the Hugging Face CLI and authenticate after access has been granted:
-
-```bash
-python -m pip install -U huggingface_hub
-hf auth login
-```
-
-Clone the official SoccerTrack v2 repository, then use its maintained download helper to fetch one training match. M1 (117092) is in the training split:
-
-```bash
-git clone https://github.com/AtomScott/SoccerTrack-v2.git
-cd SoccerTrack-v2
-./scripts/download.sh --dest ./data --match 117092
-```
-
-The upstream helper checks authentication and filters by match ID. The MOT subset contains a ground-truth `gt.txt`, a `seqinfo.ini`, and its paired short video clip. Locate the downloaded files rather than assuming a filename:
-
-```bash
-find data/mot/117092 -type f
-find data -iname '*117092*.mp4'
-```
-
-Use the MOT sequence's own paired four-minute clip, not the separate full-half video. The challenge's test matches M7 and M9 (128057 and 132831) are held out. Do not use them to tune tracker parameters.
+The remaining sections are reproducible pipeline instructions for a future copy of a sequence whose access and licence have already been independently confirmed. They are not a request to enter an access gate or download restricted material.
 
 ## Make a short, aligned clip
 
