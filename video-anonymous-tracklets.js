@@ -365,7 +365,7 @@
       performanceRatingAvailable: false
     }));
   }
-  const api = { FORMAT, VERSION, MAX_TRACKLETS, createState, restoreState, updateState, finalize, intersectionOverUnion: iou };
+  const api = { FORMAT, VERSION, MAX_TRACKLETS, MAX_ASSIGNMENT_TRACKS, createState, restoreState, updateState, finalize, intersectionOverUnion: iou };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SoccerVideoAnonymousTracklets = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
