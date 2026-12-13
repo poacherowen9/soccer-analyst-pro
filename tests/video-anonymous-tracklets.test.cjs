@@ -112,4 +112,17 @@ assert.throws(() => tracker.updateState(state, { timestampSeconds: 4, detections
 assert.throws(() => tracker.restoreState({ ...state, nextId: 0 }), /Invalid anonymous/);
 assert.throws(() => tracker.updateState(tracker.createState(), { timestampSeconds: 0, detections: [] }, { maxGapSeconds: -1 }), /maxGapSeconds/);
 
+let cameraState = tracker.updateState(tracker.createState(), {
+  timestampSeconds: 0,
+  detections: [{ label: 'person', score: 0.9, box: box(0.1) }]
+}).state;
+const cameraMatched = tracker.updateState(cameraState, {
+  timestampSeconds: 1,
+  cameraShift: { accepted: true, dx: 0.05, dy: 0 },
+  detections: [{ label: 'person', score: 0.9, box: box(0.15) }]
+});
+assert.equal(cameraMatched.detections[0].trackletId, 'T1');
+assert.ok(Math.abs(cameraMatched.state.active[0].velocity.x) < 1e-9,
+  'accepted camera translation must be removed from person motion velocity');
+
 console.log('Anonymous tracklet tests passed.');
