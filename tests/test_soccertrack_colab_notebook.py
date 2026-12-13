@@ -31,6 +31,8 @@ class SoccerTrackColabNotebookTests(unittest.TestCase):
         self.assertIn("and MATCH_ID in p", self.code)
         self.assertIn("if not video_candidates:", self.code)
         self.assertIn("Stopping rather than using an unpaired panorama video.", self.code)
+        self.assertIn("Annotation/video mismatch", self.code)
+        self.assertIn("Alignment check:", self.code)
 
     def test_notebook_does_not_upload_dataset_assets_to_repository(self):
         self.assertIn("nothing was uploaded to GitHub", self.code)
