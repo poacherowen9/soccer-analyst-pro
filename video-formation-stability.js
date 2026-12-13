@@ -41,7 +41,8 @@
         start: run[0].timestamp,
         end: run[run.length - 1].timestamp,
         durationSeconds: run[run.length - 1].timestamp - run[0].timestamp,
-        maxSampleGapSeconds: gaps.length ? Math.max(...gaps) : 0
+        maxSampleGapSeconds: gaps.length ? Math.max(...gaps) : 0,
+        frameIndices: run.map(item => item.frameIndex).filter(Number.isInteger)
       };
     });
     const sustained = details.filter(run => run.durationSeconds >= 30);
