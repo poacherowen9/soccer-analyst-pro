@@ -1,9 +1,9 @@
 name: Stage 1C full-match runner UI tests
 on:
   push:
-    branches: [work/stage1d-formation-bridge]
+    branches: [work/stage1d-formation-bridge, work/stage1e-possession-evidence]
   pull_request:
-    branches: [work/stage1c-local-runner-port, work/stage1c-ui-integration]
+    branches: [work/stage1c-local-runner-port, work/stage1c-ui-integration, work/stage1d-formation-bridge]
 concurrency:
   group: stage1c-ui-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
