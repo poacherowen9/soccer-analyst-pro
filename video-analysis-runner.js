@@ -73,7 +73,7 @@
     }
     return hex(await cryptoProvider.subtle.digest('SHA-256', new TextEncoder().encode(value)));
   }
-  function waitEvent(target, success, timeoutMs, signal) {
+  function waitEvent(target, success, timeoutMs, signal, trigger) {
     return new Promise((resolve, reject) => {
       let timer;
       const cleanup = () => {
@@ -89,6 +89,7 @@
       target.addEventListener('error', onError, { once: true });
       if (signal) signal.addEventListener('abort', onAbort, { once: true });
       timer = setTimeout(() => { cleanup(); reject(new Error('Timed out waiting for video seek')); }, timeoutMs);
+      try { trigger(); } catch (error) { cleanup(); reject(error); }
     });
   }
   async function seekVideo(video, timestampSeconds, options = {}) {
@@ -154,9 +155,7 @@
       throwIfAborted(signal);
       return { requestedTime: timestampSeconds, actualTime, timestampSource: 'request-video-frame-callback' };
     }
-    const wait = waitEvent(video, 'seeked', timeoutMs, signal);
-    video.currentTime = target;
-    await wait;
+    await waitEvent(video, 'seeked', timeoutMs, signal, () => { video.currentTime = target; });
     throwIfAborted(signal);
     if (video.error) throw new Error('Video decoder reported an error');
     const actualTime = Number(video.currentTime);
@@ -318,9 +317,14 @@
         const sample = expected.samples[offset];
         if (!observation || observation.sampleIndex !== sample.sampleIndex ||
             observation.requestedTimestampUs !== sample.timestampUs ||
-            !Number.isSafeInteger(observation.decodedTimestampUs) ||
+            !Number.isSafeInteger(observation.decodedTimestampUs) || observation.decodedTimestampUs < 0 ||
             typeof observation.timestampSource !== 'string' ||
             !Number.isSafeInteger(observation.timestampDriftUs) ||
+            observation.timestampDriftUs !== observation.decodedTimestampUs - observation.requestedTimestampUs ||
+            (observation.duplicateDecodedFrame && observation.sampleStatus !== 'duplicate_decoded_frame') ||
+            (!observation.duplicateDecodedFrame && observation.sampleStatus === 'duplicate_decoded_frame') ||
+            (observation.sampleStatus === 'inferred' && Math.abs(observation.timestampDriftUs) > timestampToleranceUs) ||
+            (observation.sampleStatus === 'timestamp_out_of_tolerance' && Math.abs(observation.timestampDriftUs) <= timestampToleranceUs) ||
             !['inferred', 'timestamp_out_of_tolerance', 'duplicate_decoded_frame'].includes(observation.sampleStatus) ||
             typeof observation.duplicateDecodedFrame !== 'boolean' || !Array.isArray(observation.detections)) {
           throw new Error('Stored chunk contains invalid sample provenance');
