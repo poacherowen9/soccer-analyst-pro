@@ -182,11 +182,16 @@
       '</td><td>' + escapeReportText(shape.consistentRuns ?? 0) + ' / ' + escapeReportText(shape.sustainedRuns ?? 0) +
       '</td><td>' + (shape.longestSustained !== null && shape.longestSustained !== undefined && Number.isFinite(Number(shape.longestSustained)) ? Number(shape.longestSustained).toFixed(1) + 's' : 'Not available') +
       '</td></tr>').join('');
+    const formationTemporalCaution = Number(formation?.frameCount) < 5
+      ? '<p><strong>Temporal evidence caution:</strong> Only ' + escapeReportText(formation.frameCount ?? 0) +
+        ' sampled frames were reviewed. Temporal persistence is not established; even a high geometry confidence grade describes spatial fit, not tactical certainty.</p>'
+      : '';
     const formationSection = formation
       ? '<h2>Coach-assisted formation review</h2><p>Reviewed ' +
         escapeReportText(formation.frameCount ?? 0) + ' sampled frames and identified ' +
         escapeReportText(formationShapes.length) +
         ' team/phase shape pattern(s). These are sample-based geometric observations, not a definitive tactical verdict.</p>' +
+        formationTemporalCaution +
         '<p>Possession evidence: explicit labels ' + escapeReportText(formation.explicitFrames ?? 0) + ', repeated proximity-estimated phase samples ' + escapeReportText(formation.phaseEstimated ?? 0) + ', isolated estimates ' + escapeReportText(formation.singleEstimateFrames ?? 0) + ', contested samples ' + escapeReportText(formation.contestedFrames ?? 0) + ', and otherwise unconfirmed samples ' + escapeReportText(formation.unconfirmedFrames ?? 0) + '.</p>' +
         (formationRows ? '<div class="table-wrap"><table class="formation-table"><caption>Coach-reviewed sample-based formation evidence</caption><thead><tr><th scope="col">Team</th><th scope="col">Possession phase</th><th scope="col">Estimated shape</th><th scope="col">Shape samples / eligible</th><th scope="col">Sample share</th><th scope="col">Geometry confidence</th><th scope="col">Evidence grades</th><th scope="col">Consistent frames</th><th scope="col">Consistent / sustained runs</th><th scope="col">Longest sustained run</th></tr></thead><tbody>' + formationRows + '</tbody></table></div>' : '<p>No valid 11-player shape patterns were recorded.</p>')
       : '<h2>Formation review</h2><p>Not completed. Run the coach-assisted formation review and calibrate the pitch to add this section.</p>';
