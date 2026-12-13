@@ -453,23 +453,54 @@
         throwIfAborted(signal);
         const saved = await store.get(storagePrefix + chunkIndex);
         throwIfAborted(signal);
+        const { integrityDigest, ...savedBody } = saved;
+        const verifiedDigest = await sha256Text(stable(savedBody), cryptoProvider);
+        if (!integrityDigest || integrityDigest !== verifiedDigest) throw new Error('Stored chunk changed before tracklet replay');
         for (let offset = 0; offset < saved.observations.length; offset++) {
           const observation = saved.observations[offset];
-          if (observation.duplicateDecodedFrame || observation.sampleStatus !== 'inferred') continue;
-          const normalized = observation.detections.map(detection => ({
-            ...detection,
-            box: {
+          if (observation.duplicateDecodedFrame || observation.sampleStatus !== 'inferred') {
+            observation.detections = observation.detections.map(detection => ({
+              ...detection, trackletId: null, associationStatus: 'not_processed_timestamp'
+            }));
+            continue;
+          }
+          const normalized = [], sourceIndices = [];
+          observation.detections.forEach((detection, detectionIndex) => {
+            const box = {
               xmin: detection.box.xmin / observation.width,
               ymin: detection.box.ymin / observation.height,
               xmax: detection.box.xmax / observation.width,
               ymax: detection.box.ymax / observation.height
+            };
+            if (box.xmin < 0 || box.ymin < 0 || box.xmax > 1 || box.ymax > 1) {
+              observation.detections[detectionIndex] = {
+                ...detection, trackletId: null, associationStatus: 'invalid_for_tracking'
+              };
+              return;
             }
-          })).filter(detection => detection.box.xmin >= 0 && detection.box.ymin >= 0 && detection.box.xmax <= 1 && detection.box.ymax <= 1);
-          trackingState = tracking.updateState(trackingState, {
+            normalized.push({ label: detection.label, score: detection.score, box });
+            sourceIndices.push(detectionIndex);
+          });
+          const update = tracking.updateState(trackingState, {
             timestampSeconds: observation.decodedTimestampUs / 1000000,
             detections: normalized
-          }, trackingOptions).state;
+          }, trackingOptions);
+          trackingState = update.state;
+          sourceIndices.forEach((sourceIndex, index) => {
+            const assignment = update.detections[index];
+            observation.detections[sourceIndex] = {
+              ...observation.detections[sourceIndex],
+              trackletId: assignment.trackletId || null,
+              associationStatus: assignment.associationStatus || assignment.reviewReason || 'unassigned'
+            };
+          });
         }
+        const { integrityDigest: ignoredDigest, ...updatedBody } = saved;
+        const serializedBytes = new TextEncoder().encode(stable(updatedBody)).length;
+        if (serializedBytes > MAX_CHUNK_RECORD_BYTES) throw new RangeError('Tracked chunk output exceeds the local storage size bound');
+        saved.integrityDigest = await sha256Text(stable(updatedBody), cryptoProvider);
+        await store.put(saved);
+        throwIfAborted(signal);
       }
     }
     const tracks = complete ? tracking.finalize(trackingState) : [];
