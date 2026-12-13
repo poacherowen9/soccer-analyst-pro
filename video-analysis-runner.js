@@ -525,7 +525,8 @@
           const observation = saved.observations[offset];
           if (observation.duplicateDecodedFrame || observation.sampleStatus !== 'inferred') {
             observation.detections = observation.detections.map(detection => ({
-              ...detection, trackletId: null, associationStatus: 'not_processed_timestamp'
+              ...detection, trackletId: null, associationStatus: 'not_processed_timestamp',
+              ...(detection.label === 'sports ball' ? { ballTrackletId: null, ballAssociationStatus: 'not_processed_timestamp' } : {})
             }));
             continue;
           }
