@@ -126,6 +126,34 @@ assert.equal(cameraMatched.detections[0].trackletId, 'T1');
 assert.ok(Math.abs(cameraMatched.state.active[0].velocity.x) < 1e-9,
   'accepted camera translation must be removed from person motion velocity');
 
+
+let cameraGapState = tracker.updateState(tracker.createState(), {
+  timestampSeconds: 0,
+  detections: [{ label: 'person', score: 0.9, box: box(0.10, 0.30, 0.06, 0.20) }]
+}).state;
+cameraGapState = tracker.updateState(cameraGapState, {
+  timestampSeconds: 1,
+  cameraShift: { accepted: true, dx: 0.125, dy: 0 },
+  detections: []
+}).state;
+assert.deepEqual(cameraGapState.active[0].pendingCameraShift, { dx: 0.125, dy: 0, valid: true },
+  'accepted camera translation must accumulate while a track has no detection');
+const resumedCameraGapState = tracker.restoreState(JSON.parse(JSON.stringify(cameraGapState)));
+const cameraGapMatched = tracker.updateState(resumedCameraGapState, {
+  timestampSeconds: 2,
+  cameraShift: { accepted: true, dx: 0.125, dy: 0 },
+  detections: [{ label: 'person', score: 0.9, box: box(0.35, 0.30, 0.06, 0.20) }]
+});
+assert.equal(cameraGapMatched.detections[0].trackletId, 'T1',
+  'cumulative camera translation must preserve identity across a missed sample and checkpoint resume');
+assert.equal(cameraGapMatched.state.active[0].observations, 2);
+assert.deepEqual(cameraGapMatched.state.active[0].pendingCameraShift, { dx: 0, dy: 0, valid: true },
+  'a confirmed observation resets accumulated camera translation');
+const invalidPendingShift = JSON.parse(JSON.stringify(cameraGapState));
+invalidPendingShift.active[0].pendingCameraShift.dx = 1.1;
+assert.throws(() => tracker.restoreState(invalidPendingShift), /Invalid tracklet record/,
+  'restored pending camera translation must remain within its normalized bound');
+
 assert.deepEqual(tracker.minimumCostAssignment([[0, 0.49], [0.49, 1e6]], 0.5), [0, -1],
   'person assignment must prefer one costly match plus one unmatched track over two costly matches');
 
