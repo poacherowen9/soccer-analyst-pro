@@ -45,6 +45,27 @@ class SoccerTrackGsrCsvTests(unittest.TestCase):
         row = annotation_to_tracking_row(annotation, {1: "person"}, left_team="away")
         self.assertEqual(row["team"], "away")
 
+    def test_supports_legacy_flat_annotation_records(self):
+        annotation = {
+            "image_id": 0, "track_id": 2, "player_id": "legacy-2",
+            "role": "goalkeeper", "jersey_number": 1, "team_side": "right",
+            "bbox_pitch": {"x_bottom_middle": 0, "y_bottom_middle": 0},
+        }
+        row = annotation_to_tracking_row(annotation, {})
+        self.assertEqual(row["team"], "away")
+        self.assertEqual(row["role"], "goalkeeper")
+        self.assertEqual(row["jersey"], "1")
+
+    def test_excludes_exact_max_seconds_boundary(self):
+        annotation = {
+            "image_id": "3000751", "track_id": 2, "category_id": 1,
+            "attributes": {"role": "player", "team_side": "left"},
+            "bbox_pitch": {"x_bottom_middle": 0, "y_bottom_middle": 0},
+        }
+        self.assertIsNone(annotation_to_tracking_row(
+            annotation, {1: "person"}, max_seconds=30.0
+        ))
+
     def test_exports_ball_as_special_tracking_row(self):
         annotation = {
             "image_id": "3000001", "category_id": 3,
