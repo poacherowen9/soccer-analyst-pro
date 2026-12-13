@@ -1,7 +1,9 @@
 name: Stage 1C full-match runner UI tests
 on:
+  push:
+    branches: [work/stage1d-formation-bridge]
   pull_request:
-    branches: [work/stage1c-local-runner-port]
+    branches: [work/stage1c-local-runner-port, work/stage1c-ui-integration]
 concurrency:
   group: stage1c-ui-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
@@ -27,6 +29,7 @@ jobs:
           node --check video-anonymous-ball-tracklets.js
           node --check video-camera-motion.js
           node --check tests/full-match-runner-ui-browser.cjs
+          node --check tests/full-match-formation-bridge-browser.cjs
           node tests/video-sample-planner.test.cjs
           node tests/video-anonymous-tracklets.test.cjs
           node tests/video-anonymous-ball-tracklets.test.cjs
@@ -45,3 +48,4 @@ jobs:
           NODE_PATH=/tmp/spl-test-deps/node_modules node tests/video-analysis-runner-browser.cjs
           NODE_PATH=/tmp/spl-test-deps/node_modules node tests/video-analysis-decoder-browser.cjs
           NODE_PATH=/tmp/spl-test-deps/node_modules node tests/full-match-runner-ui-browser.cjs
+          NODE_PATH=/tmp/spl-test-deps/node_modules node tests/full-match-formation-bridge-browser.cjs
