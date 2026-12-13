@@ -33,8 +33,8 @@ def convert(gt_path, seqinfo_path, start_frame=1, end_frame=None, stride=25):
     end_frame = sequence_length if end_frame is None else end_frame
     if type(start_frame) is not int or type(end_frame) is not int or type(stride) is not int:
         raise ValueError("frame bounds and stride must be integers")
-    if start_frame < 1 or end_frame < start_frame or end_frame > sequence_length or stride < 1:
-        raise ValueError("require 1 <= start-frame <= end-frame <= seqLength and stride >= 1")
+    if start_frame < 0 or end_frame < start_frame or end_frame >= sequence_length or stride < 1:
+        raise ValueError("require 0 <= start-frame <= end-frame < seqLength and stride >= 1")
 
     sampled = set(range(start_frame, end_frame + 1, stride))
     objects_by_frame = {frame: [] for frame in sampled}
@@ -48,10 +48,12 @@ def convert(gt_path, seqinfo_path, start_frame=1, end_frame=None, stride=25):
                 frame = int(float(row[0]))
                 identity = int(float(row[1]))
                 x, y, box_width, box_height = (float(value) for value in row[2:6])
-                class_id = int(float(row[7]))
+                # SoccerTrack v2 uses -1 placeholders in columns 8-10, not a class label.
+                has_class_column = not (len(row) >= 10 and all(float(value) == -1 for value in row[7:10]))
+                class_id = int(float(row[7])) if has_class_column else None
             except ValueError as error:
                 raise ValueError(f"invalid numeric value in ground-truth row {line_number}") from error
-            if frame not in sampled or class_id != 1:
+            if frame not in sampled or (class_id is not None and class_id != 1):
                 continue
             if not all(math.isfinite(value) for value in (x, y, box_width, box_height)):
                 raise ValueError(f"non-finite box in ground-truth row {line_number}")
