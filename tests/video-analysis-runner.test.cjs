@@ -123,6 +123,24 @@ function baseOptions(overrides = {}) {
   const originalPlan = planner.createPlan({ durationSeconds: 2, startSeconds: 0, endSeconds: 1, targetFps: 1, chunkSeconds: 5 });
   assert.notDeepEqual(partialPlan, originalPlan, 'different intervals must produce distinct run bindings');
 
+  class CoarseVideo extends FakeVideo {
+    set currentTime(value) { this._currentTime = Math.min(this.duration - 0.001, Math.round(value)); queueMicrotask(() => this.dispatchEvent(new Event('seeked'))); }
+    get currentTime() { return this._currentTime || 0; }
+  }
+  const coarse = baseOptions();
+  const coarsePlan = planner.createPlan({ durationSeconds: 2, targetFps: 2, chunkSeconds: 5 });
+  const coarseVideo = new CoarseVideo(2);
+  let coarseCalls = 0;
+  const coarseResult = await runner.runVideoAnalysis({
+    ...coarse.options, video: coarseVideo, plan: coarsePlan, store: memoryStore(),
+    inferFrame: async () => { coarseCalls++; return { detections: [] }; }
+  });
+  assert.equal(coarseResult.expectedSamples, 4);
+  assert.equal(coarseResult.timestampRejectedSamples, 2);
+  assert.equal(coarseResult.duplicateDecodedSamples, 1);
+  assert.equal(coarseResult.inferredSamples, 1);
+  assert.equal(coarseCalls, 1, 'out-of-tolerance and duplicate timestamps must not be inferred');
+
   const capped = baseOptions({
     inferFrame: async () => ({ detections: Array.from({ length: 501 }, () => ({
       label: 'person', score: 0.5, box: { xmin: 0, ymin: 0, xmax: 1, ymax: 1 }
