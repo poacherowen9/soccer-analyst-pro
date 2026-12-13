@@ -394,7 +394,7 @@
       const { integrityDigest, ...savedBody } = saved;
       const savedIntegrity = await sha256Text(stable(savedBody), cryptoProvider);
       if (!saved.integrityDigest || saved.integrityDigest !== savedIntegrity) throw new Error('Stored chunk integrity check failed');
-      if (index === completedCount - 1 && saved.cameraEdgeTail) previousCameraEdge = cameraMotion.validateEdgeMap(saved.cameraEdgeTail);
+      if (index === completedCount - 1) previousCameraEdge = saved.cameraEdgeTail ? cameraMotion.validateEdgeMap(saved.cameraEdgeTail) : null;
       saved.observations.forEach((observation, offset) => {
         const sample = expected.samples[offset];
         if (!observation || observation.sampleIndex !== sample.sampleIndex ||
