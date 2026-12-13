@@ -224,9 +224,9 @@
 
     function matchStage(highStage) {
       const candidates = detections.filter(item => item.valid && item.high === highStage && !usedDetectionIndices.has(item.index));
-      const availableTracks = active.filter(track => !usedTrackIds.has(track.id));
-      if (!candidates.length || !availableTracks.length) return;
-      const geometryRows = availableTracks.map(track => candidates.map(item => {
+      const candidateTracks = active.filter(track => !usedTrackIds.has(track.id));
+      if (!candidates.length || !candidateTracks.length) return;
+      const allGeometryRows = candidateTracks.map(track => candidates.map(item => {
         const dt = Math.max(0, timestamp - track.lastTimestampSeconds);
         const predicted = {
           xmin: track.lastBox.xmin + track.velocity.x * dt,
@@ -299,7 +299,6 @@
         usedTrackIds.add(track.id);
       });
     }
-
     matchStage(true);
     matchStage(false);
 
