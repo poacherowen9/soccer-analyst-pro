@@ -81,13 +81,13 @@
       startConfidence: options.startConfidence ?? 0.4,
       ambiguityMargin: options.ambiguityMargin ?? 0.12,
       unmatchedCost: options.unmatchedCost ?? 0.65,
-      maxRelativeDistance: options.maxRelativeDistance ?? 24,
+      maxScreenDistance: options.maxScreenDistance ?? 0.25,
       maxScaleRatio: options.maxScaleRatio ?? 4
     };
     for (const [key, min, max] of [
       ['maxGapSeconds', 0.05, 10], ['minConfidence', 0, 1], ['startConfidence', 0, 1],
       ['ambiguityMargin', 0, 1], ['unmatchedCost', 0.01, 1],
-      ['maxRelativeDistance', 1, 100], ['maxScaleRatio', 1, 10]
+      ['maxScreenDistance', 0.02, 1], ['maxScaleRatio', 1, 10]
     ]) {
       if (!Number.isFinite(settings[key]) || settings[key] < min || settings[key] > max) {
         throw new RangeError('Invalid ball tracking option: ' + key);
@@ -123,12 +123,12 @@
         const predicted = { x: previous.x + track.velocity.x * dt, y: previous.y + track.velocity.y * dt };
         const current = center(item.raw.box);
         const distance = Math.hypot(current.x - predicted.x, current.y - predicted.y);
-        const relativeDistance = distance / Math.max(0.005, diagonal(track.lastBox), diagonal(item.raw.box));
+        const relativeDistance = distance;
         const scaleRatio = Math.max(diagonal(track.lastBox), diagonal(item.raw.box)) /
           Math.max(0.005, Math.min(diagonal(track.lastBox), diagonal(item.raw.box)));
-        const plausible = relativeDistance <= settings.maxRelativeDistance && scaleRatio <= settings.maxScaleRatio;
+        const plausible = relativeDistance <= settings.maxScreenDistance && scaleRatio <= settings.maxScaleRatio;
         return { plausible, relativeDistance, scaleRatio,
-          cost: plausible ? relativeDistance / settings.maxRelativeDistance * 0.8 +
+          cost: plausible ? relativeDistance / settings.maxScreenDistance * 0.8 +
             (scaleRatio - 1) / Math.max(0.01, settings.maxScaleRatio - 1) * 0.2 : 1e6 };
       }));
       const costs = geometry.map(row => row.map(item => item.plausible ? item.cost : 1e6));
