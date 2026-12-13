@@ -72,7 +72,10 @@ function baseOptions(overrides = {}) {
   assert.equal(first.expectedSamples, 2);
   assert.equal(first.processedFrameCoverage, 1);
   assert.equal(first.personDetections, 2);
-  assert.equal(first.trackletStatus, 'not_yet_integrated');
+  assert.equal(first.trackletStatus, 'provisional_anonymous_screen_space_tracklets');
+  assert.equal(first.trackletCount, 1);
+  assert.equal(first.tracklets[0].identityStatus, 'unassigned_tracklet');
+  assert.equal(first.tracklets[0].physicalDistanceAvailable, false);
   assert.equal(first.identityStatus, 'not_established');
   assert.equal(first.performanceRatingStatus, 'insufficient_evidence');
   assert.equal(setup.inferenceCalls, 2);
