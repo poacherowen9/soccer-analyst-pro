@@ -109,9 +109,10 @@ const { chromium } = require('playwright');
     assert.deepEqual(metricaParserValidation.values, [
       { timestamp: 0, playerX: 20 },
       { timestamp: 6, playerX: 40 },
-      { timestamp: 10, playerX: 60 }
-    ], 'Metrica samples must be chosen by chronological bucket order, including out-of-order input and period rollover');
-    assert.equal(metricaParserValidation.rowCount, 6, 'each selected frame must include player and ball records');
+      { timestamp: 10, playerX: 10 },
+      { timestamp: 15, playerX: 60 }
+    ], 'Metrica samples must be chosen by chronological bucket order and period rollover must not overlap the prior period');
+    assert.equal(metricaParserValidation.rowCount, 8, 'each selected frame must include player and ball records');
 
     assert.equal(trackingRowValidation.normalizedBoundary.x, 100, 'normalized coordinate boundary 1 must map to 100');
     assert.equal(trackingRowValidation.normalizedBoundary.y, 100, 'normalized coordinate boundary 1 must map to 100');
