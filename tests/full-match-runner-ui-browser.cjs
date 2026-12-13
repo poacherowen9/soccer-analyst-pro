@@ -190,6 +190,35 @@ const { chromium } = require('playwright');
       'both teams need a coach-labelled goalkeeper before formation analysis is enabled');
     assert.equal(readiness.ready.every(item => item.ready), true,
       'formation review readiness should require samples, team labels, and pitch calibration');
+    const continuity = await page.evaluate(() => {
+      const summarize = window.splSummarizeStableFormationRuns;
+      const make = (timestamp, formation = '4-3-3', phase = 'In possession') => ({ timestamp, formation, phase });
+      return {
+        short: summarize([make(0), make(10), make(20)]),
+        sustained: summarize([make(0), make(15), make(30), make(45)]),
+        duplicate: summarize([make(0), make(0), make(10), make(20)]),
+        gap: summarize([make(0), make(31), make(62)]),
+        phaseChange: summarize([make(0), make(10), make(20), make(30, '4-3-3', 'Out of possession')]),
+        missing: summarize([make(0), make(10), make(20), make(30, null)]),
+        invalidTimestamp: summarize([make('0'), make(10), make(20), make(30)])
+      };
+    });
+    assert.equal(continuity.short.episodes, 1);
+    assert.equal(continuity.short.runs[0].durationSeconds, 20);
+    assert.equal(continuity.short.sustainedEpisodes, 0,
+      'three close samples spanning less than 30 seconds must not be called sustained');
+    assert.equal(continuity.sustained.sustainedEpisodes, 1);
+    assert.equal(continuity.sustained.sustainedRuns[0].durationSeconds, 45);
+    assert.equal(continuity.duplicate.episodes, 1);
+    assert.equal(continuity.duplicate.runs[0].frames, 3,
+      'duplicate timestamps must break continuity rather than inflate the same run');
+    assert.equal(continuity.gap.episodes, 0,
+      'sample gaps over 30 seconds must split formation continuity');
+    assert.equal(continuity.phaseChange.episodes, 1);
+    assert.equal(continuity.phaseChange.runs[0].phase, 'In possession');
+    assert.equal(continuity.missing.episodes, 1);
+    assert.equal(continuity.invalidTimestamp.runs[0].frames, 3,
+      'non-numeric timestamp values must not enter formation continuity');
     console.log('Full-match sequential runner UI, local decoder, no-egress, and local-data deletion tests passed.');
   } finally {
     await browser.close();
