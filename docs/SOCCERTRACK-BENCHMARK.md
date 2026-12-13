@@ -378,14 +378,14 @@ This is a **tactical-analysis reference export**, not a detector output and not 
 
 The IDSSE Sportec dataset provides seven complete 2022/23 Bundesliga matches of optical player-and-ball tracking plus synchronized event data. Its published dataset licence is CC BY 4.0. It does not include video, so it is **not** a detector/MOT benchmark and must not be used to claim visual detection or identity-tracking accuracy. It is suitable as an independent pitch-space reference for checking the website's formation, spacing, positional-occupancy and possession-handling logic against known player coordinates. The paper itself describes the data as complementary and notes the absence of video.
 
-Kloppy's official Sportec loader exposes the seven matches and supports selecting a sample rate and metric coordinate system. The new `scripts/export_idsse_tracking_csv.py` uses that loader, maps the metric pitch axes into the website's normalized portrait-pitch coordinates, preserves provider player IDs, jersey numbers and home/away sides, and writes explicit possession only when the frame marks the ball as alive and identifies an owning team. It also writes a provenance sidecar. No video, player identity inference, or event-to-video synchronization is fabricated.
+Kloppy's official Sportec loader exposes the seven matches and supports selecting a sample rate and metric coordinate system. The new `scripts/export_idsse_tracking_csv.py` uses that loader, maps Kloppy's centre-origin, x=length/y=width metric tracking coordinates into the website's normalized portrait-pitch coordinates, preserves provider player IDs, jersey numbers and home/away sides, and writes explicit possession only when the frame marks the ball as alive and identifies an owning team. It also writes a provenance sidecar. No video, player identity inference, or event-to-video synchronization is fabricated.
 
 Example:
 
 ```bash
 pip install kloppy
 python scripts/export_idsse_tracking_csv.py \\
-  --match-id J03WMX --sample-rate 5 \\
+  --match-id J03WMX --target-fps 5 \\
   --out data/idsse-J03WMX-tracking.csv
 ```
 
