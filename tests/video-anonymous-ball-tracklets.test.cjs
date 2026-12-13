@@ -35,6 +35,22 @@ const farResult = tracker.updateState(structuredClone(state), {
 assert.equal(farResult.detections[0].trackletId, 'B2',
   'a ball displaced beyond the screen-space gate must not inherit the previous anonymous ID');
 
+const ambiguousSeed = tracker.updateState(tracker.createState(), {
+  timestampSeconds: 0,
+  detections: [
+    { label: 'sports ball', score: 0.9, box: box(0.4) },
+    { label: 'sports ball', score: 0.9, box: box(0.405) }
+  ]
+}).state;
+const ambiguous = tracker.updateState(ambiguousSeed, {
+  timestampSeconds: 0.5,
+  detections: [{ label: 'sports ball', score: 0.9, box: box(0.4025) }]
+});
+assert.equal(ambiguous.detections[0].associationStatus, 'ambiguous_unassigned',
+  'one ball between two similarly plausible tracks must not be assigned arbitrarily');
+assert.ok(ambiguous.state.active.every(track => track.observations === 1),
+  'ambiguous ball evidence must not advance either competing track');
+
 const afterGap = tracker.updateState(state, {
   timestampSeconds: 3,
   detections: [{ label: 'sports ball', score: 0.9, box: box(0.405) }]
