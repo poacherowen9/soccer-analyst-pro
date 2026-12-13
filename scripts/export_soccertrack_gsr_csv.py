@@ -82,7 +82,12 @@ def annotation_to_tracking_row(annotation, categories, fps=25.0, stride_frames=5
 
     if role not in {"player", "goalkeeper"}:
         return None
-    team_side = str(attrs.get("team_side") or annotation.get("team_side") or "").strip().lower()
+    # The actual released COCO-style files use attributes.team; the older
+    # documented schema calls the same left/right value team_side.
+    team_side = str(
+        attrs.get("team") or attrs.get("team_side")
+        or annotation.get("team") or annotation.get("team_side") or ""
+    ).strip().lower()
     right_team = "away" if left_team == "home" else "home"
     team = {"left": left_team, "right": right_team}.get(team_side)
     if not team:
