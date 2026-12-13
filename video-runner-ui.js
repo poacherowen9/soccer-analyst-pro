@@ -422,9 +422,14 @@
   }
   function formationReadinessSummary(tracks, teams, frameCount, calibrationReady) {
     const assigned = tracks.filter(track => teams[track.id] === 'ours' || teams[track.id] === 'opp').length;
+    const roles = window.splTrackletRoles || {};
+    const goalkeepers = ['ours', 'opp'].filter(team =>
+      tracks.some(track => teams[track.id] === team && roles[track.id] === 'goalkeeper')
+    ).length;
     return [
       { label: 'Sampled frames', detail: tracks.length ? frameCount + ' frames available' : 'No usable person tracklets', ready: frameCount >= 2 },
       { label: 'Team labels', detail: assigned + ' of ' + tracks.length + ' person tracklets assigned to a team', ready: tracks.length > 0 && assigned > 0 },
+      { label: 'Goalkeeper roles', detail: goalkeepers + ' of 2 teams have a coach-labelled goalkeeper', ready: goalkeepers === 2 },
       { label: 'Pitch calibration', detail: calibrationReady ? 'Four-corner calibration saved' : 'Save four visible pitch corners', ready: calibrationReady }
     ];
   }
@@ -452,7 +457,7 @@
     const note = document.createElement('p');
     note.className = 'hint';
     note.textContent = checks.every(check => check.ready)
-      ? 'Prerequisites are present. Review the team labels and pitch corners before running the sample-based formation analysis.'
+      ? 'Prerequisites are present. The analyzer still needs exactly 11 calibrated player positions and an identifiable goalkeeper for each team in a frame; review coverage before interpreting any shape.'
       : 'Complete the items above. Team labels are coach-entered and the formation output remains a sample-based geometric review, not an automatic tactical verdict.';
     panel.appendChild(note);
     analyzeFormationButton.disabled = !checks.every(check => check.ready);
