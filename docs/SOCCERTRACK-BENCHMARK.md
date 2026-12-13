@@ -1,0 +1,81 @@
+# SoccerTrack v2 benchmark setup
+
+This is the first real-video benchmark target for Soccer Performance Lab's player detector and tracker. It uses the official SoccerTrack v2 videos and MOTChallenge annotations, rather than synthetic detections.
+
+## Access and license
+
+- Dataset: https://huggingface.co/datasets/atomscott/soccertrack-v2
+- Dataset documentation and file layout: https://atomscott.github.io/SoccerTrack-v2/
+- Dataset license: CC BY 4.0. Attribute Atom Scott et al., link the license, and note modifications.
+- The Hugging Face dataset is gated. Sign in, review and accept the dataset conditions, then authenticate with your own Hugging Face account. Do not put an access token in this repository, a manifest, or a commit.
+- The full release is about 145 GB. The MOT subset includes paired four-minute clips, so start with one MOT match instead of downloading all full-match footage.
+
+## Get one annotated training match
+
+Install the Hugging Face CLI and authenticate after access has been granted:
+
+```bash
+python -m pip install -U huggingface_hub
+hf auth login
+```
+
+Clone the official SoccerTrack v2 repository, then use its maintained download helper to fetch one training match. M1 (117092) is in the training split:
+
+```bash
+git clone https://github.com/AtomScott/SoccerTrack-v2.git
+cd SoccerTrack-v2
+./scripts/download.sh --dest ./data --match 117092
+```
+
+The upstream helper checks authentication and filters by match ID. The MOT subset contains a ground-truth `gt.txt`, a `seqinfo.ini`, and its paired short video clip. Locate the downloaded files rather than assuming a filename:
+
+```bash
+find data/mot/117092 -type f
+find data -iname '*117092*.mp4'
+```
+
+Use the MOT sequence's own paired four-minute clip, not the separate full-half video. The challenge's test matches M7 and M9 (128057 and 132831) are held out. Do not use them to tune tracker parameters.
+
+## Make a short, aligned clip
+
+The converter reads the MOT sequence's frame rate and dimensions from `seqinfo.ini`. For a 25 fps sequence, a 10-second sample with one sample per second uses source frames 1, 26, 51, ... 226. This gives timestamps 0 through 9 seconds relative to the start of the paired MOT clip.
+
+Set `MOT_CLIP` to the paired four-minute MP4 found above, then create a ten-second video sample and its ground truth:
+
+```bash
+MOT_CLIP="/path/to/the/paired/117092/MOT/clip.mp4"
+ffmpeg -i "$MOT_CLIP" -ss 0 -t 10 -an -c:v libx264 -preset veryfast -crf 23 data/benchmark/clip.mp4
+python /path/to/soccer-analyst-pro/scripts/prepare_soccertrack_benchmark.py \
+  --gt data/mot/117092/gt/gt.txt \
+  --seqinfo data/mot/117092/seqinfo.ini \
+  --start-frame 1 --end-frame 250 --stride 25 \
+  --out data/benchmark/reference.json
+```
+
+Adjust the sequence paths to match the downloaded directory layout. The video sample must begin at the time represented by `--start-frame`. For a later start frame, trim with `-ss (start-frame - 1) / fps` and use the same start frame in the converter. Confirm the decoded clip frame rate and first-frame alignment before comparing results.
+
+The converter:
+- reads the official MOTChallenge `gt.txt` and `seqinfo.ini`;
+- selects only class-1 player boxes;
+- converts pixel boxes to 0–100 percentage coordinates;
+- preserves ground-truth player track IDs;
+- emits relative timestamps and empty frames where no player box is annotated;
+- clips boxes to image boundaries and rejects malformed input.
+
+Run it with `python scripts/prepare_soccertrack_benchmark.py --help` for all options.
+
+## Evaluate
+
+1. Open the short clip in Soccer Performance Lab and run the browser detector/tracker.
+2. Use the exact same sampling timestamps as the generated reference. At 25 fps with stride 25, the reference timestamps are 0, 1, 2, ... seconds.
+3. Export the app's frame-detection JSON.
+4. Put the reference and prediction JSON files beside a local evaluation manifest. Follow the manifest schema in `scripts/evaluate_video_tracking.py`; set the match split to `train`, record the video SHA-256, app/model/runtime revisions and dataset revision, and keep the manifest local.
+5. Run `python scripts/evaluate_video_tracking.py path/to/manifest.json`.
+
+The report includes person/ball precision and recall, IDF1, ID switches, fragmentations, and tracklet-ID coverage. A valid comparison requires identical ordered timestamps and the same video frames. Do not compare a tracker run on a different crop, resize, or sample schedule.
+
+## What this benchmark does and does not prove
+
+SoccerTrack v2 uses fixed panoramic full-pitch footage. It is suitable for measuring detection and identity continuity in that camera setup. It does not establish performance on broadcast footage with zooms, pans, replays or cuts. We will need a separate broadcast benchmark before making those claims.
+
+Ground truth is for evaluation only. Do not feed annotation boxes or IDs into the detector/tracker. Keep the benchmark split and model settings in the manifest, and report failures rather than silently dropping difficult frames.

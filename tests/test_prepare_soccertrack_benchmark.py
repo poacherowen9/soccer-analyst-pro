@@ -1,0 +1,58 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from prepare_soccertrack_benchmark import convert
+
+
+class SoccerTrackGroundTruthTests(unittest.TestCase):
+    def test_converts_mot_boxes_to_relative_sampled_reference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            info = root / "seqinfo.ini"
+            info.write_text(
+                "[Sequence]\nname=sample\nframeRate=25\nseqLength=75\nimWidth=1000\nimHeight=500\n",
+                encoding="utf-8",
+            )
+            gt = root / "gt.txt"
+            gt.write_text(
+                "1,7,100,50,200,100,1,1,1\n"
+                "26,7,200,100,100,100,1,1,1\n"
+                "26,99,1,1,5,5,1,-1,1\n"
+                "51,8,900,450,200,100,1,1,1\n"
+                "52,9,10,10,10,10,1,1,1\n",
+                encoding="utf-8",
+            )
+            result = convert(gt, info, start_frame=1, end_frame=51, stride=25)
+            self.assertEqual([frame["sourceFrame"] for frame in result["frames"]], [1, 26, 51])
+            self.assertEqual([frame["timestampSeconds"] for frame in result["frames"]], [0, 1, 2])
+            self.assertEqual(result["frames"][0]["objects"][0]["id"], "7")
+            self.assertEqual(result["frames"][0]["objects"][0]["boxPercent"],
+                             {"xmin": 10, "ymin": 10, "xmax": 30, "ymax": 30})
+            self.assertEqual(len(result["frames"][1]["objects"]), 1)
+            self.assertEqual(result["frames"][2]["objects"][0]["boxPercent"],
+                             {"xmin": 90, "ymin": 90, "xmax": 100, "ymax": 100})
+            self.assertEqual(result["license"], "CC BY 4.0")
+
+    def test_rejects_invalid_bounds_and_bad_rows(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            info = root / "seqinfo.ini"
+            info.write_text(
+                "[Sequence]\nframeRate=25\nseqLength=10\nimWidth=100\nimHeight=50\n",
+                encoding="utf-8",
+            )
+            gt = root / "gt.txt"
+            gt.write_text("1,1,1,1,10,10,1,1,1\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "start-frame"):
+                convert(gt, info, start_frame=0)
+            gt.write_text("not,a,valid,row\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "fewer than 9"):
+                convert(gt, info)
+
+
+if __name__ == "__main__":
+    unittest.main()
