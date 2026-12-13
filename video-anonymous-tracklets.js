@@ -163,7 +163,7 @@
     }
     const settings = {
       maxGapSeconds: options.maxGapSeconds ?? 4.05,
-      minConfidence: options.minConfidence ?? 0.1,
+      minConfidence: options.minConfidence ?? 0.3,
       startConfidence: options.startConfidence ?? 0.35,
       ambiguityMargin: options.ambiguityMargin ?? 0.08,
       unmatchedCost: options.unmatchedCost ?? 0.5,
@@ -224,13 +224,29 @@
         const g = geometryRows[trackIndex][candidateIndex];
         const amb = ambiguity(costs, trackIndex, candidateIndex, settings.ambiguityMargin, settings.unmatchedCost);
         if (amb.ambiguous) {
-          item.raw.associationStatus = 'ambiguous_unassigned';
-          item.raw.competingDetectionCost = amb.competingDetectionCost;
-          item.raw.competingTrackCost = amb.competingTrackCost;
-          ambiguousIndices.add(item.index);
-          usedDetectionIndices.add(item.index);
+          const markAmbiguous = candidate => {
+            candidate.raw.associationStatus = 'ambiguous_unassigned';
+            candidate.raw.competingDetectionCost = amb.competingDetectionCost;
+            candidate.raw.competingTrackCost = amb.competingTrackCost;
+            ambiguousIndices.add(candidate.index);
+            usedDetectionIndices.add(candidate.index);
+          };
+          markAmbiguous(item);
+          candidates.forEach((candidate, column) => {
+            if (column !== candidateIndex && Number.isFinite(costs[trackIndex][column]) &&
+                costs[trackIndex][column] < settings.unmatchedCost &&
+                Math.abs(costs[trackIndex][column] - costs[trackIndex][candidateIndex]) <= settings.ambiguityMargin) {
+              markAmbiguous(candidate);
+            }
+          });
+          availableTracks.forEach((otherTrack, row) => {
+            if (row !== trackIndex && Number.isFinite(costs[row][candidateIndex]) &&
+                costs[row][candidateIndex] < settings.unmatchedCost &&
+                Math.abs(costs[row][candidateIndex] - costs[trackIndex][candidateIndex]) <= settings.ambiguityMargin) {
+              usedTrackIds.add(otherTrack.id);
+            }
+          });
           usedTrackIds.add(track.id);
-          state.stats.ambiguousDetections++;
           return;
         }
         const previous = center(track.lastBox), next = center(item.raw.box);
@@ -276,19 +292,15 @@
         item.raw.associationStatus = 'new_anonymous_tracklet';
       } else {
         item.raw.associationStatus = 'low_confidence_unassigned';
-        state.stats.lowConfidenceDetections++;
-        state.stats.unassignedDetections++;
-      }
-      state.stats.acceptedPersonDetections++;
-    }
-    for (const item of detections) {
-      if (!item.valid && item.reason === 'low_confidence') {
-        state.stats.lowConfidenceDetections++;
-        state.stats.unassignedDetections++;
       }
     }
+    state.stats.acceptedPersonDetections += detections.filter(item => item.valid).length;
+    state.stats.lowConfidenceDetections += detections.filter(item => item.valid && !item.high || !item.valid && item.reason === 'low_confidence').length;
     state.stats.malformedDetections += detections.filter(item => !item.valid && item.reason === 'invalid_detection').length;
-    state.stats.unassignedDetections += detections.filter(item => item.valid && !item.raw.trackletId && item.raw.associationStatus === 'ambiguous_unassigned').length;
+    state.stats.ambiguousDetections += ambiguousIndices.size;
+    state.stats.unassignedDetections += detections.filter(item =>
+      (item.valid && !item.raw.trackletId) || (!item.valid && item.reason === 'low_confidence')
+    ).length;
     state.stats.frames++;
     state.active = active;
     state.lastTimestampSeconds = timestamp;
