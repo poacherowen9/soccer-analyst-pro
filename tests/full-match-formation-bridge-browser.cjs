@@ -434,8 +434,6 @@ const { chromium } = require('playwright');
     const readinessText = await page.locator('#fullMatchFormationReadiness').innerText();
     assert.match(readinessText, /Ready: Team labels/);
     assert.match(readinessText, /Ready: Goalkeeper roles/);
-    assert.equal(await page.locator('#analyzeFullMatchFormations').isDisabled(), false,
-      'formation analysis should only enable after team, goalkeeper and calibration prerequisites are met');
     await page.evaluate(() => {
       window.splPitchCalibrationPoints = [
         { x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }
@@ -443,7 +441,10 @@ const { chromium } = require('playwright');
       window.updatePitchCalibrationButtons();
     });
     await page.locator('#savePitchCalibration').click();
-    await page.waitForFunction(() => !!window.splPitchCalibration);
+    await page.waitForFunction(() => !!window.splPitchCalibration &&
+      document.getElementById('fullMatchFormationReadiness')?.textContent.includes('Ready: Pitch calibration'));
+    assert.equal(await page.locator('#analyzeFullMatchFormations').isDisabled(), false,
+      'formation analysis should enable after team, goalkeeper and calibration prerequisites are met');
     await page.locator('#analyzeFullMatchFormations').click();
     try {
       await page.waitForFunction(() => document.getElementById('videoFormationResults')?.textContent.includes('4-4-2'), null, { timeout: 30000 });
