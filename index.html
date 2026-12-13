@@ -1628,6 +1628,7 @@ async function runAutomaticVideoPipeline(dependencies={}){
  if(!window.splDetectionComplete)throw new Error('Frame detection did not complete. No tracking results were created.');
  if(!hasPersonDetections(frames))throw new Error('No person detections were found in the sampled frames. Try a closer, clearer clip or use overlapping-tile detection before attempting player tracking.');
  if(frames.length<2)throw new Error('At least two sampled frames are needed for track association.');
+ if(!trackingCadenceCompatible)throw new Error('Player tracking was paused because the largest gap between sampled frames is '+(maxGapSeconds===null?'unknown':maxGapSeconds.toFixed(2)+' seconds')+'. The current tracker is designed for gaps of 1–4 seconds; wider gaps can create false player identities and misleading movement paths. Your frame detections have been preserved. Return to frame sampling, choose a 1–4 second interval, and rerun track association on a focused clip.');
  setStage('Step 3 of 4 • estimating camera movement and associating player tracklets…');
  await associate();
  const tracks=window.splDetectionTracks||[];
