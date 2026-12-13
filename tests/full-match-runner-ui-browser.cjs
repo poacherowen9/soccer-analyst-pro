@@ -90,7 +90,7 @@ const { chromium } = require('playwright');
         '1,2,4,30,40,52,62',
         '1,4,6,40,50,53,63',
         '2,1,0,60,70,54,64'
-      ].join('\\n');
+      ].join('\n');
       const parsed = parse(csv, 5);
       const frameGroups = new Map();
       parsed.forEach(row => {
