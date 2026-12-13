@@ -20,9 +20,14 @@ class SoccerTrackColabNotebookTests(unittest.TestCase):
         self.assertEqual(self.notebook.get("nbformat"), 4)
         self.assertGreaterEqual(len(self.notebook.get("cells", [])), 5)
 
-    def test_authentication_is_private_and_user_controlled(self):
-        self.assertIn("notebook_login()", self.code)
-        self.assertIn("Do not paste the token into chat, source code, or GitHub.", self.code)
+    def test_authentication_uses_private_user_controlled_input(self):
+        self.assertIn("from getpass import getpass", self.code)
+        self.assertIn("getpass('Hugging Face read token (input is hidden): ')", self.code)
+        self.assertIn("login(token=hf_token.strip(), add_to_git_credential=False)", self.code)
+        self.assertIn("del hf_token", self.code)
+        self.assertIn("if not hf_token.strip():", self.code)
+        self.assertNotIn("notebook_login()", self.code)
+        self.assertNotIn("print(hf_token", self.code)
 
     def test_download_is_limited_to_m1_and_paired_mot_clip(self):
         self.assertIn("MATCH_ID = '117092'", self.code)
