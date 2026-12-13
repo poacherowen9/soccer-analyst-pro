@@ -18,6 +18,8 @@ class PublicHeldoutNotebookTests(unittest.TestCase):
         self.assertIn("prepare_first_half", source)
         self.assertIn("--mapx", source)
         self.assertIn("--mapy", source)
+        self.assertIn("track_buffer: 6", source)
+        self.assertIn("--tracker-config", source)
         self.assertIn("132831", source)
         self.assertIn("MATCH_ID = '128057'", source)
         self.assertIn("round(30 * fps)", source)
