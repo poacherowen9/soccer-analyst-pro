@@ -2,7 +2,7 @@
 
 (function (root) {
   const DEFAULT_TIMEOUT_MS = 15000;
-  const MAX_DETECTIONS_PER_FRAME = 500;
+  const MAX_DETECTIONS_PER_FRAME = 100;
   const MAX_CHUNK_RECORD_BYTES = 16 * 1024 * 1024;
   const DB_NAME = 'soccer-performance-lab-local-analysis';
   const DB_VERSION = 1;
@@ -142,7 +142,7 @@
   function makeKey(fingerprint, settingsSignature, planSignature, chunkIndex) {
     return [fingerprint, settingsSignature, planSignature, chunkIndex].join(':');
   }
-  function validateInference(value) {
+  function validateInference(value, frameWidth, frameHeight) {
     if (!value || typeof value !== 'object' || !Array.isArray(value.detections) ||
         value.detections.length > MAX_DETECTIONS_PER_FRAME) {
       throw new TypeError('Detector must return a bounded detections array');
@@ -160,6 +160,10 @@
         if (!Number.isFinite(box[key])) throw new TypeError('Detector returned invalid box coordinates');
       }
       if (box.xmax <= box.xmin || box.ymax <= box.ymin) throw new TypeError('Detector returned an inverted box');
+      if (Number.isFinite(frameWidth) && Number.isFinite(frameHeight) &&
+          (box.xmin < 0 || box.ymin < 0 || box.xmax > frameWidth || box.ymax > frameHeight)) {
+        throw new RangeError('Detector box lies outside the source frame dimensions');
+      }
       return { label: detection.label, score: detection.score, box: { xmin: box.xmin, ymin: box.ymin, xmax: box.xmax, ymax: box.ymax } };
     });
     return { detections };
@@ -240,7 +244,7 @@
             typeof observation.duplicateDecodedFrame !== 'boolean' || !Array.isArray(observation.detections)) {
           throw new Error('Stored chunk contains invalid sample provenance');
         }
-        observation.detections = validateInference({ detections: observation.detections }).detections;
+        observation.detections = validateInference({ detections: observation.detections }, observation.width, observation.height).detections;
       });
       completedSamples += saved.observations.length;
       for (const observation of saved.observations) {
@@ -288,7 +292,7 @@
             decodedTimestampUs,
             timestampSource: timing.timestampSource,
             coordinateSpace: 'source-video-pixels'
-          }));
+          }), frame.width, frame.height);
           detections = inference.detections;
           lastTimestampUs = decodedTimestampUs;
           uniqueTimestampSamples++;
