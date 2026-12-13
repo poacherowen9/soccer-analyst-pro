@@ -43,13 +43,25 @@
         !input.stats || typeof input.stats !== 'object') throw new TypeError('Invalid anonymous tracklet state');
     const state = JSON.parse(JSON.stringify(input));
     const ids = new Set();
+    let maxId = 0;
     for (const track of [...state.active, ...state.completed]) {
       if (!track || typeof track.id !== 'string' || !/^T[1-9][0-9]*$/.test(track.id) ||
           ids.has(track.id) || !validBox(track.lastBox) ||
-          !Number.isFinite(track.lastTimestampSeconds) || !Number.isSafeInteger(track.observations) || track.observations < 1) {
+          !validBox(track.firstBox) || !Number.isFinite(track.firstTimestampSeconds) ||
+          !Number.isFinite(track.lastTimestampSeconds) || track.lastTimestampSeconds < track.firstTimestampSeconds ||
+          !Number.isSafeInteger(track.observations) || track.observations < 1) {
         throw new TypeError('Invalid tracklet record');
       }
       ids.add(track.id);
+      maxId = Math.max(maxId, Number(track.id.slice(1)));
+    }
+    if (state.nextId <= maxId || (state.lastTimestampSeconds !== null &&
+        (!Number.isFinite(state.lastTimestampSeconds) || state.lastTimestampSeconds < 0 ||
+         [...state.active, ...state.completed].some(track => track.lastTimestampSeconds > state.lastTimestampSeconds)))) {
+      throw new TypeError('Inconsistent tracklet state sequence');
+    }
+    for (const key of ['frames', 'acceptedPersonDetections', 'malformedDetections', 'lowConfidenceDetections', 'ambiguousDetections', 'unassignedDetections']) {
+      if (!Number.isSafeInteger(state.stats[key]) || state.stats[key] < 0) throw new TypeError('Invalid tracklet statistics');
     }
     return state;
   }
