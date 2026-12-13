@@ -52,7 +52,7 @@ def associate_tracks(detections, tracks, next_id, max_center_distance=0.035):
     return detections, new_tracks, next_id
 
 
-def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600, tracker="greedy", max_age=2):
+def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600, tracker="greedy", max_age=2, mapx_path=None, mapy_path=None):
     import cv2
     import numpy as np
     import torch
@@ -76,6 +76,10 @@ def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600,
     fps = cap.get(cv2.CAP_PROP_FPS)
     if fps <= 0:
         raise RuntimeError("Video has invalid FPS")
+    if (mapx_path is None) != (mapy_path is None):
+        raise ValueError("mapx and mapy must be provided together")
+    mapx = np.load(mapx_path) if mapx_path is not None else None
+    mapy = np.load(mapy_path) if mapy_path is not None else None
     predictions, tracks, next_id = [], {}, 1
     next_frame_index = 0
     motion_tracker = None
@@ -92,6 +96,11 @@ def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600,
         if not ok:
             cap.release()
             raise RuntimeError(f"Could not read source frame {source_frame}")
+        if mapx is not None:
+            if mapx.shape[:2] != bgr.shape[:2] or mapy.shape[:2] != bgr.shape[:2]:
+                cap.release()
+                raise ValueError("calibration map dimensions do not match the source video")
+            bgr = cv2.remap(bgr, mapx, mapy, cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT)
         height, width = bgr.shape[:2]
         scale = min(1.0, max_side / max(height, width))
         if scale < 1:
