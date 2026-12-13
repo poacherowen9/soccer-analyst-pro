@@ -112,6 +112,8 @@
       ['Anonymous person tracklets', result.trackletCount],
       ['Anonymous ball tracklets', result.ballTrackletCount],
       ['Ball tracking evidence', result.ballTrackingStatus === 'provisional_anonymous_screen_space_ball_tracklets' ? 'Provisional screen-space only, 1-second sampling' : 'Not attempted: sampling interval too wide'],
+      ['Ambiguous ball associations', result.ballTrackingStats?.ambiguousDetections ?? 0],
+      ['Unassigned ball detections', result.ballTrackingStats?.unassignedDetections ?? 0],
       ['Tracklet evidence', 'Provisional screen-space only'],
       ['Roster identity', 'Not established'],
       ['Physical distance / speed', 'Not available']
