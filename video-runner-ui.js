@@ -94,6 +94,26 @@
       table.appendChild(row);
     });
     results.appendChild(table);
+    if (Array.isArray(result.tracklets) && result.tracklets.length) {
+      const heading = document.createElement('h4');
+      heading.className = 'title';
+      heading.textContent = 'Provisional anonymous tracklets';
+      results.appendChild(heading);
+      const list = document.createElement('ul');
+      result.tracklets.slice(0, 200).forEach(track => {
+        const item = document.createElement('li');
+        item.textContent = track.id + ' • ' + track.observations + ' sampled observation(s) • ' +
+          Number(track.durationSeconds || 0).toFixed(1) + ' seconds observed • identity unassigned';
+        list.appendChild(item);
+      });
+      results.appendChild(list);
+      if (result.tracklets.length > 200) {
+        const more = document.createElement('p');
+        more.className = 'hint';
+        more.textContent = 'Showing first 200 of ' + result.tracklets.length + ' tracklets. The summary JSON export contains all tracklets.';
+        results.appendChild(more);
+      }
+    }
     const note = document.createElement('p');
     note.className = 'hint';
     note.textContent = 'This is a sampled review aid, not a complete match report. Generic COCO detections can miss distant or occluded players and balls. Tracklet IDs are provisional and must not be treated as player identities. No passes, shots, tackles, possession phases or formations are automatically verified.';
