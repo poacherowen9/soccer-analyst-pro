@@ -16,7 +16,7 @@ The full-match coach-assisted workflow displays a preflight checklist before ena
 - **Contested:** the nearest players/teams are too close to distinguish confidently. The sample is not assigned a possession team and breaks a proximity run.
 - **Unknown / unconfirmed:** no usable explicit label or accepted proximity phase exists.
 
-A team change, explicit label, contested/unknown sample, invalid/negative/non-increasing timestamp, or gap over 10 seconds ends the current proximity run. An invalid-timestamp estimate is marked unknown and is not allowed to start a new run. Runs with fewer than two samples remain single-sample estimates.
+A team change, explicit label, contested/unknown sample, non-numeric (including numeric strings), negative, or non-increasing timestamp, or gap over 10 seconds ends the current proximity run. An invalid-timestamp estimate is marked unknown and is not allowed to start a new run. Runs with fewer than two samples remain single-sample estimates.
 
 The proximity estimator accepts only finite numeric pitch coordinates for the ball and players. Missing, null, or string-valued coordinates are not coerced to the pitch origin or treated as measured positions.
 
