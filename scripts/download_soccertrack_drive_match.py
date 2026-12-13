@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Download one SoccerTrack v2 match from its public Google Drive mirror.
+
+This avoids the gated Hugging Face route. It lists the public folder first,
+then downloads only files belonging to the requested match and selected assets.
+"""
+
+import argparse
+from pathlib import Path, PurePosixPath
+
+DRIVE_FOLDER_URL = "https://drive.google.com/drive/folders/1N2Qx2qkFgRtpbHitl2Vh6sLVYGgqkWwn?usp=sharing"
+ASSET_DIRS = {"video": "videos", "mot": "mot", "gsr": "gsr", "bas": "bas"}
+
+
+def belongs_to_match(relative_path, match_id, assets):
+    parts = PurePosixPath(str(relative_path)).parts
+    for asset in assets:
+        directory = ASSET_DIRS[asset]
+        for index, part in enumerate(parts[:-1]):
+            if part != directory:
+                continue
+            child = parts[index + 1]
+            if child == match_id:
+                return True
+            if asset == "video" and Path(child).stem == match_id:
+                return True
+    return False
+
+
+def select_match_files(files, match_id, assets):
+    return [item for item in files if belongs_to_match(item.path, match_id, assets)]
+
+
+def download_match(match_id, output, assets=("video", "mot", "gsr", "bas"),
+                   folder_url=DRIVE_FOLDER_URL, dry_run=False):
+    try:
+        import gdown
+    except ImportError as error:
+        raise RuntimeError("Install the free gdown package with: pip install gdown") from error
+
+    files = gdown.download_folder(
+        url=folder_url, output=str(output), quiet=False,
+        use_cookies=False, skip_download=True,
+    )
+    selected = select_match_files(files, match_id, assets)
+    if not selected:
+        raise RuntimeError(
+            f"No files found for match {match_id} and assets {', '.join(assets)}. "
+            "Check the public mirror listing and match ID."
+        )
+
+    categories_found = set()
+    for item in selected:
+        parts = PurePosixPath(item.path).parts
+        categories_found.update(asset for asset, directory in ASSET_DIRS.items()
+                                if directory in parts)
+        print(f"{'Would download' if dry_run else 'Selected'}: {item.path}")
+
+    required = {"video", "mot"}
+    missing = required - categories_found
+    if missing:
+        raise RuntimeError(
+            "The public mirror did not return required match assets: "
+            + ", ".join(sorted(missing))
+        )
+    if dry_run:
+        print(f"Dry run complete: {len(selected)} files selected; no files downloaded.")
+        return [item.path for item in selected]
+
+    downloaded = []
+    for item in selected:
+        target = Path(item.local_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.is_file() and target.stat().st_size > 0:
+            print(f"Already present, skipping: {item.path}")
+            downloaded.append(str(target))
+            continue
+        result = gdown.download(
+            id=item.id, output=str(target), quiet=False,
+            use_cookies=False, resume=True,
+        )
+        if not result:
+            raise RuntimeError(f"Google Drive download failed for {item.path}")
+        downloaded.append(str(target))
+    print(f"Downloaded {len(downloaded)} files for SoccerTrack v2 match {match_id}.")
+    return downloaded
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--match", default="117093", help="Match ID (default: held-out match 117093)")
+    parser.add_argument("--out", type=Path, default=Path("data/soccertrack-v2"))
+    parser.add_argument("--assets", nargs="+", choices=tuple(ASSET_DIRS), 
+                        default=("video", "mot", "gsr", "bas"))
+    parser.add_argument("--folder-url", default=DRIVE_FOLDER_URL)
+    parser.add_argument("--dry-run", action="store_true", help="List selected files without downloading")
+    args = parser.parse_args()
+    try:
+        download_match(args.match, args.out, tuple(args.assets), args.folder_url, args.dry_run)
+    except (OSError, RuntimeError, ValueError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()
