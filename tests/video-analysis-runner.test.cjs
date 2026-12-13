@@ -94,6 +94,11 @@ function baseOptions(overrides = {}) {
   assert.equal(first.identityStatus, 'not_established');
   assert.equal(first.performanceRatingStatus, 'insufficient_evidence');
   assert.equal(setup.inferenceCalls, 2);
+  const storedChunk = [...setup.store.records.values()].find(record => Number.isInteger(record.chunkIndex));
+  assert.equal(storedChunk.observations[0].detections[0].trackletId, 'T1');
+  assert.equal(storedChunk.observations[0].detections[0].associationStatus, 'new_anonymous_tracklet');
+  assert.equal(storedChunk.observations[1].detections[0].trackletId, 'T1');
+  assert.equal(storedChunk.observations[1].detections[0].associationStatus, 'provisional_match');
 
   const resumed = await runner.runVideoAnalysis(setup.options);
   assert.equal(resumed.status, 'complete');
