@@ -31,16 +31,16 @@ The match ID above is an example. Use a match with a corresponding MOT folder co
 
 ## Make a short, aligned clip
 
-Choose a 10-second window from the selected sequence. The converter below samples source frames 1, 26, 51, ... at 25 fps by default. Keep the video and annotation timestamps aligned. For a different frame rate, set `--stride` to the number of frames per second (or choose a denser stride for more frequent samples).
+Choose a 10-second window from the selected sequence. The converter below samples source frames 1, 26, 51, ... at 25 fps by default. For a 10-second clip sampled at whole-second intervals, use frames 1 through 250, which yields timestamps 0 through 9 seconds. For a different frame rate, set `--stride` to the number of frames per second (or choose a denser stride for more frequent samples).
 
-Example for a sequence at 25 fps, frames 1 through 251:
+Example for a sequence at 25 fps, frames 1 through 250:
 
 ```bash
 ffmpeg -i data/videos/128057.mp4 -ss 0 -t 10 -an -c:v libx264 -preset veryfast -crf 23 data/benchmark/clip.mp4
 python scripts/prepare_soccertrack_benchmark.py \
   --gt data/mot/128057_1st/gt/gt.txt \
   --seqinfo data/mot/128057_1st/seqinfo.ini \
-  --start-frame 1 --end-frame 251 --stride 25 \
+  --start-frame 1 --end-frame 250 --stride 25 \
   --out data/benchmark/reference.json
 ```
 
