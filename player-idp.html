@@ -45,6 +45,63 @@ input:focus,select:focus,textarea:focus{border-color:#a6e66b!important;box-shado
 a{color:#b9e984}hr{border-color:#2a3d52}
 @media print{body,html{background:#fff!important;color:#111!important}header{background:#fff!important;color:#111!important}.card,.panel,.corner,.score,.stat{background:#fff!important;color:#111!important;box-shadow:none!important;border-color:#ccc!important}h1,h2,h3,label,.muted{color:#111!important}}
 
+
+
+/* Player self-assessment: guided, accessible development workspace */
+header{
+ max-width:960px;margin:24px auto 0;padding:22px 24px!important;
+ border-radius:14px!important;
+ background:radial-gradient(circle at 88% 0,rgba(167,227,107,.12),transparent 34%),linear-gradient(115deg,#0d1928,#14283d 70%,#183448)!important;
+}
+header h1{font-size:25px!important;font-weight:850;letter-spacing:-.7px;color:#f4f8fc!important}
+header small{color:#b4c5d7!important;font-size:12px}
+main{margin:18px auto 34px!important}
+.card{background:linear-gradient(150deg,#17283b,#121f30)!important;border:1px solid #344a61!important;border-radius:13px!important;box-shadow:0 10px 26px rgba(0,0,0,.16)!important;padding:20px!important}
+.card h2{color:#f0f5fb!important;font-size:16px!important;letter-spacing:-.25px}
+.card h3,.corner h3{color:#eff5fb!important}
+.muted,.hint{color:#aebed0!important;line-height:1.65}
+.notice{background:linear-gradient(135deg,#1b3044,#17283a)!important;border:1px solid #3a536b!important;border-left:3px solid #a7e36b!important;border-radius:10px!important;color:#d7e3ef!important;line-height:1.65}
+.notice b{color:#f2f6fa!important}
+label{color:#c5d2df!important;font-size:11px!important;font-weight:750!important}
+input,select,textarea{
+ background:#0b1725!important;color:#edf3fa!important;
+ border:1px solid #3a5068!important;border-radius:8px!important;
+ color-scheme:dark;
+}
+input::placeholder,textarea::placeholder{color:#8296ab!important;opacity:1}
+input:focus,select:focus,textarea:focus{
+ outline:0!important;border-color:#a7e36b!important;
+ box-shadow:0 0 0 3px rgba(167,227,107,.13)!important;
+}
+option{background:#101d2c!important;color:#edf3fa!important}
+.corner{background:linear-gradient(145deg,#1b3044,#142438)!important;border:1px solid #3a536b!important;border-radius:11px!important}
+.corner p{color:#aebed0!important}
+.scale{gap:7px}
+.scale span{background:#263b4d!important;color:#d4e8bf!important;border:1px solid #3a536b!important;border-radius:7px!important;padding:6px 9px!important}
+.skill{border-color:#344a61!important;color:#dce6f0!important;padding:12px 0!important}
+.skill>label,.skill>div:first-child{color:#e4edf6!important}
+.skill-note{background:#0b1725!important;color:#edf3fa!important}
+.btn{background:#20344a!important;color:#e8eef6!important;border:1px solid #40566d!important;border-radius:8px!important;font-weight:750!important}
+.btn:hover{background:#29445e!important;border-color:#66819b!important}
+.btn.primary{background:linear-gradient(135deg,#c0f77b,#91d955)!important;border-color:#a8e66a!important;color:#102033!important}
+.actions{gap:10px}
+#status{color:#b9c9d8!important;margin-top:10px}
+@media(max-width:650px){
+ header{margin:12px 12px 0;padding:18px!important}
+ header h1{font-size:22px!important}
+ main{margin:12px auto 24px!important;padding:0 12px 28px!important}
+ .card{padding:15px!important}
+ .skill{grid-template-columns:minmax(0,1fr) minmax(100px,.7fr)!important}
+}
+@media print{
+ header{max-width:none;margin:0!important;border-radius:0!important;background:#fff!important;color:#111!important}
+ header h1,header small{color:#111!important}
+ .card,.corner{background:#fff!important;color:#111!important;border-color:#ccc!important;box-shadow:none!important}
+ .card h2,.card h3,.corner h3,.muted,.hint,label,.skill{color:#111!important}
+ input,select,textarea{background:#fff!important;color:#111!important;border-color:#aaa!important}
+ .notice{background:#fff!important;color:#111!important;border-color:#ccc!important}
+}
+
 </style>
 </head>
 <body>
