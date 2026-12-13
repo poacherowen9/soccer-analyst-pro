@@ -227,6 +227,16 @@
       const candidates = detections.filter(item => item.valid && item.high === highStage && !usedDetectionIndices.has(item.index));
       const candidateTracks = active.filter(track => !usedTrackIds.has(track.id));
       if (!candidates.length || !candidateTracks.length) return;
+      // Bound work before constructing the track-by-detection cost matrix.
+      // Above this threshold, abstain instead of allocating an unbounded matrix.
+      if (candidateTracks.length > MAX_ASSIGNMENT_TRACKS) {
+        candidates.forEach(item => {
+          item.raw.associationStatus = 'assignment_overload_unassigned';
+          usedDetectionIndices.add(item.index);
+        });
+        state.stats.overloadedFrames++;
+        return;
+      }
       const allGeometryRows = candidateTracks.map(track => candidates.map(item => {
         const dt = Math.max(0, timestamp - track.lastTimestampSeconds);
         const predicted = {
@@ -239,14 +249,6 @@
       }));
       const selectedRows = allGeometryRows.map((row, index) => ({ track: candidateTracks[index], geometry: row }))
         .filter(entry => entry.geometry.some(item => item.plausible));
-      if (selectedRows.length > MAX_ASSIGNMENT_TRACKS) {
-        candidates.forEach(item => {
-          item.raw.associationStatus = 'assignment_overload_unassigned';
-          usedDetectionIndices.add(item.index);
-        });
-        state.stats.overloadedFrames++;
-        return;
-      }
       const availableTracks = selectedRows.map(entry => entry.track);
       const geometryRows = selectedRows.map(entry => entry.geometry);
       if (!availableTracks.length) return;
