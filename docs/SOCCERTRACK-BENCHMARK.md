@@ -340,3 +340,6 @@ References:
 - https://github.com/AtomScott/SoccerTrack-v2/blob/main/src/calibration/generate_calibration_mappings.py
 - https://github.com/AtomScott/SoccerTrack-v2/blob/main/docs/calibration-findings.md
 - https://github.com/AtomScott/SoccerTrack-v2/blob/main/data_corrections/README.md
+
+
+**ByteTrack frame-rate adjustment:** the official Ultralytics `bytetrack.yaml` defaults to `track_buffer: 30` frames. The held-out notebook samples at 5 fps, not the original 25 fps, so it writes a local tracker config with `track_buffer: 6` to preserve approximately the same 1.2-second lost-track window. High/low confidence and match thresholds remain at the official defaults. The local YOLO runner accepts `--tracker-config` so the adjusted setting is explicit and reproducible.
