@@ -58,6 +58,22 @@ class SoccerTrackDriveSelectionTests(unittest.TestCase):
             "production/mot/128058_1st/gt/gt.txt", "128057", ("mot",),
         ))
 
+    def test_selects_only_requested_half_for_mot_and_gsr_but_keeps_raw(self):
+        files = [
+            SimpleNamespace(path="raw/128057/128057_panorama.mp4"),
+            SimpleNamespace(path="raw/128057/128057_keypoints.json"),
+            SimpleNamespace(path="mot/128057_1st/gt/gt.txt"),
+            SimpleNamespace(path="mot/128057_2nd/gt/gt.txt"),
+            SimpleNamespace(path="gsr/128057/128057_1st.json"),
+            SimpleNamespace(path="gsr/128057/128057_2nd.json"),
+        ]
+        selected = select_match_files(files, "128057", ("raw", "mot", "gsr"), half="first")
+        self.assertEqual(
+            [item.path for item in selected],
+            ["raw/128057/128057_panorama.mp4", "raw/128057/128057_keypoints.json",
+             "mot/128057_1st/gt/gt.txt", "gsr/128057/128057_1st.json"],
+        )
+
     def test_matches_asset_directories_case_insensitively(self):
         self.assertTrue(belongs_to_match(
             "Production/MOT/117093/gt/gt.txt", "117093", ("mot",),
