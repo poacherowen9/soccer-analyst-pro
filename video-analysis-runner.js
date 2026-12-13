@@ -154,6 +154,8 @@
       timeoutMs = DEFAULT_TIMEOUT_MS
     } = options;
     if (!video || typeof video.addEventListener !== 'function') throw new TypeError('A browser video element is required');
+    const mediaUrl = video.currentSrc || video.src || '';
+    if (typeof mediaUrl !== 'string' || !mediaUrl.startsWith('blob:')) throw new TypeError('Video must be loaded from a browser-local Blob URL');
     if (!file || typeof file.slice !== 'function') throw new TypeError('A local Blob or File is required');
     if (typeof inferFrame !== 'function') throw new TypeError('A local inference adapter is required');
     if (!store || typeof store.get !== 'function' || typeof store.put !== 'function') throw new TypeError('A local checkpoint store is required');
@@ -168,7 +170,7 @@
     throwIfAborted(signal);
 
     const sourceFingerprint = await fingerprint.fingerprintSource(file, { signal });
-    const settings = { runnerVersion, modelVersion, runtimeVersion, inferenceSettings, plan: plan.checkpointPlan };
+    const settings = { runnerVersion, modelVersion, runtimeVersion, inferenceSettings, plan };
     const settingsSignature = await sha256Text(stable(settings), cryptoProvider);
     const planSignature = checkpoint.planSignature(plan.checkpointPlan);
     const checkpointKey = 'checkpoint:' + makeKey(sourceFingerprint, settingsSignature, planSignature, 'all');
@@ -198,11 +200,24 @@
     const detectionsSummary = { person: 0, sportsBall: 0 };
     for (let index = 0; index < completedCount; index++) {
       const saved = await store.get(storagePrefix + index);
-      if (!saved || saved.chunkIndex !== index || !Array.isArray(saved.observations)) {
-        throw new Error('Checkpoint claims a missing or malformed completed chunk');
+      if (!saved || saved.chunkIndex !== index || saved.sourceFingerprint !== sourceFingerprint ||
+          saved.settingsSignature !== settingsSignature || saved.planSignature !== planSignature ||
+          !Array.isArray(saved.observations)) {
+        throw new Error('Checkpoint claims a missing or mismatched completed chunk');
       }
       const expected = planner.getChunk(plan, index);
       if (saved.observations.length !== expected.samples.length) throw new Error('Stored chunk sample count mismatch');
+      saved.observations.forEach((observation, offset) => {
+        const sample = expected.samples[offset];
+        if (!observation || observation.sampleIndex !== sample.sampleIndex ||
+            observation.requestedTimestampUs !== sample.timestampUs ||
+            !Number.isSafeInteger(observation.decodedTimestampUs) ||
+            typeof observation.timestampSource !== 'string' ||
+            typeof observation.duplicateDecodedFrame !== 'boolean' || !Array.isArray(observation.detections)) {
+          throw new Error('Stored chunk contains invalid sample provenance');
+        }
+        observation.detections = validateInference({ detections: observation.detections }).detections;
+      });
       completedSamples += saved.observations.length;
       for (const observation of saved.observations) {
         timestampSourceCounts[observation.timestampSource] = (timestampSourceCounts[observation.timestampSource] || 0) + 1;
