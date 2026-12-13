@@ -122,7 +122,7 @@ python scripts/run_local_detection_baseline.py \
   --tracker motion --max-age 2
 ```
 
-The experimental tracker predicts each track's next box using its recent centre velocity, scores all detection-to-track candidates, and uses one-to-one global assignment. It can retain unmatched tracks briefly to bridge short occlusions. The default remains `--tracker greedy` so existing baseline results are reproducible.
+The experimental tracker predicts each track's next box using its recent centre velocity, scores all detection-to-track candidates, and uses one-to-one global assignment. Candidate edges below the configured acceptance threshold are removed before global assignment, so multiple weak candidates cannot displace a valid match and then be rejected afterward. Zero-score edges always remain unmatched, even when the minimum threshold is configured as zero. It can retain unmatched tracks briefly to bridge short occlusions. The default remains `--tracker greedy` so existing baseline results are reproducible.
 
 This is an algorithm experiment, not a verified accuracy improvement. Compare both exports against the exact same annotated timestamps with the evaluator, record all settings, and repeat across multiple matches before selecting a default. Motion prediction can still fail during abrupt direction changes, camera motion, dense overlaps, or long occlusions. Do not interpret tracklet IDs as player identities.
 
