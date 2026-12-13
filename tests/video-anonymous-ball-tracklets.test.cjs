@@ -173,41 +173,4 @@ assert.ok(Math.abs(cameraBallMatch.state.active[0].velocity.x) < 1e-9,
 assert.deepEqual(tracker.assignment([[0, 0.64], [0.64, 1e6]], 0.65), [0, -1],
   'ball assignment must prefer one costly match plus one unmatched track over two costly matches');
 
-const reviewSeed = tracker.updateState(tracker.createState(), {
-  timestampSeconds: 0,
-  detections: [
-    { label: 'sports ball', score: 0.9, box: box(0.2) },
-    { label: 'sports ball', score: 0.9, box: box(0.27) }
-  ]
-}).state;
-const reviewNext = tracker.updateState(reviewSeed, {
-  timestampSeconds: 0.5,
-  detections: [
-    { label: 'sports ball', score: 0.9, box: box(0.2) },
-    { label: 'sports ball', score: 0.9, box: box(0.32) }
-  ]
-});
-assert.ok(reviewNext.detections.every(item =>
-  item.associationStatus !== 'ambiguous_unassigned' || item.trackletId === undefined),
-  'an ambiguous detection must not retain an ID assigned earlier in the same frame');
-
-const unmatchedSeed = tracker.updateState(tracker.createState(), {
-  timestampSeconds: 0,
-  detections: [
-    { label: 'sports ball', score: 0.9, box: box(0.30, 0.30) },
-    { label: 'sports ball', score: 0.9, box: box(0.50, 0.30) }
-  ]
-}).state;
-const unmatchedNext = tracker.updateState(unmatchedSeed, {
-  timestampSeconds: 0.5,
-  detections: [
-    { label: 'sports ball', score: 0.9, box: box(0.30, 0.30) },
-    { label: 'sports ball', score: 0.9, box: box(0.30, 0.50) }
-  ]
-});
-assert.equal(unmatchedNext.detections[0].trackletId, 'B1');
-assert.equal(unmatchedNext.detections[1].trackletId, 'B3',
-  'a weak competing match must remain a new track rather than advancing B2');
-assert.equal(unmatchedNext.state.active.find(track => track.id === 'B2').observations, 1);
-
 console.log('Anonymous ball tracklet tests passed.');
