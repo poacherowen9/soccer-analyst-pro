@@ -30,7 +30,7 @@ The branch now contains:
 - `video-sample-planner.js`: deterministic microsecond sample plan, 0.1–10 fps cadence, 5–120 second chunks, 10-million-frame ceiling and 1,024-chunk ceiling. It emits the exact closed plan shape consumed by Stage 1A checkpoint validation.
 - `video-analysis-runner.js`: sequential local Blob-URL video runner with content fingerprint v2, settings/model/runtime/full-plan binding, chunked local persistence, abort/pause hooks, detector-output validation, a 16 MiB serialized chunk ceiling, and replayable chunk integrity digests.
 - `video-anonymous-tracklets.js`: normalized screen-space person tracklets with conservative ambiguity abstention, gap resets, and no roster identity or physical-distance claims.
-- Focused Node tests and `.github/workflows/stage1c-runner.yml` for syntax, planner, tracker and runner checks.
+- Focused Node tests and `.github/workflows/stage1c-runner.yml` for syntax, planner, tracker, runner and browser IndexedDB/local-Blob checks. The browser fixture currently uses a fake video element, so it validates browser storage and Web Crypto behavior, not actual media decoding.
 
 The runner currently accepts a caller-supplied local detector adapter and local store. It requires the video element to use a `blob:` URL, but the caller remains responsible for creating that URL from the same selected File/Blob that is fingerprinted. IndexedDB is available through the supplied adapter; browser quota failures are surfaced. The runner does not upload the source file or its derived data. The inference adapter itself must remain local and must not send frames or detections to a network service.
 
@@ -38,7 +38,7 @@ Checkpoint semantics: Stage 1A stores a contiguous completed-chunk prefix bound 
 
 Timestamp semantics: the initial runner uses the browser's `seeked` event and `currentTime` as timestamp provenance. It skips duplicate/non-increasing decoded timestamps and abstains from inference when absolute drift exceeds the configured tolerance (default 250 ms). This is not frame-exact presentation timestamp validation. Browser media seeking can land on nearby decodable frames; a later browser integration must test `requestVideoFrameCallback()` on supported browsers and retain explicit fallback provenance. No frame is silently relabeled as the requested timestamp.
 
-The current tests are synthetic Node tests, not browser end-to-end validation and not independent real-match accuracy benchmarks. This branch is not integrated into the live site.
+The current browser fixture uses a synthetic video-element adapter and generated Blob. It validates real browser Web Crypto and IndexedDB transactions, but it is not a real decoder/seek test, not full website UI integration, and not an independent real-match accuracy benchmark. This branch is not integrated into the live site.
 
 ## Explicit non-goals
 No validated player identity, jersey recognition, continuous ball trajectory, possession, passes, shots, tackles, event totals, formations from video, calibrated physical metrics, or objective player ratings. Those require separate validated components and independently annotated authorized real-match footage.
