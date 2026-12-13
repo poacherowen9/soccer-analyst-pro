@@ -1,0 +1,29 @@
+# Stage 1E: possession evidence accounting
+
+## Purpose
+
+Keep possession-phase labels in the calibrated full-match formation report traceable to the strength and source of the underlying evidence. A detected ball alone is not proof of possession.
+
+## Evidence states
+
+- **Explicit label:** a tracking row supplies a recognized possession team. This is reported separately and takes precedence over proximity inference for that frame.
+- **Repeated proximity estimate:** the same team is nearest to the ball in at least two consecutive samples, with strictly increasing timestamps and no more than 10 seconds between samples. These samples may be used to separate estimated in-possession and out-of-possession formation phases, but remain estimates rather than ground truth.
+- **Single-sample estimate:** a proximity estimate without a qualifying adjacent same-team sample. It is retained as evidence but does not assign a possession phase.
+- **Contested:** the nearest players/teams are too close to distinguish confidently. The sample is not assigned a possession team and breaks a proximity run.
+- **Unknown / unconfirmed:** no usable explicit label or accepted proximity phase exists.
+
+A team change, explicit label, contested/unknown sample, non-increasing timestamp, or gap over 10 seconds ends the current proximity run. Runs with fewer than two samples remain single-sample estimates.
+
+## Report accounting
+
+The full-match formation report exposes explicit possession labels, repeated proximity-estimated phase samples, isolated proximity estimates not phase-confirmed, contested samples, and otherwise unconfirmed samples.
+
+`confirmedFrames` is retained as a compatibility field but now means explicit possession labels only. `phaseEstimated` counts only repeated proximity estimates accepted for phase analysis. Do not describe either count as ground-truth possession.
+
+## Validation
+
+The browser integration test uses generated synthetic video and a stub detector. Deterministic classifier cases cover repeated same-team samples, a team change, a gap over 10 seconds, explicit labels, and contested samples. These tests verify evidence accounting and integration behavior only. They do not establish detector accuracy, ball tracking quality, possession accuracy, or tactical validity on real matches.
+
+## Privacy and release constraints
+
+All processing and derived data remain in the browser. No footage, annotations, credentials, or tracking exports are uploaded. No paid API, subscription, hosted inference, or gated dataset access is required. Keep the implementation experimental, reviewable, draft, and unmerged pending authorized real-match validation and human review.
