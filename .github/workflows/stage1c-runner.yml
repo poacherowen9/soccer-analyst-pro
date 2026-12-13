@@ -1,7 +1,5 @@
 name: Stage 1C runner foundation tests
 on:
-  push:
-    branches: [work/stage1c-local-runner-port]
   pull_request:
     branches: [work/stage1b-canonical-fingerprint]
 permissions:
