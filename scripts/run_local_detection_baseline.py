@@ -69,7 +69,6 @@ def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     weights = FasterRCNN_MobileNet_V3_Large_320_FPN_Weights.DEFAULT
     model = fasterrcnn_mobilenet_v3_large_320_fpn(weights=weights).to(device).eval()
-    transform = weights.transforms()
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         raise RuntimeError(f"Could not open video: {video_path}")
@@ -91,7 +90,7 @@ def run(video_path, reference_path, output_path, confidence=0.35, max_side=1600)
         rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         tensor = torch.from_numpy(np.ascontiguousarray(rgb)).permute(2, 0, 1).float() / 255.0
         with torch.inference_mode():
-            result = model([transform(tensor).to(device)])[0]
+            result = model([tensor.to(device)])[0]
         detected_people, objects = [], []
         for box, label, score in zip(result["boxes"].cpu(), result["labels"].cpu(), result["scores"].cpu()):
             score = float(score)
