@@ -72,8 +72,11 @@ const { chromium } = require('playwright');
     assert.match(summary, /Sports-ball detections/);
     assert.match(summary, /Anonymous tracklets/);
     assert.match(summary, /Roster identity.*Not established/s);
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#clearFullMatchRunnerData').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('have been cleared'));
     assert.deepEqual(externalRequests, [], 'UI analysis must not send video or derived data to an external service');
-    console.log('Full-match sequential runner UI browser test passed with a generated local video and stub detector.');
+    console.log('Full-match sequential runner UI, local decoder, no-egress, and local-data deletion tests passed.');
   } finally {
     await browser.close();
   }
