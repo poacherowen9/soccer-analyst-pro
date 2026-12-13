@@ -114,6 +114,27 @@ const { chromium } = require('playwright');
       5,
       'possession evidence categories must sum to the total sample count'
     );
+    const conflictingEvidenceSummary = await page.evaluate(() => window.splSummarizeVideoPossessionEvidence([
+      { possessionSource: 'explicit', possessionTeam: 'ours', possessionPhaseStatus: 'contested', possessionEstimateStatus: 'contested-near-ball' },
+      { possessionSource: 'ball-proximity-estimate', possessionTeam: 'ours', possessionPhaseStatus: 'repeated-proximity-estimate', possessionEstimateStatus: 'contested-near-ball' },
+      { possessionSource: 'explicit', possessionTeam: 'unknown' },
+      { possessionSource: 'ball-proximity-estimate', possessionTeam: 'opp', possessionPhaseStatus: 'single-sample-estimate' }
+    ]));
+    assert.deepEqual(conflictingEvidenceSummary, {
+      ballFrames: 0,
+      explicitFrames: 1,
+      phaseEstimated: 1,
+      singleEstimateFrames: 1,
+      contestedFrames: 0,
+      unconfirmedFrames: 1
+    }, 'overlapping metadata must use one evidence bucket per sample and invalid explicit labels must remain unconfirmed');
+    assert.equal(
+      conflictingEvidenceSummary.explicitFrames + conflictingEvidenceSummary.phaseEstimated +
+      conflictingEvidenceSummary.singleEstimateFrames + conflictingEvidenceSummary.contestedFrames +
+      conflictingEvidenceSummary.unconfirmedFrames,
+      4,
+      'conflicting possession metadata must not create negative or double-counted totals'
+    );
     assert.deepEqual(phaseCases.map(x => x.status), [
       'repeated-proximity-estimate', 'repeated-proximity-estimate',
       'repeated-proximity-estimate', 'repeated-proximity-estimate',
