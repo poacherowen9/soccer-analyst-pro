@@ -235,3 +235,22 @@ To open it in Google Colab, use:
 The notebook uses the temporary Colab runtime. It does not commit, upload, or publish the gated footage, annotation, or access token. It samples at five frames per second, runs a free local torchvision Faster R-CNN MobileNetV3 COCO baseline for people and sports balls, applies provisional IoU/centre-distance tracklet association, and evaluates the predictions against the matching reference timestamps. The first detector run downloads the public model weights into the Colab runtime. The model is generic rather than soccer-specialist; its scores are a baseline, not a claim of production tracking accuracy. M1 is training data, so these measurements are development diagnostics only.
 
 M1 is a training match. Keep M7 and M9 held out for final evaluation; do not tune detector thresholds against the held-out test split.
+
+## Other public soccer tracking datasets reviewed
+
+### SoccerNet Tracking 2023
+
+The official SoccerNet development kit documents the tracking annotations as ten-column CSV/MOT-style records (frame, track ID, bounding box, confidence, and reserved fields). Its current downloader marks the `train`, `test`, and `challenge` archives in `SoccerNet/SN-Tracking-2023` as public, but routes test/challenge ground-truth label archives to the private `SoccerNet/SN-GroundTruth` repository. The raw single-camera tracking video repository is separately listed as gated. Therefore:
+
+- Public train-split annotations can support development-only association experiments if the downloaded archive contains the corresponding annotated sequences.
+- They are not a held-out test result, and we must not report them as such.
+- The private test/challenge labels and gated raw-video repository are not part of this project's no-NDA workflow.
+- The official kit describes a pure-association task using ground-truth detections, which is useful for isolating association quality from detector quality. Any such result must be labelled as GT-detection association, not end-to-end tracking.
+
+Sources: https://github.com/SoccerNet/sn-tracking and https://github.com/SoccerNet/SoccerNet/blob/main/SoccerNet/Downloader.py.
+
+### TeamTrack
+
+TeamTrack offers soccer top-view and side-view sequences with persistent IDs and MOT-format annotations, but its public repository's MIT license is a software license. The repository does not identify a separate dataset license for the videos and annotations. We therefore do not download, redistribute, or use TeamTrack as a benchmark until the dataset rights are clarified by its authors. The dataset's size and format make it a strong candidate if that permission becomes explicit.
+
+Source: https://github.com/AtomScott/TeamTrack.
