@@ -26,7 +26,9 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
                 "52,9,10,10,10,10,1,1,1\n",
                 encoding="utf-8",
             )
-            result = convert(gt, info, start_frame=1, end_frame=51, stride=25,\n                             source_name="SoccerTrack v2 MOTChallenge annotations",\n                             license_name="CC BY 4.0")
+            result = convert(gt, info, start_frame=1, end_frame=51, stride=25,
+                             source_name="SoccerTrack v2 MOTChallenge annotations",
+                             license_name="CC BY 4.0")
             self.assertEqual([frame["sourceFrame"] for frame in result["frames"]], [0, 25, 50])
             self.assertEqual(result["frameIndexBase"], 1)
             self.assertEqual([frame["timestampSeconds"] for frame in result["frames"]], [0, 1, 2])
