@@ -36,6 +36,17 @@ class SoccerTrackDriveSelectionTests(unittest.TestCase):
             "production/mot/117093/gt/gt.txt", "117092", ("mot",),
         ))
 
+    def test_selects_raw_calibration_inputs_for_requested_match(self):
+        self.assertTrue(belongs_to_match(
+            "production/raw/128057/128057_keypoints.json", "128057", ("raw",),
+        ))
+        self.assertTrue(belongs_to_match(
+            "production/raw/128057/128057_padding_info.csv", "128057", ("raw",),
+        ))
+        self.assertFalse(belongs_to_match(
+            "production/raw/128058/128058_keypoints.json", "128057", ("raw",),
+        ))
+
     def test_selects_per_half_mot_test_sequences(self):
         self.assertTrue(belongs_to_match(
             "production/mot/128057_1st/gt/gt.txt", "128057", ("mot",),
