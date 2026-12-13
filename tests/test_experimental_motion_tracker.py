@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from experimental_motion_tracker import MotionTracker
+from experimental_motion_tracker import MotionTracker, assign_eligible_matches
 
 
 def person(x, track=None):
@@ -14,6 +14,23 @@ def person(x, track=None):
 
 
 class MotionTrackerTests(unittest.TestCase):
+    def test_subthreshold_edges_cannot_displace_a_valid_global_match(self):
+        # Without pre-filtering, the two 0.04 edges sum to more than the
+        # single valid 0.06 edge, so post-assignment filtering can lose it.
+        weights = [[0.06, 0.04], [0.04, 0.04]]
+        self.assertEqual(assign_eligible_matches(weights, 0.05), [(0, 0)])
+
+    def test_zero_score_is_never_an_assignment_even_at_zero_threshold(self):
+        self.assertEqual(assign_eligible_matches([[0.0, 0.0]], 0.0), [])
+
+    def test_rejects_invalid_association_score_matrix(self):
+        with self.assertRaisesRegex(ValueError, "finite"):
+            assign_eligible_matches([[float("nan")]], 0.05)
+        with self.assertRaisesRegex(ValueError, "between 0 and 1"):
+            assign_eligible_matches([[1.2]], 0.05)
+        with self.assertRaisesRegex(ValueError, "rectangular"):
+            assign_eligible_matches([[0.1], [0.1, 0.2]], 0.05)
+
     def test_preserves_ids_when_two_players_cross(self):
         tracker = MotionTracker(max_center_distance=0.12)
         first = tracker.update([person(.20), person(.76)])
