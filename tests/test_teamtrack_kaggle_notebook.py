@@ -50,6 +50,11 @@ class TeamTrackKaggleNotebookTests(unittest.TestCase):
         self.assertIn("do not redistribute", self.all_source.lower())
         self.assertIn("match-level generalisation", self.all_source.lower())
 
+    def test_notebook_requires_visual_video_annotation_alignment_review(self):
+        self.assertIn("Visually audit the annotation alignment", self.all_source)
+        self.assertIn("cv2.rectangle", self.all_source)
+        self.assertIn("do not score this sequence", self.all_source.lower())
+
     def test_notebook_does_not_assume_checkpoint_is_held_out(self):
         self.assertIn("MODEL_TRAINING_DATA_EXCLUDES_TEST_SEQUENCE = False", self.all_source)
         self.assertIn("checkpoint training-data exclusion is unverified", self.all_source)
