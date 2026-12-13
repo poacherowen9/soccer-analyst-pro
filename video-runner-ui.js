@@ -229,13 +229,19 @@
           : 'confidence coverage unavailable';
         const evidence = Number(phase.sampleCount || 0) + ' samples, ' + graded + ' confidence-labelled, ' +
           Number(phase.ungradedSamples || 0) + ' ungraded';
-        return (phase.dominantFormation
+        const shapeLabel = phase.dominantFormation
           ? escapeReportText(phase.dominantFormation) + ' (' + evidence + ', ' +
             (Number(phase.dominantShare) * 100).toFixed(1) + '% dominant share, ' + escapeReportText(phase.confidence) + ')'
-          : 'Not established (' + evidence + ')') + ' • ' + confidenceCoverage;
+          : phase.leadingFormation
+            ? 'No clear dominant shape; leading sample: ' + escapeReportText(phase.leadingFormation) +
+              ' (' + (Number(phase.leadingShare) * 100).toFixed(1) + '% of samples; ' + evidence + ')'
+            : 'Not established (' + evidence + ')';
+        return shapeLabel + ' • ' + confidenceCoverage;
       };
       const comparisonLabel = team.comparison === 'different_dominant_shapes' ? 'Different dominant shapes'
-        : team.comparison === 'same_dominant_shape' ? 'Same dominant shape' : 'Insufficient samples';
+        : team.comparison === 'same_dominant_shape' ? 'Same dominant shape'
+        : team.inPossession.status === 'no_clear_dominant_shape' || team.outOfPossession.status === 'no_clear_dominant_shape'
+          ? 'No clear dominant shape' : 'Insufficient evidence';
       return '<tr><td>' + escapeReportText(team.teamLabel || team.team) +
         '</td><td>' + phaseCell(team.inPossession) +
         '</td><td>Explicit ' + Number(team.inPossession.explicitSamples || 0) + ' · Estimated ' + Number(team.inPossession.estimatedSamples || 0) +
@@ -246,7 +252,9 @@
     const phaseComparisonSection = '<h3>With-ball vs without-ball formation comparison</h3>' +
       '<p>' + escapeReportText(formation?.phaseComparison?.note || 'No phase-comparison evidence is available.') +
       ' At least ' + Number(formation?.phaseComparison?.minSamplesPerPhase ?? 3) +
-      ' valid formation samples in each phase are required.</p>' +
+      ' valid formation samples and a ' +
+      (Number(formation?.phaseComparison?.minDominantShare ?? 0.6) * 100).toFixed(0) +
+      '% leading-shape share are required in each phase.</p>' +
       (phaseComparisonRows
         ? '<div class="table-wrap"><table><caption>Dominant sampled shapes by possession phase</caption><thead><tr><th scope="col">Team</th><th scope="col">In possession</th><th scope="col">In-possession evidence</th><th scope="col">Out of possession</th><th scope="col">Out-of-possession evidence</th><th scope="col">Comparison</th></tr></thead><tbody>' + phaseComparisonRows + '</tbody></table></div>'
         : '<p>No explicit or repeated-estimate phase samples were available for comparison.</p>');
