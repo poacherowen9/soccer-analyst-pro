@@ -12,8 +12,9 @@
     const fingerprint = root.SoccerVideoFingerprint || (typeof require === 'function' ? require('./video-fingerprint.js') : null);
     const checkpoint = root.SoccerVideoCheckpoint || (typeof require === 'function' ? require('./video-checkpoint.js') : null);
     const planner = root.SoccerVideoSamplePlanner || (typeof require === 'function' ? require('./video-sample-planner.js') : null);
-    if (!fingerprint || !checkpoint || !planner) throw new Error('Fingerprint, checkpoint, and sample planner modules must be loaded first.');
-    return { fingerprint, checkpoint, planner };
+    const tracking = root.SoccerVideoAnonymousTracklets || (typeof require === 'function' ? require('./video-anonymous-tracklets.js') : null);
+    if (!fingerprint || !checkpoint || !planner || !tracking) throw new Error('Fingerprint, checkpoint, planner, and anonymous tracklet modules must be loaded first.');
+    return { fingerprint, checkpoint, planner, tracking };
   }
   function abortError() {
     const error = new Error('Video analysis cancelled');
@@ -23,11 +24,30 @@
   function throwIfAborted(signal) {
     if (signal && signal.aborted) throw abortError();
   }
-  function stable(value) {
-    if (value === null || typeof value !== 'object') return JSON.stringify(value);
-    if (Array.isArray(value)) return '[' + value.map(stable).join(',') + ']';
+  function stable(value, depth = 0, seen = new Set()) {
+    if (depth > 32) throw new RangeError('Processing settings exceed maximum nesting depth');
+    if (value === null || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
+    if (typeof value === 'number') {
+      if (!Number.isFinite(value)) throw new TypeError('Processing settings must contain finite numbers');
+      return JSON.stringify(value);
+    }
+    if (typeof value !== 'object' || seen.has(value)) throw new TypeError('Processing settings must be acyclic JSON data');
+    if (Array.isArray(value)) {
+      seen.add(value);
+      const result = '[' + value.map(item => stable(item, depth + 1, seen)).join(',') + ']';
+      seen.delete(value);
+      return result;
+    }
+    if (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) {
+      throw new TypeError('Processing settings must use plain objects');
+    }
+    if (Reflect.ownKeys(value).some(key => typeof key !== 'string')) throw new TypeError('Processing settings cannot contain symbol keys');
+    seen.add(value);
     const keys = Object.keys(value).sort();
-    return '{' + keys.map(key => JSON.stringify(key) + ':' + stable(value[key])).join(',') + '}';
+    const result = '{' + keys.map(key => JSON.stringify(key) + ':' + stable(value[key], depth + 1, seen)).join(',') + '}';
+    seen.delete(value);
+    if (result.length > 65536) throw new RangeError('Processing settings exceed 64 KiB');
+    return result;
   }
   function hex(bytes) {
     return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -104,15 +124,16 @@
   function createIndexedDbStore(db) {
     function request(method, value) {
       return new Promise((resolve, reject) => {
-        let tx;
-        try { tx = db.transaction(STORE_NAME, method === 'put' ? 'readwrite' : 'readonly'); }
-        catch (error) { reject(error); return; }
-        const objectStore = tx.objectStore(STORE_NAME);
-        let req;
-        try { req = method === 'put' ? objectStore.put(value) : objectStore.get(value); }
-        catch (error) { reject(error); return; }
-        req.onsuccess = () => resolve(req.result ?? null);
+        let tx, req, result = null, requestComplete = false;
+        try {
+          tx = db.transaction(STORE_NAME, method === 'put' ? 'readwrite' : 'readonly');
+          const objectStore = tx.objectStore(STORE_NAME);
+          req = method === 'put' ? objectStore.put(value) : objectStore.get(value);
+        } catch (error) { reject(error); return; }
+        req.onsuccess = () => { result = req.result ?? null; requestComplete = true; };
         req.onerror = () => reject(req.error || new Error('Local storage request failed'));
+        tx.oncomplete = () => requestComplete ? resolve(result) : reject(new Error('Local storage transaction completed without a result'));
+        tx.onerror = () => reject(tx.error || new Error('Local storage transaction failed'));
         tx.onabort = () => reject(tx.error || new Error('Local storage transaction aborted'));
       });
     }
@@ -144,7 +165,7 @@
     return { detections };
   }
   async function runVideoAnalysis(options) {
-    const { fingerprint, checkpoint, planner } = dependencies();
+    const { fingerprint, checkpoint, planner, tracking } = dependencies();
     if (!options || typeof options !== 'object') throw new TypeError('Runner options are required');
     const {
       video, file, plan, inferFrame, store, signal,
@@ -207,6 +228,8 @@
       }
       const expected = planner.getChunk(plan, index);
       if (saved.observations.length !== expected.samples.length) throw new Error('Stored chunk sample count mismatch');
+      const savedIntegrity = await sha256Text(stable({ ...saved, integrityDigest: undefined }), cryptoProvider).catch(() => null);
+      if (!saved.integrityDigest || saved.integrityDigest !== savedIntegrity) throw new Error('Stored chunk integrity check failed');
       saved.observations.forEach((observation, offset) => {
         const sample = expected.samples[offset];
         if (!observation || observation.sampleIndex !== sample.sampleIndex ||
@@ -297,8 +320,9 @@
         chunkIndex,
         observations
       };
-      const serializedBytes = new TextEncoder().encode(JSON.stringify(chunkRecord)).length;
+      const serializedBytes = new TextEncoder().encode(stable(chunkRecord)).length;
       if (serializedBytes > MAX_CHUNK_RECORD_BYTES) throw new RangeError('Chunk output exceeds the local storage size bound');
+      chunkRecord.integrityDigest = await sha256Text(stable(chunkRecord), cryptoProvider);
       await store.put(chunkRecord);
       checkpointText = checkpoint.serializeCheckpoint(plan.checkpointPlan, sourceFingerprint, chunkIndex + 1);
       record = { ...record, checkpointText, updatedAt: new Date().toISOString() };
@@ -306,6 +330,32 @@
     }
 
     const complete = completedSamples === plan.totalFrames && validated.chunkCount === plan.chunkCount;
+    let trackingState = tracking.createState();
+    if (complete) {
+      for (let chunkIndex = 0; chunkIndex < plan.chunkCount; chunkIndex++) {
+        throwIfAborted(signal);
+        const saved = await store.get(storagePrefix + chunkIndex);
+        const expected = planner.getChunk(plan, chunkIndex);
+        for (let offset = 0; offset < saved.observations.length; offset++) {
+          const observation = saved.observations[offset];
+          if (observation.duplicateDecodedFrame) continue;
+          const normalized = observation.detections.map(detection => ({
+            ...detection,
+            box: {
+              xmin: detection.box.xmin / observation.width,
+              ymin: detection.box.ymin / observation.height,
+              xmax: detection.box.xmax / observation.width,
+              ymax: detection.box.ymax / observation.height
+            }
+          })).filter(detection => detection.box.xmin >= 0 && detection.box.ymin >= 0 && detection.box.xmax <= 1 && detection.box.ymax <= 1);
+          trackingState = tracking.updateState(trackingState, {
+            timestampSeconds: observation.decodedTimestampUs / 1000000,
+            detections: normalized
+          }).state;
+        }
+      }
+    }
+    const tracks = complete ? tracking.finalize(trackingState) : [];
     const result = {
       status: complete ? 'complete' : 'incomplete',
       sourceFingerprint,
@@ -321,7 +371,10 @@
       timestampSourceCounts,
       personDetections: detectionsSummary.person,
       ballDetections: detectionsSummary.sportsBall,
-      trackletStatus: 'not_yet_integrated',
+      trackletCount: tracks.length,
+      tracklets: tracks,
+      trackingStats: trackingState.stats,
+      trackletStatus: complete ? 'provisional_anonymous_screen_space_tracklets' : 'not_available_until_complete',
       identityStatus: 'not_established',
       performanceRatingStatus: 'insufficient_evidence',
       physicalDistanceAvailable: false
