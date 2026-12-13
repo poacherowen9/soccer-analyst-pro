@@ -72,6 +72,7 @@ const competingTracks = tracker.updateState(twoTracks, {
   detections: [{ label: 'person', score: 0.9, box: box(0.202) }]
 }, { ambiguityMargin: 0.1 });
 assert.equal(competingTracks.detections[0].associationStatus, 'ambiguous_unassigned');
+assert.equal(competingTracks.detections[0].trackletId, undefined, 'ambiguous person detections must never retain a provisional ID');
 assert.ok(competingTracks.state.active.every(track => track.observations === 1), 'neither competing identity may be advanced by an ambiguous detection');
 
 let lowState = tracker.updateState(tracker.createState(), {
@@ -124,5 +125,8 @@ const cameraMatched = tracker.updateState(cameraState, {
 assert.equal(cameraMatched.detections[0].trackletId, 'T1');
 assert.ok(Math.abs(cameraMatched.state.active[0].velocity.x) < 1e-9,
   'accepted camera translation must be removed from person motion velocity');
+
+assert.deepEqual(tracker.minimumCostAssignment([[0, 1e6], [1e6, 0.49]], 0.5), [0, -1],
+  'person assignment must choose a zero-cost match plus an unmatched track instead of two costly matches');
 
 console.log('Anonymous tracklet tests passed.');
