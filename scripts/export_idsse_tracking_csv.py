@@ -150,7 +150,7 @@ def export_dataset(dataset, output_path, start_seconds=None, end_seconds=None,
         "provider_game_id": metadata.game_id,
         "license": "CC BY 4.0",
         "citation": "Bassek et al. (2025), Scientific Data 12:195, DOI 10.1038/s41597-025-04505-y",
-        "coordinates": "Kloppy Sportec metric coordinates mapped to normalized portrait pitch coordinates",
+        "coordinates": "Kloppy Sportec centre-origin metric coordinates (x=length, y=width) mapped to normalized portrait pitch coordinates",
         "source_frame_rate_hz": metadata.frame_rate,
         "sample_rate_hz": target_fps,
         "teams": teams,
@@ -162,6 +162,17 @@ def export_dataset(dataset, output_path, start_seconds=None, end_seconds=None,
     return sidecar
 
 
+def kloppy_sampling_ratio(target_fps, source_fps=25.0):
+    """Kloppy's sample_rate is a fraction of source FPS, not a Hz value."""
+    if not math.isfinite(target_fps) or target_fps <= 0:
+        raise ValueError("target_fps must be positive and finite")
+    if not math.isfinite(source_fps) or source_fps <= 0:
+        raise ValueError("source_fps must be positive and finite")
+    if target_fps > source_fps:
+        raise ValueError("target_fps cannot exceed source_fps")
+    return target_fps / source_fps
+
+
 def load_open_dataset(match_id, target_fps):
     try:
         from kloppy import sportec
@@ -170,7 +181,7 @@ def load_open_dataset(match_id, target_fps):
     return sportec.load_open_tracking_data(
         match_id=match_id,
         # Kloppy treats sample_rate as a fraction of source FPS, not Hz.
-        sample_rate=target_fps / 25.0,
+        sample_rate=kloppy_sampling_ratio(target_fps),
         coordinates="sportec",
         only_alive=False,
     )
