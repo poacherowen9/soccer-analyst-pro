@@ -81,6 +81,18 @@ The tracking importer accepts CSV with these required columns:
 
 An optional jersey or number column can also be included. Coordinates should be normalized to 0–1 or 0–100. Team labels should identify the sides as `home`/`ours`/`team 1`/`team A` and `away`/`opponent`/`team 2`/`team B`; unknown or ambiguous labels are rejected instead of silently assigned to a side. JSON imports can contain player-coordinate records or timestamped frames. Check provider permissions and export documentation before importing third-party data.
 
+For a free, open pitch-space reference dataset, the IDSSE Sportec exporter can download one of seven CC BY 4.0 matches through Kloppy and write the same CSV format. This data contains player/ball coordinates and synchronized match events, but **no video**; it validates tactical tracking-data analysis only, not the camera detector or visual player tracking.
+
+```bash
+pip install kloppy
+python scripts/export_idsse_tracking_csv.py \\
+  --match-id J03WMX --sample-rate 5 \\
+  --out data/idsse-J03WMX-tracking.csv
+```
+
+The CSV can be imported using the existing tracking-data importer. A matching `.metadata.json` sidecar records source, licence, match, teams, sampling rate and export counts. Use `--start-seconds` and `--end-seconds` to export a smaller window. The upstream dataset is 25 Hz; the exporter defaults to 5 Hz to keep browser imports manageable. See `docs/SOCCERTRACK-BENCHMARK.md` for the scope and provenance notes.
+
+
 ### Training session planner
 
 The free browser-based session builder creates four editable practice blocks around a selected coaching focus. Source-inspired sessions include four-stage source-specific practice sequences with editable player counts, player locations, movement arrows and detailed coach-editable practice instructions. Changes feed the saved session plan and printable coach copy. It uses local structured templates, not a paid AI service. Coaches can set squad size, goalkeeper numbers, age group, duration, focus, space, intensity, equipment, match-week context and a session outcome. Generated plans include group organization, goalkeeper involvement, area guidance, rules, progressions, regressions, success criteria, work/recovery guidance, coaching questions and age adaptations. The plan includes a schematic step-by-step pitch walkthrough and a print-focused coach plan. Templates are starting points: coaches must adapt dimensions, workload, contact, player readiness and practice design before delivery.
