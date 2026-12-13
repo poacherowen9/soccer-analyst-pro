@@ -175,7 +175,7 @@
           cost: shift.cost ?? null
         };
       });
-      window.splTrackletRoles = Object.fromEntries(window.splDetectionTracks.map(track => [track.id, 'person']));
+      window.splTrackletRoles = {};
       window.splTrackletTeams = {};
       window.splTrackletTeamSources = {};
       window.splTrackletAssignments = {};
