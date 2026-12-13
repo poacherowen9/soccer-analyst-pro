@@ -13,7 +13,10 @@ class PublicHeldoutNotebookTests(unittest.TestCase):
             "".join(cell.get("source", [])) for cell in notebook["cells"]
         )
         self.assertIn("from download_soccertrack_drive_match import download_match", source)
-        self.assertIn("117093", source)
+        self.assertIn("128057", source)
+        self.assertIn("132831", source)
+        self.assertIn("MOT_TEST_MATCHES", source)
+        self.assertNotIn("117093", source)
         self.assertIn("run_local_detection_baseline.py", source)
         self.assertIn("run_ultralytics_detection_baseline.py", source)
         self.assertIn("drive.mount", source)
