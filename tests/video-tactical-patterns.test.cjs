@@ -32,6 +32,28 @@ assert.equal(ours.phases.out.sampleCount, 5);
 assert.equal(ours.phases.out.cues.find(cue => cue.id === 'compact_defensive_shape').status, 'repeated_cue');
 const insufficient = summarizeTacticalPatterns([frame(0), frame(1)], { minSamples: 3 });
 assert.equal(insufficient.teams[0].phases.in.cues[0].status, 'insufficient_samples');
+const estimated = summarizeTacticalPatterns(Array.from({ length: 3 }, (_, index) => frame(index, {
+  source: 'ball-proximity-estimate', status: 'repeated-proximity-estimate'
+})));
+assert.equal(estimated.teams[0].phases.in.estimatedSamples, 3);
+assert.equal(estimated.teams[0].phases.in.cues[0].status, 'repeated_cue',
+  'repeated proximity estimates may contribute while remaining separately labelled');
+const notConsistent = summarizeTacticalPatterns([
+  frame(0), frame(1),
+  ...Array.from({ length: 3 }, (_, index) => frame(index + 2, {
+    ours: Array.from({ length: 11 }, (_, player) => ({
+      x: 40 + (player % 4) * 5, y: 40 + Math.floor(player / 4) * 5
+    }))
+  }))
+]);
+assert.equal(notConsistent.teams[0].phases.in.cues[0].qualifyingSamples, 2);
+assert.equal(notConsistent.teams[0].phases.in.cues[0].status, 'not_consistent',
+  'a cue seen in fewer than 60% of eligible samples must not be reported as recurring');
+const duplicateTimestamp = summarizeTacticalPatterns([
+  frame(0), frame(0), frame(1), frame(2)
+]);
+assert.equal(duplicateTimestamp.teams[0].phases.in.sampleCount, 3,
+  'duplicate timestamps must not inflate the number of tactical observations');
 const excluded = summarizeTacticalPatterns([
   frame(0, { status: 'single-sample-estimate', source: 'ball-proximity-estimate' }),
   frame(1, { status: 'unknown', source: 'ball-proximity-estimate' }),
