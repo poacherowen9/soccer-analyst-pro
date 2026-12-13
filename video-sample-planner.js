@@ -80,15 +80,27 @@
     const totalFrames = integer(plan.totalFrames, 'totalFrames', 1, MAX_FRAMES);
     const frameDurationUs = integer(plan.frameDurationUs, 'frameDurationUs', 1);
     const framesPerChunk = integer(plan.framesPerChunk, 'framesPerChunk', 1, MAX_FRAMES);
+    const durationUs = integer(plan.durationUs, 'durationUs', 1);
+    const startTimeUs = integer(plan.startTimeUs, 'startTimeUs', 0, durationUs - 1);
+    const endTimeUs = integer(plan.endTimeUs, 'endTimeUs', startTimeUs + 1, durationUs);
+    const targetFps = finite(plan.targetFps, 'targetFps');
+    const chunkSeconds = finite(plan.chunkSeconds, 'chunkSeconds');
+    if (targetFps < 0.1 || targetFps > 10 || Math.round(1000000 / targetFps) !== frameDurationUs ||
+        chunkSeconds < 5 || chunkSeconds > 120 ||
+        Math.max(1, Math.floor(chunkSeconds * 1000000 / frameDurationUs)) !== framesPerChunk ||
+        Math.ceil((endTimeUs - startTimeUs) / frameDurationUs) !== totalFrames) {
+      throw new TypeError('Plan timing fields are inconsistent');
+    }
     const chunkCount = Math.ceil(totalFrames / framesPerChunk);
     integer(chunkCount, 'chunkCount', 1, MAX_CHUNKS);
     if (plan.chunkCount !== chunkCount || !plan.checkpointPlan ||
+        Object.keys(plan.checkpointPlan).length !== 3 ||
         plan.checkpointPlan.totalFrames !== totalFrames ||
         plan.checkpointPlan.frameDurationUs !== frameDurationUs ||
         plan.checkpointPlan.framesPerChunk !== framesPerChunk) {
       throw new TypeError('Plan fields are inconsistent');
     }
-    return { totalFrames, frameDurationUs, framesPerChunk, chunkCount };
+    return { totalFrames, frameDurationUs, framesPerChunk, chunkCount, durationUs, startTimeUs, endTimeUs };
   }
 
   function getChunk(plan, index) {
