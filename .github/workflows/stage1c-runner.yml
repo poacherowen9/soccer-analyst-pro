@@ -19,5 +19,9 @@ jobs:
         run: |
           node --check video-sample-planner.js
           node --check tests/video-sample-planner.test.cjs
+          node --check video-anonymous-tracklets.js
+          node --check tests/video-anonymous-tracklets.test.cjs
       - name: Run deterministic sample planner tests
         run: node tests/video-sample-planner.test.cjs
+      - name: Run anonymous tracklet tests
+        run: node tests/video-anonymous-tracklets.test.cjs
