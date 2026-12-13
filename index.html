@@ -464,7 +464,7 @@ function parseMetricaTrackingCsv(text,sampleInterval=5){
   minByPeriod.set(period,Math.min(minByPeriod.has(period)?minByPeriod.get(period):Infinity,time));
   maxByPeriod.set(period,Math.max(maxByPeriod.has(period)?maxByPeriod.get(period):-Infinity,time));
  }
- const offsets=new Map();let previousEnd=0;
+ const offsets=new Map();let previousEnd=-Infinity;
  [...maxByPeriod.keys()].sort((a,b)=>a-b).forEach(period=>{
   const offset=minByPeriod.get(period)<=previousEnd?previousEnd+interval-minByPeriod.get(period):0;
   offsets.set(period,offset);previousEnd=Math.max(previousEnd,offset+maxByPeriod.get(period));
