@@ -347,7 +347,7 @@ References:
 
 ## Optional GSR-to-tactical-analyzer export
 
-MOT ground truth validates image-space detection and identity association. Separately, the GSR annotations contain pitch-space player positions, stable player IDs, jersey numbers, roles and team-side labels. The new `scripts/export_soccertrack_gsr_csv.py` streams the actual released COCO-style GSR JSON with `ijson` and exports a compact CSV accepted by the website's **Provider tracking-data import**. It uses `bbox_pitch.x_bottom_middle/y_bottom_middle` (not `bbox_image`) and maps the 105m × 68m centre-origin pitch coordinates into the website's portrait pitch coordinate system.
+MOT ground truth validates image-space detection and identity association. Separately, the GSR annotations contain pitch-space player positions, stable player IDs, jersey numbers, roles and team-side labels. The new `scripts/export_soccertrack_gsr_csv.py` streams the actual released COCO-style GSR JSON with `ijson` and exports a compact CSV accepted by the website's **tracking-data CSV import**. It uses `bbox_pitch.x_bottom_middle/y_bottom_middle` (not `bbox_image`) and maps the 105m × 68m centre-origin pitch coordinates into the website's portrait pitch coordinate system.
 
 Example for one first-half GSR file:
 
