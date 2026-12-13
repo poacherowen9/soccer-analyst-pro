@@ -3,9 +3,7 @@
 (function (root) {
   const CHUNK_BYTES = 1024 * 1024;
   const MAX_SOURCE_BYTES = 64 * 1024 * 1024 * 1024;
-  const encoder = new TextEncoder();
-  const prefix = encoder.encode('soccer-performance-lab:source-fingerprint:v1:');
-  const sizeGetter = Object.getOwnPropertyDescriptor(Blob.prototype, 'size').get;
+  const prefix = Uint8Array.from('soccer-performance-lab:source-fingerprint:v1:', character => character.charCodeAt(0));
 
   function checkAbort(signal) {
     if (signal && signal.aborted) {
@@ -37,6 +35,11 @@
     const signal = options.signal;
     if (signal != null && (typeof signal !== 'object' || typeof signal.aborted !== 'boolean')) throw new TypeError('Invalid abort signal');
     checkAbort(signal);
+    const blobPrototype = root.Blob && root.Blob.prototype;
+    const sizeGetter = blobPrototype && Object.getOwnPropertyDescriptor(blobPrototype, 'size')?.get;
+    if (typeof sizeGetter !== 'function' || typeof blobPrototype.slice !== 'function' || typeof blobPrototype.arrayBuffer !== 'function') {
+      throw new Error('Blob slice and arrayBuffer APIs are unavailable');
+    }
     let size;
     try { size = sizeGetter.call(source); } catch { throw new TypeError('A local Blob or File is required'); }
     if (!Number.isSafeInteger(size) || size < 0 || size > MAX_SOURCE_BYTES) throw new RangeError('Source exceeds size limit');
@@ -53,8 +56,8 @@
     let index = 0;
     for (let offset = 0; offset < size; offset += CHUNK_BYTES) {
       checkAbort(signal);
-      const slice = Blob.prototype.slice.call(source, offset, Math.min(offset + CHUNK_BYTES, size));
-      const buffer = await Blob.prototype.arrayBuffer.call(slice);
+      const slice = blobPrototype.slice.call(source, offset, Math.min(offset + CHUNK_BYTES, size));
+      const buffer = await blobPrototype.arrayBuffer.call(slice);
       checkAbort(signal);
       state = await digest(message(1, size, index, state, new Uint8Array(buffer)));
       index++;

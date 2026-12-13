@@ -73,6 +73,7 @@ function reference(bytes) {
   class OversizedBlob {
     get size() { return MAX_SOURCE_BYTES + 1; }
     slice() { throw new Error('must not read oversized input'); }
+    arrayBuffer() { throw new Error('must not read oversized input'); }
   }
   const browser = vm.createContext({ TextEncoder, Blob: OversizedBlob, crypto: globalThis.crypto });
   vm.runInContext(source, browser);
@@ -87,5 +88,15 @@ function reference(bytes) {
   const noCrypto = vm.createContext({ TextEncoder, Blob });
   vm.runInContext(source, noCrypto);
   await assert.rejects(noCrypto.SoccerVideoFingerprint.fingerprintSource(new Blob(['x'])), /Web Crypto/);
+  class LegacyBlob {
+    get size() { return 1; }
+    slice() {}
+  }
+  const legacy = vm.createContext({ Blob: LegacyBlob });
+  vm.runInContext(source, legacy);
+  await assert.rejects(legacy.SoccerVideoFingerprint.fingerprintSource(new LegacyBlob()), /Blob slice and arrayBuffer APIs/);
+  const noBlob = vm.createContext({});
+  vm.runInContext(source, noBlob);
+  await assert.rejects(noBlob.SoccerVideoFingerprint.fingerprintSource(null), /Blob slice and arrayBuffer APIs/);
   console.log('Source fingerprint tests passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
