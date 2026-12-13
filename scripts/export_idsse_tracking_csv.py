@@ -56,7 +56,11 @@ def frame_to_rows(frame, pitch_dimensions, match_start):
     timestamp_text = f"{timestamp:.3f}"
     state = getattr(frame.ball_state, "value", frame.ball_state)
     ball_alive = str(state or "").strip().lower() == "alive"
-    possession_team = _side(frame.ball_owning_team) if ball_alive else ""
+    # Kloppy currently maps every Sportec BallPossession value other than 1 to
+    # the away team, including missing/unknown values. Do not treat that lossy
+    # fallback as ground-truth possession. Keep the field blank so the website
+    # can apply its separately labelled proximity estimate when appropriate.
+    possession_team = ""
     rows = []
 
     for player, player_data in frame.players_data.items():
@@ -151,6 +155,7 @@ def export_dataset(dataset, output_path, start_seconds=None, end_seconds=None,
         "license": "CC BY 4.0",
         "citation": "Bassek et al. (2025), Scientific Data 12:195, DOI 10.1038/s41597-025-04505-y",
         "coordinates": "Kloppy Sportec centre-origin metric coordinates (x=length, y=width) mapped to normalized portrait pitch coordinates",
+        "possession": "Not exported: Kloppy currently maps non-home Sportec possession values, including potentially unknown values, to away; website proximity estimates remain separately labelled",
         "source_frame_rate_hz": metadata.frame_rate,
         "sample_rate_hz": target_fps,
         "teams": teams,
