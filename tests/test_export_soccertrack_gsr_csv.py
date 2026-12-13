@@ -35,6 +35,16 @@ class SoccerTrackGsrCsvTests(unittest.TestCase):
         self.assertEqual(row["jersey"], "9")
         self.assertEqual((row["x"], row["y"]), (50.0, 50.0))
 
+    def test_can_swap_left_and_right_team_labels(self):
+        annotation = {
+            "image_id": "3000001", "track_id": 9, "category_id": 1,
+            "attributes": {"role": "player", "player_id": "player-9",
+                           "team_side": "left", "jersey": "9"},
+            "bbox_pitch": {"x_bottom_middle": 0, "y_bottom_middle": 0},
+        }
+        row = annotation_to_tracking_row(annotation, {1: "person"}, left_team="away")
+        self.assertEqual(row["team"], "away")
+
     def test_exports_ball_as_special_tracking_row(self):
         annotation = {
             "image_id": "3000001", "category_id": 3,
