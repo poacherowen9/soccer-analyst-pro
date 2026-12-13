@@ -178,7 +178,7 @@ python scripts/evaluate_muvy_detections.py \
 
 The inference script reads extracted frames directly, so the MP4 does not need to be opened for this detection-only test. It downloads the standard torchvision COCO weights on first run and performs inference locally. It does not assign or evaluate persistent identities.
 
-The evaluator checks frame timing and reports detection-only person-like (player + goalkeeper + referee) and ball precision/recall/F1:
+The evaluator checks frame timing and reports detection-only person-like (person playing/player + goalkeeper + referee) and ball precision/recall/F1:
 
 ```bash
 python scripts/evaluate_muvy_detections.py \
@@ -189,6 +189,8 @@ python scripts/evaluate_muvy_detections.py \
 ```
 
 The prediction export must use the same video and sampled timestamps. `--stride 5` evaluates every fifth source frame, starting with frame 1. MUVY evaluation is separate from the SoccerTrack MOT evaluator and intentionally omits all identity metrics.
+
+For the SoccerTrack MOT converter, MOT frame IDs are normally 1-indexed while OpenCV video frame indexes are 0-indexed. The converter detects a zero-based sequence when the first annotated frame is frame 0, maps annotation frame IDs to zero-based `sourceFrame` values, and supports `--frame-index-base 0|1` when a sequence begins after frame 0 and automatic inference is ambiguous. MOT rows with `conf=0` are preserved as ignore regions; unmatched predictions substantially covered by those regions are excluded from false-positive and ID-false-positive counts, while ignored boxes do not count as missed players.
 
 ## What this benchmark does and does not prove
 
