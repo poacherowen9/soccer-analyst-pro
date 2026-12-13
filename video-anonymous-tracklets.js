@@ -33,7 +33,7 @@
     return {
       format: FORMAT, version: VERSION, nextId: 1,
       lastTimestampSeconds: null, active: [], completed: [],
-      stats: { frames: 0, acceptedPersonDetections: 0, malformedDetections: 0, ambiguousDetections: 0, unassignedDetections: 0 }
+      stats: { frames: 0, acceptedPersonDetections: 0, malformedDetections: 0, lowConfidenceDetections: 0, ambiguousDetections: 0, unassignedDetections: 0 }
     };
   }
   function restoreState(input) {
@@ -63,7 +63,8 @@
     const maxGap = options.maxGapSeconds ?? 2.5;
     const ambiguityMargin = options.ambiguityMargin ?? 0.08;
     const maxCenterDistance = options.maxCenterDistance ?? 0.08;
-    for (const [value, name, min] of [[maxGap, 'maxGapSeconds', 0.001], [ambiguityMargin, 'ambiguityMargin', 0], [maxCenterDistance, 'maxCenterDistance', 0.001]]) {
+    const minConfidence = options.minConfidence ?? 0.3;
+    for (const [value, name, min] of [[maxGap, 'maxGapSeconds', 0.001], [ambiguityMargin, 'ambiguityMargin', 0], [maxCenterDistance, 'maxCenterDistance', 0.001], [minConfidence, 'minConfidence', 0]]) {
       finite(value, name);
       if (value < min || (name !== 'maxGapSeconds' && value > 1)) throw new RangeError('Invalid ' + name);
     }
@@ -74,6 +75,9 @@
       if (label !== 'person') return { raw: { ...raw }, index, valid: false, reason: 'not_person' };
       if (!validBox(raw.box) || !Number.isFinite(raw.score) || raw.score < 0 || raw.score > 1) {
         return { raw: { ...raw }, index, valid: false, reason: 'invalid_detection' };
+      }
+      if (raw.score < minConfidence) {
+        return { raw: { ...raw, associationStatus: 'low_confidence_unassigned' }, index, valid: false, reason: 'low_confidence' };
       }
       return { raw: { ...raw, box: { ...raw.box } }, index, valid: true, reason: null };
     });
@@ -148,7 +152,8 @@
     }
     state.stats.frames++;
     state.stats.malformedDetections += detections.filter(item => !item.valid && item.reason === 'invalid_detection').length;
-    state.stats.unassignedDetections += detections.filter(item => item.valid && !item.raw.trackletId).length;
+    state.stats.lowConfidenceDetections += detections.filter(item => item.reason === 'low_confidence').length;
+    state.stats.unassignedDetections += detections.filter(item => (item.valid && !item.raw.trackletId) || item.reason === 'low_confidence').length;
     state.active = active;
     state.lastTimestampSeconds = timestamp;
     return {
