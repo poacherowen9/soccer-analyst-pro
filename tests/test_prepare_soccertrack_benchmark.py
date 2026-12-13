@@ -92,6 +92,31 @@ class SoccerTrackGroundTruthTests(unittest.TestCase):
             self.assertEqual(result["source"], "MOTChallenge annotations")
             self.assertEqual(result["license"], "Unspecified")
 
+    def test_class_filter_can_be_overridden_for_other_mot_exports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            info = root / "seqinfo.ini"
+            info.write_text(
+                "[Sequence]\nframeRate=25\nseqLength=5\nimWidth=100\nimHeight=50\n",
+                encoding="utf-8",
+            )
+            gt = root / "gt.txt"
+            gt.write_text(
+                "1,7,10,10,10,20,1,1,1\n"
+                "1,8,30,10,10,20,1,2,1\n",
+                encoding="utf-8",
+            )
+            players = convert(gt, info, start_frame=1, end_frame=1, stride=1)
+            alternate = convert(
+                gt, info, start_frame=1, end_frame=1, stride=1, class_id=2
+            )
+            all_classes = convert(
+                gt, info, start_frame=1, end_frame=1, stride=1, class_id=None
+            )
+            self.assertEqual([x["id"] for x in players["frames"][0]["objects"]], ["7"])
+            self.assertEqual([x["id"] for x in alternate["frames"][0]["objects"]], ["8"])
+            self.assertEqual(len(all_classes["frames"][0]["objects"]), 2)
+
     def test_rejects_invalid_bounds_and_bad_rows(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
