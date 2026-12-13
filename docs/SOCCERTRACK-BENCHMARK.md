@@ -128,7 +128,22 @@ This is an algorithm experiment, not a verified accuracy improvement. Compare bo
 
 ## Public supplementary footage: MUVY
 
-SoccerTrack v2 is the preferred full-pitch tracking benchmark, but its Hugging Face release is gated and requires account access approval. If you do not want to request gated access, use MUVY as a supplementary detection-only dataset:
+SoccerTrack v2 is the primary full-pitch tracking benchmark. Its Hugging Face release is gated, but the official project page also provides a public Google Drive mirror under the dataset's CC BY 4.0 license. No Hugging Face login, NDA, or access application is needed for the public mirror. Download only the held-out match and its annotations instead of the full dataset:
+
+- Official project page and public Google Drive mirror: https://atomscott.github.io/SoccerTrack-v2/
+- Direct public Google Drive folder: https://drive.google.com/drive/folders/1N2Qx2qkFgRtpbHitl2Vh6sLVYGgqkWwn?usp=sharing
+- Dataset license: CC BY 4.0, with attribution required.
+- The downloader lists the public folder and selects only the requested match files:
+
+```bash
+python scripts/download_soccertrack_drive_match.py \
+  --match 117093 --out data/soccertrack-v2 \
+  --assets video mot gsr bas --dry-run
+```
+
+Remove `--dry-run` to download those selected files. The default match is 117093, held out from the existing 117092 development baseline. The helper uses the public Drive folder and does not request credentials. It deliberately excludes raw calibration files unless requested separately.
+
+MUVY remains a supplementary detection-only stress test for varied spectator camera angles:
 
 - Dataset record: https://zenodo.org/records/13883315
 - Project page and download instructions: https://swperfi-project.github.io/Pages-dev/MuvyDataset-page/
@@ -182,9 +197,14 @@ SoccerTrack v2 uses fixed panoramic full-pitch footage. It is suitable for measu
 Ground truth is for evaluation only. Do not feed annotation boxes or IDs into the detector/tracker. Keep the benchmark split and model settings in the manifest, and report failures rather than silently dropping difficult frames.
 
 
-## One-click M1 preparation in Google Colab
+## One-click held-out match preparation in Google Colab
 
-A ready-to-run notebook is available at
+A no-login notebook for public Google Drive match 117093 is available at
+`notebooks/soccertrack_v2_heldout_117093_colab.ipynb`. It downloads only the selected match assets, creates a 10-second reference-aligned sample, and compares greedy versus motion-predictive local tracking against the official MOT annotations. No Hugging Face token or NDA is required. It keeps all footage and outputs in the temporary Colab runtime and does not upload them.
+
+## Legacy M1 preparation in Google Colab
+
+The original M1 notebook remains available at
 [`notebooks/soccertrack_v2_m1_colab.ipynb`](../notebooks/soccertrack_v2_m1_colab.ipynb).
 To open it in Google Colab, use:
 
