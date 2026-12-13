@@ -176,7 +176,7 @@
       onProgress = () => {}, isPaused = () => false, waitWhilePaused = async () => {},
       captureFrame = captureVideoFrame, canvasFactory, cryptoProvider = root.crypto,
       modelVersion, runtimeVersion, inferenceSettings = {}, runnerVersion = 1,
-      timeoutMs = DEFAULT_TIMEOUT_MS
+      timeoutMs = DEFAULT_TIMEOUT_MS, timestampToleranceUs = 250000
     } = options;
     if (!video || typeof video.addEventListener !== 'function') throw new TypeError('A browser video element is required');
     const mediaUrl = video.currentSrc || video.src || '';
@@ -192,10 +192,13 @@
       throw new Error('Loaded video duration does not match the sample plan');
     }
     planner.assertPlan(plan);
+    if (!Number.isSafeInteger(timestampToleranceUs) || timestampToleranceUs < 0 || timestampToleranceUs > 2000000) {
+      throw new RangeError('timestampToleranceUs must be an integer from 0 to 2000000');
+    }
     throwIfAborted(signal);
 
     const sourceFingerprint = await fingerprint.fingerprintSource(file, { signal });
-    const settings = { runnerVersion, modelVersion, runtimeVersion, inferenceSettings, plan };
+    const settings = { runnerVersion, modelVersion, runtimeVersion, inferenceSettings, timestampToleranceUs, plan };
     const settingsSignature = await sha256Text(stable(settings), cryptoProvider);
     const planSignature = checkpoint.planSignature(plan.checkpointPlan);
     const checkpointKey = 'checkpoint:' + makeKey(sourceFingerprint, settingsSignature, planSignature, 'all');
@@ -220,6 +223,8 @@
     let completedSamples = 0;
     let uniqueTimestampSamples = 0;
     let duplicateDecodedSamples = 0;
+    let inferredSamples = 0;
+    let timestampRejectedSamples = 0;
     let lastTimestampUs = null;
     const timestampSourceCounts = {};
     const detectionsSummary = { person: 0, sportsBall: 0 };
@@ -241,6 +246,8 @@
             observation.requestedTimestampUs !== sample.timestampUs ||
             !Number.isSafeInteger(observation.decodedTimestampUs) ||
             typeof observation.timestampSource !== 'string' ||
+            !Number.isSafeInteger(observation.timestampDriftUs) ||
+            !['inferred', 'timestamp_out_of_tolerance', 'duplicate_decoded_frame'].includes(observation.sampleStatus) ||
             typeof observation.duplicateDecodedFrame !== 'boolean' || !Array.isArray(observation.detections)) {
           throw new Error('Stored chunk contains invalid sample provenance');
         }
@@ -249,10 +256,15 @@
       completedSamples += saved.observations.length;
       for (const observation of saved.observations) {
         timestampSourceCounts[observation.timestampSource] = (timestampSourceCounts[observation.timestampSource] || 0) + 1;
-        if (observation.duplicateDecodedFrame) duplicateDecodedSamples++;
-        else {
+        if (observation.duplicateDecodedFrame) {
+          if (lastTimestampUs === null || observation.decodedTimestampUs > lastTimestampUs) throw new Error('Stored duplicate timestamp provenance is inconsistent');
+          duplicateDecodedSamples++;
+        } else {
+          if (lastTimestampUs !== null && observation.decodedTimestampUs <= lastTimestampUs) throw new Error('Stored frame timestamps are not strictly increasing');
           uniqueTimestampSamples++;
-          if (Number.isSafeInteger(observation.decodedTimestampUs)) lastTimestampUs = observation.decodedTimestampUs;
+          lastTimestampUs = observation.decodedTimestampUs;
+          if (observation.sampleStatus === 'inferred') inferredSamples++;
+          if (observation.sampleStatus === 'timestamp_out_of_tolerance') timestampRejectedSamples++;
         }
         for (const detection of observation.detections || []) {
           if (detection.label === 'person') detectionsSummary.person++;
@@ -281,9 +293,14 @@
         const timing = await seekVideo(video, sample.timestampSeconds, { signal, timeoutMs });
         const decodedTimestampUs = Math.round(timing.actualTime * 1000000);
         const duplicateDecodedFrame = lastTimestampUs !== null && decodedTimestampUs <= lastTimestampUs;
+        const timestampDriftUs = decodedTimestampUs - sample.timestampUs;
         let detections = [];
+        let sampleStatus = duplicateDecodedFrame ? 'duplicate_decoded_frame' : 'timestamp_out_of_tolerance';
         let dimensions = { width: Number(video.videoWidth) || 0, height: Number(video.videoHeight) || 0 };
         if (!duplicateDecodedFrame) {
+          uniqueTimestampSamples++;
+          lastTimestampUs = decodedTimestampUs;
+          if (Math.abs(timestampDriftUs) <= timestampToleranceUs) {
           const frame = await captureFrame(video, canvasFactory);
           dimensions = { width: frame.width, height: frame.height };
           const inference = validateInference(await inferFrame(frame, {
@@ -294,11 +311,14 @@
             coordinateSpace: 'source-video-pixels'
           }), frame.width, frame.height);
           detections = inference.detections;
-          lastTimestampUs = decodedTimestampUs;
-          uniqueTimestampSamples++;
+          sampleStatus = 'inferred';
+          inferredSamples++;
           for (const detection of detections) {
             if (detection.label === 'person') detectionsSummary.person++;
             if (detection.label === 'sports ball') detectionsSummary.sportsBall++;
+          }
+          } else {
+            timestampRejectedSamples++;
           }
         } else {
           duplicateDecodedSamples++;
@@ -308,7 +328,9 @@
           sampleIndex: sample.sampleIndex,
           requestedTimestampUs: sample.timestampUs,
           decodedTimestampUs,
+          timestampDriftUs,
           timestampSource: timing.timestampSource,
+          sampleStatus,
           duplicateDecodedFrame,
           width: dimensions.width,
           height: dimensions.height,
@@ -342,7 +364,7 @@
         const saved = await store.get(storagePrefix + chunkIndex);
         for (let offset = 0; offset < saved.observations.length; offset++) {
           const observation = saved.observations[offset];
-          if (observation.duplicateDecodedFrame) continue;
+          if (observation.duplicateDecodedFrame || observation.sampleStatus !== 'inferred') continue;
           const normalized = observation.detections.map(detection => ({
             ...detection,
             box: {
@@ -370,6 +392,10 @@
       processedSamples: completedSamples,
       expectedSamples: plan.totalFrames,
       processedFrameCoverage: plan.totalFrames ? completedSamples / plan.totalFrames : 0,
+      inferredSamples,
+      inferenceCoverage: plan.totalFrames ? inferredSamples / plan.totalFrames : 0,
+      timestampRejectedSamples,
+      timestampToleranceUs,
       uniqueTimestampSamples,
       duplicateDecodedSamples,
       timestampSourceCounts,
