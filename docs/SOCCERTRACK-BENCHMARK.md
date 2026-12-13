@@ -74,6 +74,19 @@ Run it with `python scripts/prepare_soccertrack_benchmark.py --help` for all opt
 
 The report includes person/ball precision and recall, IDF1, ID switches, fragmentations, and tracklet-ID coverage. A valid comparison requires identical ordered timestamps and the same video frames. Do not compare a tracker run on a different crop, resize, or sample schedule.
 
+## Confidence-threshold calibration
+
+After exporting a browser detection JSON, compare confidence cutoffs against the same labeled reference without rerunning inference:
+
+```bash
+python scripts/sweep_detection_thresholds.py \
+  path/to/reference.json path/to/predictions.json \
+  --thresholds 0.10,0.20,0.30,0.35,0.40,0.50,0.60,0.70,0.80,0.90 \
+  --iou 0.5 --out path/to/threshold-sweep.json
+```
+
+The sweep reports person and sports-ball precision, recall and F1 alongside IDF1, identity switches, fragmentations and tracklet-ID coverage. It filters the saved detections by their recorded confidence; it does not rerun the model or repair missed detections and identity switches. Use it to inspect the precision/recall trade-off on a development/validation match, then rerun inference at a selected threshold before producing a final benchmark export. Do not tune against held-out test matches. Keep the original export unchanged.
+
 ## What this benchmark does and does not prove
 
 SoccerTrack v2 uses fixed panoramic full-pitch footage. It is suitable for measuring detection and identity continuity in that camera setup. It does not establish performance on broadcast footage with zooms, pans, replays or cuts. We will need a separate broadcast benchmark before making those claims.
