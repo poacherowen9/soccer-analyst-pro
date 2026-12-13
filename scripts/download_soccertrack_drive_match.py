@@ -15,9 +15,9 @@ ASSET_DIRS = {"video": "videos", "mot": "mot", "gsr": "gsr", "bas": "bas"}
 def belongs_to_match(relative_path, match_id, assets):
     parts = PurePosixPath(str(relative_path)).parts
     for asset in assets:
-        directory = ASSET_DIRS[asset]
+        directory = ASSET_DIRS[asset].casefold()
         for index, part in enumerate(parts[:-1]):
-            if part != directory:
+            if part.casefold() != directory:
                 continue
             child = parts[index + 1]
             if child == match_id:
@@ -52,16 +52,26 @@ def download_match(match_id, output, assets=("video", "mot", "gsr", "bas"),
     categories_found = set()
     for item in selected:
         parts = PurePosixPath(item.path).parts
+        normalized_parts = {part.casefold() for part in parts}
         categories_found.update(asset for asset, directory in ASSET_DIRS.items()
-                                if directory in parts)
+                                if directory.casefold() in normalized_parts)
         print(f"{'Would download' if dry_run else 'Selected'}: {item.path}")
 
     required = {"video", "mot"}
     missing = required - categories_found
     if missing:
+        found_text = ", ".join(sorted(categories_found)) if categories_found else "none"
+        selected_text = ", ".join(item.path for item in selected[:12])
         raise RuntimeError(
-            "The public mirror did not return required match assets: "
-            + ", ".join(sorted(missing))
+            "The public Google Drive mirror is incomplete for this match. "
+            "Missing required asset(s): " + ", ".join(sorted(missing)) + ". "
+            "Asset categories returned: " + found_text + ". "
+            "Selected paths: " + (selected_text or "none") + ". "
+            "The official SoccerTrack v2 page warns that the Drive mirror may lag. "
+            "This is a source-file availability issue, not a Colab setup problem. "
+            "Do not substitute GSR bbox_image values for MOT ground truth: the "
+            "dataset documentation explicitly says image-space scoring must use MOT. "
+            "No benchmark files were downloaded."
         )
     if dry_run:
         print(f"Dry run complete: {len(selected)} files selected; no files downloaded.")
