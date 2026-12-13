@@ -365,3 +365,16 @@ The output can be imported into the live website's tracking-data analyzer. The e
 
 This is a **tactical-analysis reference export**, not a detector output and not an image-space MOT score. The GSR release has documented schema divergences: COCO object layout, string/prefixed image IDs, nested attributes, and a degenerate left/middle/right pitch triplet. The exporter handles the documented released fields and streams the multi-gigabyte annotation file rather than loading it all into memory. It downloads only the requested half to avoid the second large JSON file.
 
+
+
+## MOT data access status (2026-12-13)
+
+A fresh check of the canonical Hugging Face dataset page confirms that it contains a `mot/` folder with curated bounding-box annotations and paired clips, and that match `128057` is an official test-split match. However, the Hugging Face file browser is gated: it explicitly requires a user to log in and agree to share Hugging Face account information before files can be accessed. This project will not bypass that gate, request credentials, or ask the user to accept terms they have not approved. The public Google Drive mirror remains incomplete for `mot/128057_1st`, as verified by the user's Colab run.
+
+The separate SoccerTrack Challenge 2025 page links a second public Google Drive folder, but its published rules describe bounding-box files as **training-set only**. It therefore cannot be represented as a source of held-out test ground truth for `128057` without verifying the actual file listing and annotation split. It is a possible development-data source, not a replacement for the held-out benchmark.
+
+- Canonical dataset page: https://huggingface.co/datasets/atomscott/soccertrack-v2 (gated file access; no anonymous download assumed).
+- Challenge page and separate Drive folder: https://sites.google.com/g.sp.m.is.nagoya-u.ac.jp/stc2025 (training-set boxes only according to the published page).
+- The challenge folder is https://drive.google.com/drive/folders/1_o78gcL4j0xHxbRjSR1Evs4VLXCr2ncD?usp=drive_link.
+
+Until a public, no-login held-out MOT annotation source is verified, do not report MOT scores for `128057`. Keep the existing notebook's fail-fast behavior. GSR remains a separate pitch-space tactical reference and is not a substitute for image-space MOT boxes.
