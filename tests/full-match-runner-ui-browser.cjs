@@ -52,6 +52,8 @@ const { chromium } = require('playwright');
       };
     });
     await page.goto('http://127.0.0.1:4175/index.html');
+    const escapedReportText = await page.evaluate(() => window.splEscapeReportText('<script>alert("x")</script> & coach\'s note'));
+    assert.equal(escapedReportText, '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; coach&#39;s note', 'report text must be HTML-escaped before insertion');
     await page.locator('[data-page="video"]').click();
     const externalRequests = [];
     page.on('request', request => {
