@@ -74,6 +74,10 @@ Run it with `python scripts/prepare_soccertrack_benchmark.py --help` for all opt
 
 The report includes person/ball precision and recall, IDF1, ID switches, fragmentations, and tracklet-ID coverage. A valid comparison requires identical ordered timestamps and the same video frames. Do not compare a tracker run on a different crop, resize, or sample schedule.
 
+The MOTChallenge converter is format-generic despite its historical SoccerTrack filename. It accepts any sequence with a standard `gt.txt` and `seqinfo.ini`; use `--source-name` and `--license` to record the actual dataset metadata rather than inheriting the SoccerTrack defaults. For a future dataset whose rights are not verified, use an explicit label such as `--license "Unverified; do not use for model training or reporting"` and do not treat that as permission to use the data. This allows compatible sequences to be tested without silently misattributing their source or license.
+
+
+
 ## Confidence-threshold calibration
 
 After exporting a browser detection JSON, compare confidence cutoffs against the same labeled reference without rerunning inference:
