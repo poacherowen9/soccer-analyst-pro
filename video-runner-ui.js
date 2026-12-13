@@ -218,6 +218,7 @@
       '</td><td>' + escapeReportText(shape.consistentFrames ?? 0) +
       '</td><td>' + escapeReportText(shape.consistentRuns ?? 0) + ' / ' + escapeReportText(shape.sustainedRuns ?? 0) +
       '</td><td>' + (shape.longestSustained !== null && shape.longestSustained !== undefined && Number.isFinite(Number(shape.longestSustained)) ? Number(shape.longestSustained).toFixed(1) + 's' : 'Not available') +
+      '</td><td>' + (shape.largestStableGapSeconds !== null && shape.largestStableGapSeconds !== undefined && Number.isFinite(Number(shape.largestStableGapSeconds)) ? Number(shape.largestStableGapSeconds).toFixed(2) + 's' : 'Not established') +
       '</td></tr>').join('');
     const formationTemporalCaution = Number(formation?.frameCount) < 5
       ? '<p><strong>Temporal evidence caution:</strong> Only ' + escapeReportText(formation.frameCount ?? 0) +
@@ -229,8 +230,15 @@
         escapeReportText(formationShapes.length) +
         ' team/phase shape pattern(s). These are sample-based geometric observations, not a definitive tactical verdict.</p>' +
         formationTemporalCaution +
+        '<p>Sampling cadence: largest observed gap ' +
+        (formation.temporalCadence?.maxSampleGapSeconds !== null && formation.temporalCadence?.maxSampleGapSeconds !== undefined
+          ? Number(formation.temporalCadence.maxSampleGapSeconds).toFixed(2) + ' seconds'
+          : 'not available') + '; stable-run gap threshold ' +
+        Number(formation.temporalCadence?.thresholdSeconds ?? 4.05).toFixed(2) +
+        ' seconds. Cadence compatible: ' + (formation.temporalCadence?.compatible ? 'yes' : 'no') +
+        '. A stable run requires at least three same-phase, same-shape samples inside that gap threshold.</p>' +
         '<p>Possession evidence: explicit labels ' + escapeReportText(formation.explicitFrames ?? 0) + ', repeated proximity-estimated phase samples ' + escapeReportText(formation.phaseEstimated ?? 0) + ', isolated estimates ' + escapeReportText(formation.singleEstimateFrames ?? 0) + ', contested samples ' + escapeReportText(formation.contestedFrames ?? 0) + ', and otherwise unconfirmed samples ' + escapeReportText(formation.unconfirmedFrames ?? 0) + '.</p>' +
-        (formationRows ? '<div class="table-wrap"><table class="formation-table"><caption>Coach-reviewed sample-based formation evidence</caption><thead><tr><th scope="col">Team</th><th scope="col">Possession phase</th><th scope="col">Estimated shape</th><th scope="col">Shape samples / eligible</th><th scope="col">Sample share</th><th scope="col">Geometry confidence</th><th scope="col">Evidence grades</th><th scope="col">Consistent frames</th><th scope="col">Consistent / sustained runs</th><th scope="col">Longest sustained run</th></tr></thead><tbody>' + formationRows + '</tbody></table></div>' : '<p>No valid 11-player shape patterns were recorded.</p>')
+        (formationRows ? '<div class="table-wrap"><table class="formation-table"><caption>Coach-reviewed sample-based formation evidence</caption><thead><tr><th scope="col">Team</th><th scope="col">Possession phase</th><th scope="col">Estimated shape</th><th scope="col">Shape samples / eligible</th><th scope="col">Sample share</th><th scope="col">Geometry confidence</th><th scope="col">Evidence grades</th><th scope="col">Consistent frames</th><th scope="col">Consistent / sustained runs</th><th scope="col">Longest sustained run</th><th scope="col">Largest gap within stable run</th></tr></thead><tbody>' + formationRows + '</tbody></table></div>' : '<p>No valid 11-player shape patterns were recorded.</p>')
       : '<h2>Formation review</h2><p>Not completed. Run the coach-assisted formation review and calibrate the pitch to add this section.</p>';
     const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Full-match sampled analysis report</title>' +
