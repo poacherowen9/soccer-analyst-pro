@@ -440,6 +440,7 @@
     });
     return assignmentSaveChain;
   }
+  window.splSaveFormationAssignments = saveFormationAssignments;
   function invalidateFormationAnalysis() {
     lastFormationAnalysis = null;
     window.splFullMatchFormationAnalysis = null;
