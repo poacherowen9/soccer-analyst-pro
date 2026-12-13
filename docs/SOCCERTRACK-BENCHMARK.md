@@ -49,6 +49,7 @@ python /path/to/soccer-analyst-pro/scripts/prepare_soccertrack_benchmark.py \
   --gt data/mot/117092/gt/gt.txt \
   --seqinfo data/mot/117092/seqinfo.ini \
   --start-frame 0 --end-frame 249 --stride 5 \
+  --source-name "SoccerTrack v2 MOTChallenge annotations" --license "CC BY 4.0" \
   --out data/benchmark/reference.json
 ```
 
