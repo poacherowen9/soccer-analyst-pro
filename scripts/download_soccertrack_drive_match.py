@@ -56,6 +56,12 @@ def select_match_files(files, match_id, assets, half=None):
 
 def download_match(match_id, output, assets=("raw", "mot"),
                    folder_url=DRIVE_FOLDER_URL, dry_run=False, half=None):
+    requested = set(assets)
+    unknown = requested - set(ASSET_DIRS)
+    if not requested or unknown:
+        raise ValueError(f"unknown or empty asset selection: {sorted(unknown)}")
+    if half not in (None, "first", "second"):
+        raise ValueError("half must be first or second")
     try:
         import gdown
     except ImportError as error:
