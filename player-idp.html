@@ -19,6 +19,32 @@ textarea{min-height:80px;resize:vertical}.corner{border:1px solid var(--line);bo
 .btn{border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:#fff;font:inherit;font-weight:700;cursor:pointer}.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}.actions{display:flex;gap:8px;flex-wrap:wrap}.scale{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.scale span{background:#f1f4f8;padding:5px 8px;border-radius:6px;font-size:12px}
 @media(max-width:650px){.grid{grid-template-columns:1fr}.skill{grid-template-columns:1fr 1fr}.skill .skill-note{grid-column:1/-1}}
 @media print{body{background:#fff}header{background:#fff;color:#000;padding:10px 0;border-bottom:1px solid #ccc}header small{color:#555}main{max-width:none;margin:0;padding:0}.card{break-inside:avoid;box-shadow:none}.actions,.notice a{display:none!important}input,select,textarea{border:0;border-bottom:1px solid #aaa;border-radius:0;padding:4px 0}}
+
+/* Premium dark coaching workspace */
+:root{color-scheme:dark;--bg:#080f1b;--ink:#e8eef6;--muted:#94a5b9;--line:#293b50;--soft:#111d2d}
+html{background:#080f1b}body{background:radial-gradient(ellipse at 80% -10%,rgba(45,91,125,.2),transparent 38%),linear-gradient(180deg,#0b1422,#080f1b 70%,#0a1320)!important;color:#e8eef6!important}
+header,.top{background:linear-gradient(115deg,#0d1928,#14283d 70%,#183448)!important;color:#f4f8fc!important;border:1px solid #2a4057!important;box-shadow:0 15px 34px rgba(0,0,0,.22)}
+header small,.top p{color:#a9bacb!important}
+header .logo{background:linear-gradient(145deg,#c0f77b,#85cf4b)!important;color:#102033!important}
+main,.shell{color:#e8eef6!important}
+.card,.panel,.corner,.score,.stat,.insight,.history-item{background:linear-gradient(145deg,#142235,#101c2b)!important;color:#e8eef6!important;border:1px solid #293d53!important;box-shadow:0 12px 30px rgba(0,0,0,.18)!important}
+h1,h2,h3,.card h3,.score label,.stat b{color:#edf3fa!important}
+.muted,.hint,.status,.legend-item,.history-item{color:#93a6bb!important}
+label,.field label{color:#aebed0!important}
+input,select,textarea,.field input,.field select,.score select{background:#0c1725!important;color:#e8eef6!important;border:1px solid #354a60!important}
+input::placeholder,textarea::placeholder{color:#71869c!important}
+input:focus,select:focus,textarea:focus{border-color:#a6e66b!important;box-shadow:0 0 0 3px rgba(181,243,107,.12)!important;outline:0}
+.btn{background:#1a2a3d!important;color:#e3edf7!important;border:1px solid #3a5068!important}
+.btn:hover{background:#243950!important;border-color:#607c96!important}
+.btn.primary{background:linear-gradient(135deg,#c0f77b,#91d955)!important;border-color:#a8e66a!important;color:#102033!important}
+.notice{background:#17283a!important;border-color:#3a5067!important;color:#d0dce9!important}
+.hero{background:radial-gradient(circle at 90% 0,rgba(181,243,107,.12),transparent 36%),linear-gradient(120deg,#0c1726,#18344a)!important;border-color:#38536a!important}
+.insight{background:#1b332d!important;border-color:#355744!important}.insight.weak{background:#382d20!important;border-color:#5a4930!important}
+.chip,.scale span{background:#263b4d!important;color:#cce8ae!important}
+.stat{background:#17283a!important}.stat b{color:#c7f18f!important}
+a{color:#b9e984}hr{border-color:#2a3d52}
+@media print{body,html{background:#fff!important;color:#111!important}header{background:#fff!important;color:#111!important}.card,.panel,.corner,.score,.stat{background:#fff!important;color:#111!important;box-shadow:none!important;border-color:#ccc!important}h1,h2,h3,label,.muted{color:#111!important}}
+
 </style>
 </head>
 <body>
