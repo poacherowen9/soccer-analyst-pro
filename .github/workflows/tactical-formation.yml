@@ -1,0 +1,39 @@
+name: Tactical Formation Engine Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tactical-formation-engine.js'
+      - 'tests/tactical-formation.test.cjs'
+      - '.github/workflows/tactical-formation.yml'
+  push:
+    branches: [feature/tactical-formation-engine-prototype]
+    paths:
+      - 'tactical-formation-engine.js'
+      - 'tests/tactical-formation.test.cjs'
+      - '.github/workflows/tactical-formation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tactical-formation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check JavaScript syntax
+        run: |
+          node --check tactical-formation-engine.js
+          node --check tests/tactical-formation.test.cjs
+      - name: Run deterministic formation fixtures
+        run: node tests/tactical-formation.test.cjs
