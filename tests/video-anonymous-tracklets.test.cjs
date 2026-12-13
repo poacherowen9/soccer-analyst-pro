@@ -126,6 +126,32 @@ assert.equal(cameraMatched.detections[0].trackletId, 'T1');
 assert.ok(Math.abs(cameraMatched.state.active[0].velocity.x) < 1e-9,
   'accepted camera translation must be removed from person motion velocity');
 
+const redAppearance = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const blueAppearance = [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+let appearanceState = tracker.updateState(tracker.createState(), {
+  timestampSeconds: 0,
+  detections: [
+    { label: 'person', score: 0.9, box: box(0.2), appearance: redAppearance },
+    { label: 'person', score: 0.9, box: box(0.3), appearance: blueAppearance }
+  ]
+}).state;
+const appearanceMatched = tracker.updateState(appearanceState, {
+  timestampSeconds: 0.5,
+  detections: [
+    { label: 'person', score: 0.9, box: box(0.245), appearance: redAppearance },
+    { label: 'person', score: 0.9, box: box(0.255), appearance: blueAppearance }
+  ]
+});
+assert.equal(appearanceMatched.detections[0].trackletId, 'T1',
+  'shirt appearance should help preserve a track when two players pass close together');
+assert.equal(appearanceMatched.detections[1].trackletId, 'T2',
+  'appearance-assisted association should preserve the second nearby track');
+assert.ok(tracker.appearanceDistance(redAppearance, blueAppearance) > 0.9);
+assert.throws(() => tracker.updateState(tracker.createState(), {
+  timestampSeconds: 0,
+  detections: [{ label: 'person', score: 0.9, box: box(0.2), appearance: [1, 0] }]
+}), /invalid_detection/);
+
 assert.deepEqual(tracker.minimumCostAssignment([[0, 0.49], [0.49, 1e6]], 0.5), [0, -1],
   'person assignment must prefer one costly match plus one unmatched track over two costly matches');
 
