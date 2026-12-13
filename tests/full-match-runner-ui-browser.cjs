@@ -83,8 +83,8 @@ const { chromium } = require('playwright');
       if (typeof parse !== 'function') throw new Error('Metrica parser is not exposed for deterministic tests');
       const csv = [
         ',,,Home',
-        ',,,',
-        'Period,Frame,Time [s],Player1,Ball',
+        'Period,Frame,Time [s],,,,,',
+        'Period,Frame,Time [s],Player1,,Ball,',
         '1,3,10,10,20,50,60',
         '1,1,0,20,30,51,61',
         '1,2,4,30,40,52,62',
