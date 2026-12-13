@@ -78,7 +78,8 @@ def sha256_file(path):
 
 
 def run(weights_path, video_path, reference_path, output_path, confidence=0.25,
-        imgsz=1280, tracker="greedy", max_age=2, mapx_path=None, mapy_path=None):
+        imgsz=1280, tracker="greedy", max_age=2, mapx_path=None, mapy_path=None,
+        tracker_config="bytetrack.yaml"):
     import cv2
     import numpy as np
     import torch
@@ -133,7 +134,7 @@ def run(weights_path, video_path, reference_path, output_path, confidence=0.25,
             result = model.track(
                 source=image, conf=confidence, imgsz=imgsz,
                 device=device, verbose=False, persist=True,
-                tracker="bytetrack.yaml",
+                tracker=tracker_config,
             )[0]
         else:
             result = model.predict(
@@ -185,7 +186,7 @@ def run(weights_path, video_path, reference_path, output_path, confidence=0.25,
         "confidenceThreshold": confidence,
         "imageSize": imgsz,
         "tracker": tracker,
-        "trackerConfig": "bytetrack.yaml" if tracker == "bytetrack" else None,
+        "trackerConfig": tracker_config if tracker == "bytetrack" else None,
         "calibration": "SoccerTrack v2 fisheye remap" if mapx is not None else None,
         "frames": predictions,
     }
@@ -207,13 +208,15 @@ def main():
     parser.add_argument("--max-age", type=int, default=2)
     parser.add_argument("--mapx", type=Path, help="Optional SoccerTrack v2 fisheye remap mapx.npy")
     parser.add_argument("--mapy", type=Path, help="Optional SoccerTrack v2 fisheye remap mapy.npy")
+    parser.add_argument("--tracker-config", default="bytetrack.yaml",
+                        help="Ultralytics tracker YAML (used by bytetrack mode)")
     args = parser.parse_args()
     if not 0 < args.confidence < 1 or args.imgsz < 320 or args.max_age < 0:
         parser.error("confidence must be between 0 and 1, imgsz at least 320, and max-age non-negative")
     try:
         run(args.weights, args.video, args.reference, args.out,
             args.confidence, args.imgsz, args.tracker, args.max_age,
-            args.mapx, args.mapy)
+            args.mapx, args.mapy, args.tracker_config)
     except (OSError, ValueError, RuntimeError) as error:
         print(f"YOLO evaluation failed: {error}", file=sys.stderr)
         return 1
