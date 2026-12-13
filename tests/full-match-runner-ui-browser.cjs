@@ -92,6 +92,20 @@ const { chromium } = require('playwright');
     assert.ok(reviewedTime < 0.25, 'tracklet review button should seek to its first observed timestamp');
     await page.getByRole('button', { name: 'View ball first appearance' }).click();
     await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Showing B1 first ball appearance'));
+    await page.getByRole('button', { name: 'Open manual tactical review and pitch calibration' }).click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Loaded 2 sampled frames and 1 anonymous person tracklets'));
+    await page.waitForFunction(() => document.getElementById('pitchCalibrationPreview')?.src.startsWith('data:image/jpeg'));
+    const bridgeState = await page.evaluate(() => ({
+      frames: window.splSampledFrames?.length,
+      tracks: window.splDetectionTracks?.length,
+      observations: window.splDetectionTracks?.[0]?.observations?.length,
+      cameraShifts: window.splDetectionCameraShifts?.length,
+      calibrationOptions: document.getElementById('pitchCalibrationFrame')?.options?.length,
+      reviewVisible: getComputedStyle(document.getElementById('trackletReview')).display !== 'none'
+    }));
+    assert.deepEqual(bridgeState, {
+      frames: 2, tracks: 1, observations: 2, cameraShifts: 2, calibrationOptions: 2, reviewVisible: true
+    });
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download detailed sampled detections' }).click();
     const download = await downloadPromise;
