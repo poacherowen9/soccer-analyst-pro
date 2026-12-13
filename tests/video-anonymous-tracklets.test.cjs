@@ -51,7 +51,7 @@ const ambiguous = tracker.updateState(ambiguityState, {
     { label: 'person', score: 0.9, box: box(0.2) },
     { label: 'person', score: 0.9, box: box(0.205) }
   ]
-});
+}, { ambiguityMargin: 0.1 });
 assert.ok(ambiguous.detections.every(item => item.associationStatus === 'ambiguous_unassigned'));
 
 assert.throws(() => tracker.updateState(state, { timestampSeconds: 4, detections: [] }), /strictly increasing/);
