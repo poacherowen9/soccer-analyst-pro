@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
-    await page.goto('http://127.0.0.1:4174/tests/runner-browser-fixture.html');
+    await page.goto('http://127.0.0.1:4175/tests/runner-browser-fixture.html');
     const result = await page.evaluate(async () => {
       class FakeVideo extends EventTarget {
         constructor(duration, sourceUrl) {
