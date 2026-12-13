@@ -24,8 +24,9 @@
   }
   function localSourceReady() {
     const file = fileInput.files && fileInput.files[0];
+    const selectedObjectUrl = typeof videoObject !== 'undefined' ? videoObject : '';
     return !!file && typeof video.currentSrc === 'string' &&
-      video.currentSrc.startsWith('blob:') && Number.isFinite(video.duration) &&
+      video.currentSrc.startsWith('blob:') && video.currentSrc === selectedObjectUrl && Number.isFinite(video.duration) &&
       video.duration > 0 && video.readyState >= 2;
   }
   function refreshAvailability() {
