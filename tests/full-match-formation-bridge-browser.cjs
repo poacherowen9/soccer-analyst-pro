@@ -1,0 +1,144 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const { chromium } = require('playwright');
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const generator = await browser.newPage();
+    const encoded = await generator.evaluate(async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 320; canvas.height = 180;
+      const ctx = canvas.getContext('2d');
+      const stream = canvas.captureStream(10);
+      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
+      const chunks = [];
+      recorder.addEventListener('dataavailable', event => { if (event.data.size) chunks.push(event.data); });
+      const stopped = new Promise(resolve => recorder.addEventListener('stop', resolve, { once: true }));
+      recorder.start();
+      for (let i = 0; i < 15; i++) {
+        for (let y = 0; y < 180; y += 20) {
+          for (let x = 0; x < 320; x += 20) {
+            ctx.fillStyle = ((x / 20 + y / 20 + i) % 2) ? '#246' : '#642';
+            ctx.fillRect(x, y, 20, 20);
+          }
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      recorder.stop();
+      await stopped;
+      stream.getTracks().forEach(track => track.stop());
+      const bytes = new Uint8Array(await new Blob(chunks, { type: 'video/webm' }).arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + 0x8000, bytes.length)));
+      }
+      return btoa(binary);
+    });
+    await generator.close();
+    const buffer = Buffer.from(encoded, 'base64');
+
+    const page = await browser.newPage();
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.addInitScript(() => {
+      window.splDetectionDevice = 'wasm';
+      const ours = [
+        [50,90],
+        [20,75],[40,75],[60,75],[80,75],
+        [20,55],[40,55],[60,55],[80,55],
+        [40,30],[60,30]
+      ];
+      const opponent = [
+        [50,10],
+        [20,25],[40,25],[60,25],[80,25],
+        [20,45],[40,45],[60,45],[80,45],
+        [40,70],[60,70]
+      ];
+      const players = [...ours, ...opponent].map(([x,y]) => ({
+        label: 'person', score: 0.95,
+        box: { xmin: x-2, ymin: y-10, xmax: x+2, ymax: y }
+      }));
+      players.push({ label: 'sports ball', score: 0.9, box: { xmin:49, ymin:49, xmax:51, ymax:51 } });
+      window.splDetectionPipeline = async () => players;
+    });
+    await page.goto('http://127.0.0.1:4175/index.html');
+    await page.evaluate(() => {
+      const camera = window.SoccerVideoCameraMotion;
+      camera.estimateShift = () => ({ format: camera.FORMAT, version: camera.VERSION, attempted: true, accepted: true, dx: 0.01, dy: 0, confidence: 0.95, cost: 0.1, reason: 'synthetic-test-shift' });
+    });
+    await page.locator('[data-page="video"]').click();
+    const externalRequests = [];
+    page.on('request', request => {
+      const url = request.url();
+      if (!url.startsWith('http://127.0.0.1:4175/') && !url.startsWith('blob:') && !url.startsWith('data:')) externalRequests.push(url);
+    });
+    await page.locator('#file').setInputFiles({
+      name: 'synthetic-formation.webm', mimeType: 'video/webm', buffer
+    });
+    await page.waitForFunction(() => {
+      const video = document.getElementById('vid');
+      const button = document.getElementById('runFullMatchRunner');
+      return video && video.readyState >= 2 && button && !button.disabled;
+    }, null, { timeout: 30000 });
+    await page.locator('#runnerSampleInterval').selectOption('1');
+    await page.locator('#runFullMatchRunner').click();
+    await page.waitForFunction(() => /Sequential analysis complete|Sequential analysis stopped|Cancelled\./.test(document.getElementById('fullMatchRunnerStatus')?.textContent || ''), null, { timeout: 60000 });
+    const status = await page.locator('#fullMatchRunnerStatus').textContent();
+    if (!status.includes('Sequential analysis complete')) throw new Error('Runner did not complete: ' + status + ' | ' + pageErrors.join(' ; '));
+    await page.locator('#prepareFullMatchFormationReview').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchFormationStatus')?.textContent.includes('Prepared'));
+    const cameraShift = await page.evaluate(() => window.splDetectionCameraShifts[1]);
+    assert.equal(cameraShift.accepted, true);
+    assert.equal(cameraShift.dxPercent, 1);
+    const trackletCount = await page.locator('select[data-tracklet-team]').count();
+    assert.equal(trackletCount, 22, 'all 22 anonymous player tracks should be available for coach assignment');
+
+    for (let i = 1; i <= 11; i++) {
+      await page.locator('select[data-tracklet-team="T' + i + '"]').selectOption('ours');
+      await page.locator('select[data-tracklet-role="T' + i + '"]').selectOption(i === 1 ? 'goalkeeper' : 'player');
+    }
+    for (let i = 12; i <= 22; i++) {
+      await page.locator('select[data-tracklet-team="T' + i + '"]').selectOption('opp');
+      await page.locator('select[data-tracklet-role="T' + i + '"]').selectOption(i === 12 ? 'goalkeeper' : 'player');
+    }
+
+    await page.locator('#prepareFullMatchFormationReview').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchFormationStatus')?.textContent.includes('Prepared'));
+    assert.equal(await page.locator('select[data-tracklet-team="T1"]').inputValue(), 'ours', 'team assignments must persist locally');
+    assert.equal(await page.locator('select[data-tracklet-team="T12"]').inputValue(), 'opp');
+    assert.equal(await page.locator('select[data-tracklet-role="T1"]').inputValue(), 'goalkeeper');
+    await page.evaluate(() => {
+      window.splPitchCalibrationPoints = [
+        { x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }
+      ];
+      window.updatePitchCalibrationButtons();
+    });
+    await page.locator('#savePitchCalibration').click();
+    await page.waitForFunction(() => !!window.splPitchCalibration);
+    await page.locator('#analyzeFullMatchFormations').click();
+    await page.waitForFunction(() => document.getElementById('videoFormationResults')?.textContent.includes('4-4-2'), null, { timeout: 30000 });
+    const output = await page.locator('#videoFormationResults').innerText();
+    assert.match(output, /Our team/i);
+    assert.match(output, /Opponent/i);
+    assert.match(output, /4-4-2/);
+    assert.match(output, /Phase not confirmed/i);
+    const reportPromise = page.waitForEvent('download');
+    await page.locator('#downloadFullMatchFormationReport').click();
+    const reportDownload = await reportPromise;
+    assert.equal(reportDownload.suggestedFilename(), 'full-match-formation-report.json');
+    const reportPath = await reportDownload.path();
+    const report = JSON.parse(await fs.readFile(reportPath, 'utf8'));
+    assert.equal(report.analysis.frameCount, 2);
+    assert.ok(report.analysis.teamShapes.some(shape => shape.formation === '4-4-2'));
+    assert.equal(report.cameraMotionCompensation, 'low-resolution-global-translation-only-when-accepted');
+    assert.equal(report.cameraMotionStats.accepted, 1);
+    assert.equal(report.teamAssignments.teams.T1, 'ours');
+    assert.deepEqual(externalRequests, [], 'formation review must not send local video or derived data externally');
+    console.log('Full-match coach-assisted 4-4-2 formation bridge test passed; possession phase correctly remains unconfirmed.');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });
