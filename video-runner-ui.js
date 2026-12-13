@@ -155,7 +155,8 @@
     const qualitySection = '<h2>Data-quality checks</h2>' +
       (qualityNotes.length
         ? '<ul>' + qualityNotes.map(note => '<li>' + escapeReportText(note) + '</li>').join('') + '</ul>'
-        : '<p>No threshold-based processing warnings were triggered. This does not establish complete tracking or tactical accuracy.</p>');
+        : '<p>No threshold-based processing warnings were triggered.</p>') +
+      '<p>These checks do not establish complete tracking or tactical accuracy.</p>';
     const formation = lastFormationAnalysis;
     const formationSection = formation
       ? '<h2>Coach-assisted formation review</h2><p>Reviewed ' +
