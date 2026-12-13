@@ -31,12 +31,31 @@ def belongs_to_match(relative_path, match_id, assets):
     return False
 
 
-def select_match_files(files, match_id, assets):
-    return [item for item in files if belongs_to_match(item.path, match_id, assets)]
+def select_match_files(files, match_id, assets, half=None):
+    selected = []
+    half_suffix = {"first": "_1st", "second": "_2nd"}.get(half)
+    if half is not None and half_suffix is None:
+        raise ValueError("half must be first or second")
+    for item in files:
+        if not belongs_to_match(item.path, match_id, assets):
+            continue
+        if half_suffix:
+            parts = PurePosixPath(str(item.path)).parts
+            is_half_sequence = any(
+                part == f"{match_id}{half_suffix}"
+                or Path(part).stem == f"{match_id}{half_suffix}"
+                for part in parts
+            )
+            # Raw match calibration files are shared by both halves.
+            is_raw_asset = any(part.casefold() == "raw" for part in parts)
+            if not is_half_sequence and not is_raw_asset:
+                continue
+        selected.append(item)
+    return selected
 
 
 def download_match(match_id, output, assets=("raw", "mot"),
-                   folder_url=DRIVE_FOLDER_URL, dry_run=False):
+                   folder_url=DRIVE_FOLDER_URL, dry_run=False, half=None):
     try:
         import gdown
     except ImportError as error:
@@ -46,7 +65,7 @@ def download_match(match_id, output, assets=("raw", "mot"),
         url=folder_url, output=str(output), quiet=False,
         use_cookies=False, skip_download=True,
     )
-    selected = select_match_files(files, match_id, assets)
+    selected = select_match_files(files, match_id, assets, half)
     if not selected:
         raise RuntimeError(
             f"No files found for match {match_id} and assets {', '.join(assets)}. "
@@ -110,10 +129,12 @@ def main():
     parser.add_argument("--assets", nargs="+", choices=tuple(ASSET_DIRS), 
                         default=("raw", "mot"))
     parser.add_argument("--folder-url", default=DRIVE_FOLDER_URL)
+    parser.add_argument("--half", choices=("first", "second"),
+                        help="Optionally limit MOT/GSR files to one half; raw calibration files are retained")
     parser.add_argument("--dry-run", action="store_true", help="List selected files without downloading")
     args = parser.parse_args()
     try:
-        download_match(args.match, args.out, tuple(args.assets), args.folder_url, args.dry_run)
+        download_match(args.match, args.out, tuple(args.assets), args.folder_url, args.dry_run, args.half)
     except (OSError, RuntimeError, ValueError) as error:
         parser.error(str(error))
 
