@@ -487,6 +487,7 @@ function applyPossessionPhaseConfidence(frames,maxGapSeconds=10){
  });
  confirm();return frames;
 }
+window.splApplyPossessionPhaseConfidence=applyPossessionPhaseConfidence;
 function trackingPhasePossessionTeam(frame){
  if(!frame)return'';
  if(frame.possessionSource==='explicit')return frame.possessionTeam==='ours'||frame.possessionTeam==='opp'?frame.possessionTeam:'';
