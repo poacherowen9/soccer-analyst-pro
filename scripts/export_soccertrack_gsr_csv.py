@@ -43,6 +43,8 @@ def pitch_to_app_coordinates(x_pitch, y_pitch):
 
 def annotation_to_tracking_row(annotation, categories, fps=25.0, stride_frames=5,
                                max_seconds=30.0, left_team="home"):
+    if left_team not in {"home", "away"}:
+        raise ValueError("left_team must be home or away")
     image_id = annotation.get("image_id")
     frame_index = image_id_to_frame_index(image_id)
     if frame_index % stride_frames:
@@ -125,6 +127,8 @@ def iter_annotations(path):
 
 def export_gsr_csv(input_path, output_path, fps=25.0, stride_frames=5,
                    max_seconds=30.0, left_team="home"):
+    if left_team not in {"home", "away"}:
+        raise ValueError("left_team must be home or away")
     if fps <= 0 or not math.isfinite(fps):
         raise ValueError("fps must be a positive finite number")
     if stride_frames <= 0:
