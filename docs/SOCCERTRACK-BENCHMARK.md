@@ -354,8 +354,9 @@ Example for one first-half GSR file:
 ```bash
 python scripts/download_soccertrack_drive_match.py --match 128057 --assets gsr --half first --out data/soccertrack-v2
 pip install ijson
+GSR_FILE=$(find data/soccertrack-v2 -type f -iname '128057_1st.json' -print -quit)
 python scripts/export_soccertrack_gsr_csv.py \
-  --input data/soccertrack-v2/production/gsr/128057/128057_1st.json \
+  --input "$GSR_FILE" \
   --out data/soccertrack-128057-first-half-tracking.csv \
   --fps 25 --stride-frames 5 --max-seconds 30 --left-team home
 ```
