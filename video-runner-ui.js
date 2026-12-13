@@ -220,6 +220,27 @@
       '</td><td>' + (shape.longestSustained !== null && shape.longestSustained !== undefined && Number.isFinite(Number(shape.longestSustained)) ? Number(shape.longestSustained).toFixed(1) + 's' : 'Not available') +
       '</td><td>' + (shape.largestStableGapSeconds !== null && shape.largestStableGapSeconds !== undefined && Number.isFinite(Number(shape.largestStableGapSeconds)) ? Number(shape.largestStableGapSeconds).toFixed(2) + 's' : 'Not established') +
       '</td></tr>').join('');
+    const phaseComparisonRows = (formation?.phaseComparison?.teams || []).map(team => {
+      const phaseCell = phase => (phase.dominantFormation
+        ? escapeReportText(phase.dominantFormation) + ' (' + phase.sampleCount + ' samples, ' +
+          (Number(phase.dominantShare) * 100).toFixed(1) + '%, ' + escapeReportText(phase.confidence) + ')'
+        : 'Not established (' + Number(phase.sampleCount || 0) + ' samples)');
+      const comparisonLabel = team.comparison === 'different_dominant_shapes' ? 'Different dominant shapes'
+        : team.comparison === 'same_dominant_shape' ? 'Same dominant shape' : 'Insufficient samples';
+      return '<tr><td>' + escapeReportText(team.teamLabel || team.team) +
+        '</td><td>' + phaseCell(team.inPossession) +
+        '</td><td>Explicit ' + Number(team.inPossession.explicitSamples || 0) + ' · Estimated ' + Number(team.inPossession.estimatedSamples || 0) +
+        '</td><td>' + phaseCell(team.outOfPossession) +
+        '</td><td>Explicit ' + Number(team.outOfPossession.explicitSamples || 0) + ' · Estimated ' + Number(team.outOfPossession.estimatedSamples || 0) +
+        '</td><td>' + comparisonLabel + '</td></tr>';
+    }).join('');
+    const phaseComparisonSection = '<h3>With-ball vs without-ball formation comparison</h3>' +
+      '<p>' + escapeReportText(formation?.phaseComparison?.note || 'No phase-comparison evidence is available.') +
+      ' At least ' + Number(formation?.phaseComparison?.minSamplesPerPhase ?? 3) +
+      ' valid formation samples in each phase are required.</p>' +
+      (phaseComparisonRows
+        ? '<div class="table-wrap"><table><caption>Dominant sampled shapes by possession phase</caption><thead><tr><th scope="col">Team</th><th scope="col">In possession</th><th scope="col">In-possession evidence</th><th scope="col">Out of possession</th><th scope="col">Out-of-possession evidence</th><th scope="col">Comparison</th></tr></thead><tbody>' + phaseComparisonRows + '</tbody></table></div>'
+        : '<p>No explicit or repeated-estimate phase samples were available for comparison.</p>');
     const formationTimelineRows = (formation?.teamTimelines || []).flatMap(team =>
       (team.samples || []).map(sample => ({ ...sample, teamLabel: team.teamLabel || team.team || 'Unlabelled team' }))
     ).sort((a, b) => Number(a.timestamp) - Number(b.timestamp) || String(a.teamLabel).localeCompare(String(b.teamLabel)))
@@ -255,6 +276,7 @@
         '. A stable run requires at least three same-phase, same-shape samples inside that gap threshold.</p>' +
         '<p>Possession evidence: explicit labels ' + escapeReportText(formation.explicitFrames ?? 0) + ', repeated proximity-estimated phase samples ' + escapeReportText(formation.phaseEstimated ?? 0) + ', isolated estimates ' + escapeReportText(formation.singleEstimateFrames ?? 0) + ', contested samples ' + escapeReportText(formation.contestedFrames ?? 0) + ', and otherwise unconfirmed samples ' + escapeReportText(formation.unconfirmedFrames ?? 0) + '.</p>' +
         (formationRows ? '<div class="table-wrap"><table class="formation-table"><caption>Coach-reviewed sample-based formation evidence</caption><thead><tr><th scope="col">Team</th><th scope="col">Possession phase</th><th scope="col">Estimated shape</th><th scope="col">Shape samples / eligible</th><th scope="col">Sample share</th><th scope="col">Geometry confidence</th><th scope="col">Evidence grades</th><th scope="col">Consistent frames</th><th scope="col">Consistent / sustained runs</th><th scope="col">Longest sustained run</th><th scope="col">Largest gap within stable run</th></tr></thead><tbody>' + formationRows + '</tbody></table></div>' : '<p>No valid 11-player shape patterns were recorded.</p>')
+        + phaseComparisonSection
         + formationTimelineSection
       : '<h2>Formation review</h2><p>Not completed. Run the coach-assisted formation review and calibrate the pitch to add this section.</p>';
     const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
