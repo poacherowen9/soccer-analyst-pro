@@ -2,7 +2,7 @@
 
 (function (root) {
   const FORMAT = 'soccer-performance-lab-anonymous-ball-tracklets';
-  const VERSION = 1;
+  const VERSION = 2;
   const MAX_TRACKLETS = 10000;
   const MAX_ACTIVE_TRACKLETS = 25;
 
