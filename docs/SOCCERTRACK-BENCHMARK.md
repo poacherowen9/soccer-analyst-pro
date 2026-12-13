@@ -56,7 +56,7 @@ Adjust the sequence paths to match the downloaded directory layout. The video sa
 
 The converter:
 - reads the official MOTChallenge `gt.txt` and `seqinfo.ini`;
-- selects only class-1 player boxes;
+- selects class-1 player boxes by default, with `--class-id` to target a different class or `--class-id -1` to retain all classes;
 - converts pixel boxes to 0–100 percentage coordinates;
 - preserves ground-truth player track IDs;
 - emits relative timestamps and empty frames where no player box is annotated;
