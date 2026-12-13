@@ -165,7 +165,7 @@
   function captureVideoFrame(video, canvasFactory) {
     const width = Number(video.videoWidth), height = Number(video.videoHeight);
     if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 ||
-        width > 8192 || height > 8192 || width * height > 33554432) {
+        width > 8192 || height > 8192 || width * height > 12000000) {
       throw new RangeError('Video frame dimensions exceed the supported browser processing bound');
     }
     const canvas = canvasFactory ? canvasFactory() : document.createElement('canvas');
@@ -219,7 +219,7 @@
       if (!detection || typeof detection !== 'object' || Array.isArray(detection)) {
         throw new TypeError('Detector returned a malformed detection');
       }
-      if (typeof detection.label !== 'string' || !Number.isFinite(detection.score) ||
+      if (typeof detection.label !== 'string' || detection.label.length < 1 || detection.label.length > 128 || !Number.isFinite(detection.score) ||
           detection.score < 0 || detection.score > 1 || !detection.box || typeof detection.box !== 'object') {
         throw new TypeError('Detector returned an invalid detection record');
       }
