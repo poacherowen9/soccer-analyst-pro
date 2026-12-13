@@ -24,6 +24,16 @@ class FakeVideo extends EventTarget {
   get currentTime() { return this._currentTime || 0; }
 }
 
+class PresentedVideo extends FakeVideo {
+  constructor(duration) { super(duration); this.nextCallbackId = 1; }
+  requestVideoFrameCallback(callback) {
+    const id = this.nextCallbackId++;
+    queueMicrotask(() => callback(0, { mediaTime: this.currentTime }));
+    return id;
+  }
+  cancelVideoFrameCallback() {}
+}
+
 function memoryStore() {
   const records = new Map();
   return {
@@ -66,6 +76,11 @@ function baseOptions(overrides = {}) {
 
 (async () => {
   const setup = baseOptions();
+  const presented = new PresentedVideo(2);
+  const presentedTiming = await runner.seekVideo(presented, 0.5);
+  assert.equal(presentedTiming.actualTime, 0.5);
+  assert.equal(presentedTiming.timestampSource, 'request-video-frame-callback');
+
   const first = await runner.runVideoAnalysis(setup.options);
   assert.equal(first.status, 'complete');
   assert.equal(first.processedSamples, 2);
