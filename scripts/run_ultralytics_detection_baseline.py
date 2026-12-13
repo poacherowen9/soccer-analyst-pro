@@ -32,7 +32,9 @@ def yolo_result_detections(result, class_names, width, height, confidence_thresh
     coordinates = boxes.xyxy.cpu().tolist()
     class_ids = boxes.cls.cpu().tolist()
     scores = boxes.conf.cpu().tolist()
-    for coords, class_id, score in zip(coordinates, class_ids, scores):
+    raw_track_ids = getattr(boxes, "id", None)
+    track_ids = raw_track_ids.cpu().tolist() if raw_track_ids is not None else [None] * len(coordinates)
+    for coords, class_id, score, raw_track_id in zip(coordinates, class_ids, scores, track_ids):
         score = float(score)
         class_id = int(class_id)
         if not math.isfinite(score) or score < confidence_threshold:
@@ -61,6 +63,8 @@ def yolo_result_detections(result, class_names, width, height, confidence_thresh
             "boxPercent": percent,
             "confidence": score,
         }
+        if label == "person" and raw_track_id is not None:
+            item["trackletId"] = f"bytetrack-{int(raw_track_id)}"
         (people if label == "person" else other_objects).append(item)
     return people, other_objects
 
@@ -91,6 +95,8 @@ def run(weights_path, video_path, reference_path, output_path, confidence=0.25,
     device = "0" if torch.cuda.is_available() else "cpu"
     model = YOLO(str(weights_path))
     motion_tracker = None
+    if tracker not in ("greedy", "motion", "bytetrack"):
+        raise ValueError("tracker must be greedy, motion, or bytetrack")
     if tracker == "motion":
         from experimental_motion_tracker import MotionTracker
         motion_tracker = MotionTracker(max_age=max_age)
@@ -107,17 +113,36 @@ def run(weights_path, video_path, reference_path, output_path, confidence=0.25,
             cap.release()
             raise RuntimeError(f"Could not read source frame {source_frame}")
         height, width = image.shape[:2]
-        result = model.predict(
-            source=image, conf=confidence, imgsz=imgsz,
-            device=device, verbose=False,
-        )[0]
+        if tracker == "bytetrack":
+            # Ultralytics keeps the tracker state across sampled frames when
+            # persist=True. This is the football-specific benchmark's standard
+            # baseline tracker; sampling cadence is identical to the reference.
+            result = model.track(
+                source=image, conf=confidence, imgsz=imgsz,
+                device=device, verbose=False, persist=True,
+                tracker="bytetrack.yaml",
+            )[0]
+        else:
+            result = model.predict(
+                source=image, conf=confidence, imgsz=imgsz,
+                device=device, verbose=False,
+            )[0]
         people, other_objects = yolo_result_detections(
             result, model.names, width, height, confidence
         )
         if motion_tracker is not None:
             motion_tracker.update(people)
-        else:
+        elif tracker == "greedy":
             people, tracks, next_id = associate_tracks(people, tracks, next_id)
+        else:
+            # Track IDs may be absent during ByteTrack warm-up / low-confidence
+            # frames. Give those detections unique IDs rather than accidentally
+            # reusing an unrelated player identity.
+            for detection_index, person in enumerate(people):
+                if "trackletId" not in person:
+                    person["trackletId"] = (
+                        f"bytetrack-untracked-{len(predictions)}-{detection_index}"
+                    )
         detections = list(other_objects)
         for person in people:
             detections.append({
@@ -146,6 +171,7 @@ def run(weights_path, video_path, reference_path, output_path, confidence=0.25,
         "confidenceThreshold": confidence,
         "imageSize": imgsz,
         "tracker": tracker,
+        "trackerConfig": "bytetrack.yaml" if tracker == "bytetrack" else None,
         "frames": predictions,
     }
     Path(output_path).write_text(
@@ -162,7 +188,7 @@ def main():
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--confidence", type=float, default=0.25)
     parser.add_argument("--imgsz", type=int, default=1280)
-    parser.add_argument("--tracker", choices=("greedy", "motion"), default="greedy")
+    parser.add_argument("--tracker", choices=("greedy", "motion", "bytetrack"), default="greedy")
     parser.add_argument("--max-age", type=int, default=2)
     args = parser.parse_args()
     if not 0 < args.confidence < 1 or args.imgsz < 320 or args.max_age < 0:
