@@ -40,13 +40,16 @@ const { chromium } = require('playwright');
     page.on('pageerror', error => pageErrors.push(error.message));
     await page.addInitScript(() => {
       window.splDetectionDevice = 'wasm';
-      window.splDetectionPipeline = async () => [{
+      window.splDetectionPipeline = async () => {
+        await new Promise(resolve => setTimeout(resolve, 180));
+        return [{
         label: 'person', score: 0.95,
         box: { xmin: 10, ymin: 10, xmax: 35, ymax: 85 }
       }, {
         label: 'sports ball', score: 0.9,
         box: { xmin: 60, ymin: 50, xmax: 64, ymax: 55 }
       }];
+      };
     });
     await page.goto('http://127.0.0.1:4175/index.html');
     await page.locator('[data-page="video"]').click();
@@ -67,6 +70,10 @@ const { chromium } = require('playwright');
     }, null, { timeout: 30000 });
     await page.locator('#runnerSampleInterval').selectOption('1');
     await page.locator('#runFullMatchRunner').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Processing'), null, { timeout: 10000 });
+    await page.locator('#pauseFullMatchRunner').click();
+    await page.waitForFunction(() => document.getElementById('fullMatchRunnerStatus')?.textContent.includes('Paused after'), null, { timeout: 10000 });
+    await page.locator('#pauseFullMatchRunner').click();
     await page.waitForFunction(() => /Sequential analysis complete|Sequential analysis stopped|Cancelled\./.test(document.getElementById('fullMatchRunnerStatus')?.textContent || ''), null, { timeout: 60000 });
     const status = await page.locator('#fullMatchRunnerStatus').textContent();
     if (!status.includes('Sequential analysis complete')) throw new Error('Runner UI did not complete: ' + status + ' | page errors: ' + pageErrors.join(' ; '));
