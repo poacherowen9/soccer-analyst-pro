@@ -109,6 +109,17 @@ const { chromium } = require('playwright');
     await page.getByRole('button', { name: 'Download detailed sampled detections' }).click();
     const download = await downloadPromise;
     assert.equal(download.suggestedFilename(), 'sequential-video-analysis-detections.json');
+    await page.locator('#file').setInputFiles({ name: 'second-synthetic-match.webm', mimeType: 'video/webm', buffer });
+    await page.waitForFunction(() => {
+      const video = document.getElementById('vid');
+      return video && video.readyState >= 2 && video.currentSrc.startsWith('blob:');
+    }, null, { timeout: 30000 });
+    assert.equal(await page.locator('#prepareFullMatchFormationReview').isDisabled(), true,
+      'changing the selected video must invalidate the previous match review');
+    assert.equal(await page.locator('#downloadFullMatchFormationReport').isDisabled(), true,
+      'a formation report from the previous match must not remain downloadable');
+    assert.equal(await page.locator('#fullMatchRunnerResults').innerText(), '',
+      'results from the previous video must be cleared when a new source is selected');
     await page.evaluate(() => { window.splDetectionPipeline = () => new Promise(() => {}); });
     await page.locator('#runnerSampleInterval').selectOption('2');
     await page.locator('#runFullMatchRunner').click();
