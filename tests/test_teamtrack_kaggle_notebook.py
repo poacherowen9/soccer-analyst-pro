@@ -65,6 +65,8 @@ class TeamTrackKaggleNotebookTests(unittest.TestCase):
 
     def test_compares_three_trackers_with_same_runner(self):
         self.assertIn("('greedy', 'motion', 'bytetrack')", self.all_source)
+        self.assertIn("track_buffer: 2", self.all_source)
+        self.assertIn("checkpoint_sha256_by_tracker", self.all_source)
         self.assertIn("run_ultralytics_detection_baseline.py", self.all_source)
         self.assertIn("evaluate_video_tracking.py", self.all_source)
 
