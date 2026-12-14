@@ -29,8 +29,11 @@ jobs:
           python3 -c "import re; s=open('player-performance.html', encoding='utf-8').read(); m=re.search(r'<script>(.*?)</script>', s, re.S); assert m, 'No player performance script found'; open('/tmp/player-performance.js','w',encoding='utf-8').write(m.group(1))"
           node --check /tmp/player-performance.js
           node --check player-performance-engine.js
+          node --check defending-shape-engine.js
       - name: Run player performance engine tests
-        run: node tests/player-performance.test.cjs
+        run: |
+          node tests/player-performance.test.cjs
+          node tests/defending-shape-engine.test.cjs
       - name: Run Python evaluator and benchmark adapter tests
         run: python3 -m unittest discover -s tests -p 'test_*.py'
       - name: Install pinned browser test dependencies
@@ -49,7 +52,7 @@ jobs:
       - name: Stage public website files
         run: |
           mkdir -p /tmp/spl-pages
-          cp index.html player-idp.html player-performance.html player-performance-engine.js /tmp/spl-pages/
+          cp index.html player-idp.html player-performance.html player-performance-engine.js defending-shape-engine.js /tmp/spl-pages/
       - name: Configure Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - name: Upload site artifact

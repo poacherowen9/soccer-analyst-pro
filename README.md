@@ -71,6 +71,17 @@ The report includes per-match precision and recall at box IoU 0.5 by generic cla
 
 Use the observed error counts and camera conditions to choose the next experiment; do not infer a winning approach from synthetic fixtures or one match. Independently validate the annotation quality and compare on held-out matches before claiming improvement. No permitted match footage has yet been evaluated with this tool.
 
+## Defending & pressing studio
+
+The Training planner includes a formation-specific defending studio. Choose a formation (4-4-2, 4-3-3, 4-2-3-1, 4-1-4-1, 4-3-1-2, 3-5-2 or 3-4-3), an approach (high press, mid block or low block) and the opponent's build-up (back four with one or two pivots, or a back three).
+
+- **Animated pitch:** shows all 22 players step by step: ball-side shift, who presses, who covers, the cover shadow, team length and width, and the defensive line height.
+- **Who presses whom:** works out the first-line numbers (for example, 2v3 against a back three) and gives a starting plan for that matchup.
+- **Session:** builds a four-practice session (warm-up, unit press, phase of play, conditioned game) adapted to the available players, and saves it to the library.
+- **Sources:** links 33 public sessions from FIFA Training Centre (national-team, academy and elite coaches) and The FA, with independently written summaries.
+
+The shapes come from a transparent rule-based model (`defending-shape-engine.js`, tested in `tests/defending-shape-engine.test.cjs`), not from tracking data.
+
 ## One-click auto-tracking (offline)
 
 `notebooks/autotrack_kaggle.ipynb` (free Kaggle GPU) or `scripts/autotrack_video.py` turns match video into a tracking CSV for **Provider tracking-data import**: detection with RF-DETR (Apache-2.0), ByteTrack tracking, **automatic pitch calibration from the pitch markings** (no corner clicking), shirt-colour team split with keeper/referee flags, and a debug video for checking. Accuracy has only been measured on synthetic frames so far; review `debug.mp4` and `report.json` for every run. See [docs/AUTOTRACK-PIPELINE.md](docs/AUTOTRACK-PIPELINE.md).
