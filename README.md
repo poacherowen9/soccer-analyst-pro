@@ -65,6 +65,10 @@ The report includes per-match precision and recall at box IoU 0.5 by generic cla
 
 Use the observed error counts and camera conditions to choose the next experiment; do not infer a winning approach from synthetic fixtures or one match. Independently validate the annotation quality and compare on held-out matches before claiming improvement. No permitted match footage has yet been evaluated with this tool.
 
+## One-click auto-tracking (offline)
+
+`notebooks/autotrack_kaggle.ipynb` (free Kaggle GPU) or `scripts/autotrack_video.py` turns match video into a tracking CSV for **Provider tracking-data import**: detection with RF-DETR (Apache-2.0), ByteTrack tracking, **automatic pitch calibration from the pitch markings** (no corner clicking), shirt-colour team split with keeper/referee flags, and a debug video for checking. Accuracy has only been measured on synthetic frames so far; review `debug.mp4` and `report.json` for every run. See [docs/AUTOTRACK-PIPELINE.md](docs/AUTOTRACK-PIPELINE.md).
+
 ## Video and tracking limitations
 
 The app can recognize several video-provider links, but recognizing a link does **not** grant access to its underlying stream. Embedded YouTube, Hudl, Veo, Spiideo, and Vimeo players do not automatically expose their video frames to this app.
