@@ -53,7 +53,10 @@ class TeamTrackKaggleNotebookTests(unittest.TestCase):
     def test_notebook_requires_visual_video_annotation_alignment_review(self):
         self.assertIn("Visually audit the annotation alignment", self.all_source)
         self.assertIn("cv2.rectangle", self.all_source)
-        self.assertIn("do not score this sequence", self.all_source.lower())\n        self.assertIn("semantic_review = input(", self.all_source)\n        self.assertIn("ANNOTATION_SEMANTICS_REVIEWED = True", self.all_source)\n        self.assertIn("annotation_semantics_reviewed", self.all_source)
+        self.assertIn("do not score this sequence", self.all_source.lower())
+        self.assertIn("semantic_review = input(", self.all_source)
+        self.assertIn("ANNOTATION_SEMANTICS_REVIEWED = True", self.all_source)
+        self.assertIn("annotation_semantics_reviewed", self.all_source)
 
     def test_notebook_does_not_assume_checkpoint_is_held_out(self):
         self.assertIn("MODEL_TRAINING_DATA_EXCLUDES_SEQUENCE_AND_PARENT_MATCH = False", self.all_source)
