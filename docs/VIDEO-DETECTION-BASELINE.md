@@ -44,6 +44,28 @@ This baseline does **not** yet provide:
 
 COCO's `person` class can include players, officials, coaches and spectators. The generic detector may miss small or distant players and the ball. The current detections are frame-level observations, not player tracks. Coaches should verify results before drawing tactical conclusions.
 
+
+## Football-specific detector candidates reviewed (2026-12-13)
+
+The browser baseline remains RF-DETR Nano until a candidate wins a controlled benchmark. A football-specific label set is promising, but model-card numbers cannot be compared directly when datasets, splits, image sizes, camera types, and evaluation protocols differ.
+
+| Candidate | Public model-card information | Decision |
+|---|---|---|
+| [EasyChamp YOLOv8](https://huggingface.co/aabyzov/easychamp-player-detection-yolov8) | Model card states MIT, four classes (player, ball, referee, goalkeeper), and self-reported precision 0.92 / recall 0.88 / mAP50 0.90. It describes training footage only as custom soccer video and does not provide a clear independent split or detailed reproducible evaluation set. | Highest-priority candidate for a local, offline bake-off after checking the repository LICENSE and exact weight artifact. Treat its metrics as unverified claims, not expected results. |
+| [mobadam YOLO26l football detector](https://huggingface.co/mobadam/football-player-detection) | Model card metadata says Apache-2.0 and identifies ball, player, referee, goalkeeper classes. It does not publish a reproducible metric table or detailed training-data provenance in the visible card. | Do not adopt until the base-model license, weight-file license, training data rights, and reproducible evaluation are verified. |
+| [gianpaj YOLOv8x football detector](https://huggingface.co/gianpaj/football-players-detection-1) | AGPL-3.0; 38 validation images and 905 instances. Its card reports player recall 0.969 but ball recall 0.400, and explicitly notes small, narrow-domain evaluation. | Useful research comparison only. AGPL-3.0 and weak ball recall make it unsuitable as an automatic replacement for this project. |
+
+### Adoption gate
+
+1. Verify the exact checkpoint, model architecture, license chain, training-data rights, and redistribution terms before downloading weights into the project.
+2. Convert or run the candidate locally; do not send match footage to an external inference API.
+3. Evaluate on identical manually reviewed frames from multiple matches, with separate results for players, goalkeepers, referees, and ball.
+4. Keep a match-level holdout. Never tune thresholds on the same frames used for final reporting.
+5. Compare precision, recall, F1, mAP at multiple IoU thresholds, small-player recall, ball recall, inference speed, memory use, and failure cases.
+6. Replace the browser baseline only if the candidate improves the relevant held-out metrics without breaking browser compatibility or adding paid services.
+
+Model-card metrics above are reported by their publishers and have not been independently reproduced by Soccer Performance Lab. A higher score on a small or mismatched validation set is not evidence that a model will perform better on the user's footage.
+
 ## Why a generic baseline was selected
 
 A permissively licensed, browser-ready ONNX model with a small quantized file was preferable to adopting a football checkpoint with unclear or restrictive rights. Research found examples of soccer-specific model cards whose licensing or training provenance requires additional review, and gated or non-commercial checkpoints that do not fit the project's requirements. The following were not adopted:
