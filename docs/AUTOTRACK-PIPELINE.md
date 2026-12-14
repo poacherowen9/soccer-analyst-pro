@@ -45,11 +45,25 @@ python scripts/autotrack_video.py --video match.mp4 --out-dir out --half2-start 
 
 Useful options: `--camera fixed` (tripod/Veo: calibrate once), `--swap-teams`, `--overlay "0,0,0.4,0.14"` (TV graphics to ignore), `--calibration landmarks.json` (manual backup: `[[seconds, {"halfway_top": [x, y], ...}], ...]`), `--home-attacks-right-first-half yes|no`.
 
+## Measuring accuracy (not guessing)
+
+`scripts/evaluate_autotrack_positions.py` scores `tracking_raw.json` against independently measured positions for the same footage (metres CSV `timestamp,player_id,team,x,y`, with `ball` rows optional). Pass `--truth` to `autotrack_video.py`, or set `REFERENCE_CSV` in the notebook, and it writes `accuracy.json` with:
+
+- **coverage**: share of reference frames where the pitch was mapped at all.
+- **recall@2m / precision@2m**: players matched one-to-one (minimum total distance, 5 m gate).
+- **position error**: median, mean and 90th percentile, in metres.
+- **team accuracy**: measured after learning the best mapping of predicted to reference team labels.
+- **identity**: purity, fragments and ID switches per reference player.
+- **ball**: median error and share within 3 m.
+
+Use `--truth-centre-origin` for centre-spot-origin data (for example SoccerNet GSR / SoccerTrack v2 pitch annotations). Use `--truth-auto-orient` only when the axis convention is unknown; the chosen mirroring is recorded in the report. Suitable references with commercial-compatible licences are listed in [the dataset register](FOOTBALL-DATASET-REGISTER.md) (e.g. SoccerTrack v2, CC BY 4.0). Report these numbers, not visual impressions, when describing accuracy.
+
 ## Tests
 
 - `tests/test_autotrack_export.py`: CSV contract, rotation and handedness, half-time direction swap, stitching, ball gap filling (standard library only; runs in CI).
 - `tests/test_auto_pitch_calibration.py`: synthetic broadcast frames. Off-grid camera poses are recovered within 1 m median error, single-line and pitch-less frames are refused, the follower survives a cut and doesn't drift on static screen content, and keepers and referees are flagged.
 - `tests/test_autotrack_pipeline_e2e.py`: a full `run()` on a synthetic panning clip, with stand-ins for the GPU detector and ByteTrack. It checks the median position error is under 1 m and the CSV can be imported.
+- `tests/test_evaluate_autotrack_positions.py`: Hungarian matching, recall/precision, team-label mapping, coverage, ID switches, orientation handling and the CLI.
 - `tests/test_autotrack_kaggle_notebook.py`: notebook structure, approved detectors only, no credentials.
 
 The OpenCV tests are skipped when numpy/OpenCV/SciPy/scikit-learn aren't installed (the default CI runner). Run them locally with the `pip install` line above.
