@@ -111,13 +111,28 @@ class AutotrackPipelineEndToEndTests(unittest.TestCase):
             V.load_detector = lambda *a: types.SimpleNamespace(name="stub")
             try:
                 out = str(Path(d) / "out")
+                truth_csv = Path(d) / "truth.csv"
+                with open(truth_csv, "w", newline="") as fh:
+                    w = csv.writer(fh)
+                    w.writerow(["timestamp", "player_id", "team", "x", "y"])
+                    for fi in range(36):
+                        for i, (x, y, k) in enumerate(truth):
+                            w.writerow([round(fi / 10, 2), f"P{i}", {"h": "red", "a": "white", "r": "ref"}[k], x, y])
                 report = V.run(V.parse_args(["--video", video, "--out-dir", out, "--fps", "10",
-                                             "--debug-seconds", "1", "--export-interval", "1"]))
+                                             "--debug-seconds", "1", "--export-interval", "1",
+                                             "--truth", str(truth_csv)]))
             finally:
                 V.detect_frames, V.load_detector = orig_detect, orig_load
                 sys.modules.pop("supervision", None)
 
             self.assertGreaterEqual(report["pitch_mapped_percent"], 90)
+            acc = report["accuracy"]
+            self.assertEqual(acc["coverage"], 1.0)
+            self.assertGreater(acc["recall@2m_in_mapped_frames"], 0.3)   # only part of the pitch is in view
+            self.assertGreater(acc["precision@2m"], 0.95)
+            self.assertLess(acc["position_error_m"]["median"], 1.0)
+            self.assertEqual(acc["team_accuracy"], 1.0)
+            self.assertTrue((Path(out) / "accuracy.json").exists())
             raw = json.loads((Path(out) / "tracking_raw.json").read_text())
             gt = np.array([(x, y) for x, y, _ in truth])
             errs = [np.min(np.linalg.norm(gt - np.array(p[2:4]), axis=1)) for p in raw["positions"]]

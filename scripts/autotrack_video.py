@@ -459,6 +459,16 @@ def run(cfg):
     print(f"Saved {csv_path}: {stats['player_rows']} player rows, {stats['ball_rows']} ball rows, {stats['timestamps']} timestamps")
     print(f"Pitch mapped in {mapped:.0f}% of analysed frames · camera {dict(cam.stats)}")
     print("Exported tracks:", dict(report["exported_tracks"]))
+    if cfg.truth:
+        import evaluate_autotrack_positions as evp
+        argv = ["--pred", os.path.join(cfg.out_dir, "tracking_raw.json"), "--truth", cfg.truth,
+                "--out", os.path.join(cfg.out_dir, "accuracy.json"), "--time-offset", str(cfg.truth_time_offset)]
+        argv += ["--centre-origin"] if cfg.truth_centre_origin else []
+        argv += ["--auto-orient"] if cfg.truth_auto_orient else []
+        print("Accuracy against the reference positions:")
+        report["accuracy"] = evp.main(argv)
+        with open(os.path.join(cfg.out_dir, "report.json"), "w") as fh:
+            json.dump(report, fh, indent=2)
     if cfg.debug_seconds > 0:
         render_debug(cfg, debug, team, root, os.path.join(cfg.out_dir, "debug.mp4"))
     return report
@@ -528,6 +538,10 @@ def parse_args(argv=None):
     p.add_argument("--home-attacks-right-first-half", choices=["auto", "yes", "no"], default="auto")
     p.add_argument("--export-interval", type=float, default=2.0, help="seconds between exported CSV frames (keeps browser storage small)")
     p.add_argument("--debug-seconds", type=float, default=30)
+    p.add_argument("--truth", default=None, help="optional reference positions CSV in metres; writes accuracy.json")
+    p.add_argument("--truth-time-offset", type=float, default=0.0)
+    p.add_argument("--truth-centre-origin", action="store_true")
+    p.add_argument("--truth-auto-orient", action="store_true")
     cfg = p.parse_args(argv)
     cfg.overlay = [tuple(float(v) for v in part.split(",")) for part in cfg.overlay.split(";") if part.strip()]
     cfg.calibration = json.load(open(cfg.calibration)) if cfg.calibration else []
