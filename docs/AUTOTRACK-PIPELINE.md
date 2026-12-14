@@ -33,7 +33,9 @@ Ultralytics/YOLO is **not** used, in line with [the detector licensing decision]
 
 ## Running it
 
-Kaggle (no install): open `notebooks/autotrack_kaggle.ipynb`, turn on GPU + Internet, set `VIDEO_PATH`, then Run All.
+Kaggle (no install): open `notebooks/autotrack_kaggle.ipynb`, turn on GPU + Internet, set `VIDEO_PATH`, then Run All. The notebook defaults to RT-DETR because that path has been run on a Kaggle T4; set `DETECTOR = "rfdetr"` to try RF-DETR (the script smoke-tests it and falls back to RT-DETR if the package or API is unavailable).
+
+**Speed on long videos:** each automatic pitch search is capped at about 3 s of CPU time, and while the pitch can't be found (replays, close-ups) the search backs off from twice a second to once every 5 s. Progress, time left and the share of frames mapped so far are printed every 15 s of video.
 
 Local:
 

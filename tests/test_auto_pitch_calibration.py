@@ -152,6 +152,25 @@ class CameraModelAndTeamTests(unittest.TestCase):
             self.assertGreaterEqual(len(errs), 7)
             self.assertLess(max(errs), 2.5)
 
+    def test_backs_off_when_pitch_cannot_be_found(self):
+        """Replays and close-ups must not trigger a full search on every frame (that made long videos crawl)."""
+        import autotrack_video as V
+
+        class CountingAuto:
+            calls = 0
+
+            def calibrate(self, *a, **k):
+                CountingAuto.calls += 1
+                return None, 0.0, None
+
+        cam = V.CameraModel([], CountingAuto(), "broadcast", fps=5)
+        blank = np.full((FH, FW, 3), 90, np.uint8)
+        gray = cv2.cvtColor(blank, cv2.COLOR_BGR2GRAY)
+        for _ in range(5 * 60):                       # one minute of video at 5 fps
+            self.assertIsNone(cam.update(blank, gray, np.zeros((0, 4))))
+        self.assertLessEqual(CountingAuto.calls, 20)   # roughly every 5 s once backed off
+        self.assertGreaterEqual(CountingAuto.calls, 8)
+
     def test_team_assignment_flags_referee_and_keeper(self):
         import autotrack_video as V
         rng = np.random.default_rng(0)
