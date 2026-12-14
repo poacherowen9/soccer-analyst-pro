@@ -25,6 +25,10 @@ Current browser model:
 6. Validate any fine-tuned weights separately. A permissive base-model licence does not automatically clear rights in the training data or third-party additions.
 7. Maintain honest product claims: the current COCO-pretrained model detects generic `person` and `sports ball` classes. It is not a football-specific detector and does not distinguish players, referees and goalkeepers. Do not claim those capabilities until trained and independently tested.
 
+## Offline auto-tracking pipeline
+
+`scripts/autotrack_video.py` (see [AUTOTRACK-PIPELINE.md](AUTOTRACK-PIPELINE.md)) defaults to the Python `rfdetr` package restricted to Nano/Small/Medium/Base/Large (Apache-2.0), and refuses other sizes. Its fallback is RT-DETR R50 (`PekingU/rtdetr_r50vd_coco_o365`, Apache-2.0) through Hugging Face Transformers. Tracking uses `supervision` ByteTrack (MIT). It does not use Ultralytics. Pin exact package versions and record weight hashes before any commercial release, as for the browser model.
+
 ## Rejected options
 
 - **Ultralytics YOLO26:** AGPL-3.0 under the standard free route. The project owner has declined to release the entire Soccer Performance Lab source under AGPL-3.0. Do not integrate or distribute YOLO26 weights/code under that route. A separately negotiated commercial licence would need to be reviewed before reconsidering it.
