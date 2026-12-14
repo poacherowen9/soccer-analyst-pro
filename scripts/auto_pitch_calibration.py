@@ -196,7 +196,7 @@ class AutoCalibrator:
         order = np.argsort(sc)
         return [self.Ps[top[k]] for k in order[:10]]
 
-    def _fit(self, p0, q, dtq, fieldm, fclip=4.0):
+    def _fit(self, p0, q, dtq, fieldm, fclip=4.0, max_nfev=80):
         """Refines camera parameters so pitch lines and image lines agree in both directions (physically valid camera only)."""
         from scipy.optimize import least_squares
         mp = MODEL_PTS[::2]
@@ -226,7 +226,7 @@ class AutoCalibrator:
             return np.concatenate([r1, r2])
         lo = [p0[0] - 30, 3, 2, -90, 1, 5, -10]; hi = [p0[0] + 30, 90, 60, 90, 75, 110, 10]
         x0 = np.clip(np.array(p0, float), np.array(lo) + 1e-6, np.array(hi) - 1e-6)
-        sol = least_squares(res, x0, bounds=(lo, hi), x_scale=[3, 3, 2, 2, 1.5, 3, 1], diff_step=1e-3, max_nfev=150, loss="soft_l1", f_scale=0.5)
+        sol = least_squares(res, x0, bounds=(lo, hi), x_scale=[3, 3, 2, 2, 1.5, 3, 1], diff_step=1e-3, max_nfev=max_nfev, loss="soft_l1", f_scale=0.5)
         return sol.x, float(sol.cost)
 
     def _quality(self, p, q, dtq, fieldm):
@@ -268,7 +268,7 @@ class AutoCalibrator:
         cov = float((dtq[ry, rx] < 3).mean()) if len(rx) > 40 else 0.0
         return frac * cov
 
-    def calibrate(self, frame, boxes=(), guesses=None, overlays=()):
+    def calibrate(self, frame, boxes=(), guesses=None, overlays=(), time_budget=3.0):
         """Returns (homography full-res pixel → pitch metres, quality 0–1, camera params) or (None, q, None)."""
         fh, fw = frame.shape[:2]
         mr, field_frac, fieldm = line_mask(frame, boxes, (RW, RH), return_field=True, overlays=overlays)
@@ -282,11 +282,15 @@ class AutoCalibrator:
         q = np.column_stack([xs, ys]).astype(np.float32)
         if len(q) > 1500:
             q = q[np.random.default_rng(1).choice(len(q), 1500, replace=False)]
-        starts = list(guesses or []) + self._coarse(qs)
+        import time as _time
+        t_start = _time.time()
+        starts = list(guesses or []) + self._coarse(qs)[:8]
         best = (None, 0.0, None)
         dtw = np.minimum(cv2.distanceTransform(255 - mr, cv2.DIST_L2, 3), 60).astype(np.float32)
         for p0 in starts:
-            p, _ = self._fit(p0, q, dtw, fieldm, 12.0)      # wide basin first
+            if _time.time() - t_start > time_budget:        # keep long videos tractable on a CPU
+                break
+            p, _ = self._fit(p0, q, dtw, fieldm, 12.0, 80)  # wide basin first
             p, _ = self._fit(p, q, dtq, fieldm)             # then precise
             frac, cov, Hw = self._quality(p, q, dtq, fieldm)
             score = frac * cov
