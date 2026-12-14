@@ -10,7 +10,7 @@ This document describes the prepared evaluation pipeline. **A real-video MOT ben
 - The canonical Hugging Face file browser is access-gated and asks a signed-in user to agree to share account information. This project does not ask the user to accept that gate, provide credentials, or share a token.
 - The public Google Drive mirror was tested from the user's Colab run on 2026-12-13. It returned the raw calibration files for match 128057 but did not contain the required `mot/` annotations. The notebook correctly stops rather than substituting GSR image boxes or training labels for held-out MOT ground truth.
 - A secondary public SoccerTrack Challenge folder is inventoried only. The published challenge rules identify its bounding-box files as training-set data, so they are not treated as held-out 128057 ground truth.
-- Therefore the current benchmark status is **blocked on a publicly accessible, correctly paired video and MOT annotation set**. The code is prepared, but no visual MOT score is claimed.
+- Therefore the SoccerTrack v2 held-out benchmark remains blocked. A separate creator-linked TeamTrack v6 test-sequence pilot has since been prepared as a possible public route, but its live download, visual alignment, licence scope and split independence remain unverified. **No real-video MOT score is currently available or claimed.**
 
 The remaining sections are reproducible pipeline instructions for a future copy of a sequence whose access and licence have already been independently confirmed. They are not a request to enter an access gate or download restricted material.
 
