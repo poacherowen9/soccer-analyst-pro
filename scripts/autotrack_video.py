@@ -94,6 +94,7 @@ class CameraModel:
         self.H = keyframes[0][1] if (camera == "fixed" and keyframes) else None
         self.fixed_tries, self.prev, self.params = [], None, None
         self.since_check = 10 ** 9
+        self.retry_wait = max(1, fps // 2)        # frames between attempts while lost; doubles after each miss
         self.stats = Counter()
 
     def _match(self, kp1, des1, kp2, des2, min_inliers):
@@ -150,7 +151,7 @@ class CameraModel:
                         self.stats["drift-detected"] += 1
                         self.since_check = 10 ** 9          # look for the pitch again in this frame
         self.since_check += 1
-        lost_retry = H is None and self.since_check >= max(1, self.fps // 2)
+        lost_retry = H is None and self.since_check >= self.retry_wait
         if lost_retry or self.since_check >= self.recal * self.fps:
             self.since_check = 0
             best = (None, 0)
@@ -161,7 +162,11 @@ class CameraModel:
             Hk = best[0]
             Ha, q = (None, 0.0) if Hk is not None else self._auto(frame, boxes)
             Hn = Hk if Hk is not None else Ha
+            if Hn is None and H is None:
+                self.retry_wait = min(self.retry_wait * 2, 5 * self.fps)   # back off up to 5 s on replays / close-ups
+                self.stats["search-failed"] += 1
             if Hn is not None:
+                self.retry_wait = max(1, self.fps // 2)
                 if H is None:
                     H = Hn
                     self.stats["found"] += 1
@@ -335,9 +340,11 @@ def detect_frames(frames, detector, tiles):
 def load_detector(name, size, threshold):
     if name == "rfdetr":
         try:
-            return RFDetrDetector(size, threshold)
-        except ImportError:
-            print("rfdetr is not installed; falling back to RT-DETR (also Apache-2.0).")
+            det = RFDetrDetector(size, threshold)
+            det([np.zeros((64, 64, 3), np.uint8)])          # smoke-test the API before a long run
+            return det
+        except Exception as err:                          # missing package or a changed API
+            print(f"RF-DETR unavailable ({type(err).__name__}: {err}); falling back to RT-DETR (also Apache-2.0).")
     return RTDetrDetector(threshold=threshold)
 
 
@@ -370,6 +377,7 @@ def run(cfg):
     last = total if cfg.max_seconds is None else min(total, first + int(cfg.max_seconds * vfps))
     cap.set(cv2.CAP_PROP_POS_FRAMES, first)
     tracks, cols, ball, debug = defaultdict(list), defaultdict(list), {}, {}
+    print(f"Analysing {(last - first) / vfps / 60:.1f} min of video at {cfg.fps} frames per second…", flush=True)
     k, fidx, t0 = 0, first, time.time()
     batch = []
 
@@ -411,9 +419,11 @@ def run(cfg):
                 batch.append((f, round(fidx / vfps, 2), fidx))
                 if len(batch) == 8:
                     flush()
-                    if k % (cfg.fps * 60) < 8:
+                    if k % (cfg.fps * 15) < 8:
                         el, done = time.time() - t0, (fidx - first) / max(1, last - first)
-                        print(f"{done * 100:5.1f}%  video {fidx / vfps / 60:5.1f} min  elapsed {el / 60:4.1f} min", flush=True)
+                        left = el / done - el if done > 0 else 0
+                        print(f"{done * 100:5.1f}%  video {fidx / vfps / 60:5.1f} min  elapsed {el / 60:4.1f} min  ~{left / 60:4.1f} min left"
+                              f"  pitch mapped {100 * (1 - cam.stats['unmapped'] / max(1, k)):.0f}%", flush=True)
         fidx += 1
     if batch:
         flush()

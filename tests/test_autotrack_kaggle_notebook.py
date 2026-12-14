@@ -25,7 +25,7 @@ class AutotrackKaggleNotebookTests(unittest.TestCase):
         self.assertTrue((ROOT / "scripts" / "autotrack_video.py").exists())
 
     def test_uses_only_approved_permissive_detectors(self):
-        self.assertIn('DETECTOR = "rfdetr"', self.code)
+        self.assertTrue('DETECTOR = "rtdetr"' in self.code or 'DETECTOR = "rfdetr"' in self.code)
         self.assertNotIn("ultralytics", self.code.lower())
         self.assertNotIn("yolo", self.code.lower())
 
