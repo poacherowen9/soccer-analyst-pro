@@ -31,6 +31,7 @@ jobs:
           python3 -c "import re; s=open('player-performance.html', encoding='utf-8').read(); m=re.search(r'<script>(.*?)</script>', s, re.S); assert m, 'No player performance script found'; open('/tmp/player-performance.js','w',encoding='utf-8').write(m.group(1))"
           node --check /tmp/player-performance.js
           node --check player-performance-engine.js
+          node --check defending-shape-engine.js
           python3 -c "import re; s=open('player-idp.html', encoding='utf-8').read(); m=re.search(r'<script>(.*?)</script>', s, re.S); assert m, 'No player self-assessment script found'; open('/tmp/player-idp.js','w',encoding='utf-8').write(m.group(1))"
           node --check /tmp/player-idp.js
       - name: Run player performance engine tests
