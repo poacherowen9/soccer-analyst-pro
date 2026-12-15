@@ -47,6 +47,15 @@ python scripts/autotrack_video.py --video match.mp4 --out-dir out --half2-start 
 
 Useful options: `--camera fixed` (tripod/Veo: calibrate once), `--swap-teams`, `--overlay "0,0,0.4,0.14"` (TV graphics to ignore), `--calibration landmarks.json` (manual backup: `[[seconds, {"halfway_top": [x, y], ...}], ...]`), `--home-attacks-right-first-half yes|no`.
 
+## Lessons from the first real broadcast frame
+
+The first Kaggle run on a real Bundesliga broadcast clip mapped the pitch in **0%** of frames. Checking one frame showed two faults:
+
+- **Metre-based fit scoring was gamed:** wrong fits that zoomed in until only the halfway line was visible scored higher than the true wide view. Scoring is now done in image pixels: the share of detected line pixels within 3 px of the projected model, and the share of the projected model within 3 px of a detected line.
+- **The acceptance bar was set on synthetic frames:** on clean synthetic frames, correct fits scored 0.8–1.0 and wrong ones 0.4–0.77. A visually exact fit on the real frame scored only about 0.4, because of the faint far touchline, advertising boards and the watermark. So fits of 0.65 or more are trusted alone, while fits between 0.30 and 0.65 are accepted only when a second frame independently agrees within 3 m (directly, or carried over by feature matching).
+
+Text, logos and player fragments are also filtered out of the line mask (components shorter than 18 px at 640 px width). On a 25-frame simulated pan of that real frame, the pitch was mapped in 23 frames (2 frames waiting for confirmation), and the centre circle landed within about 1.5 m of the centre spot. That is one frame from one broadcast, so it isn't a benchmark. The frame itself isn't committed, because it's broadcast footage.
+
 ## Measuring accuracy (not guessing)
 
 `scripts/evaluate_autotrack_positions.py` scores `tracking_raw.json` against independently measured positions for the same footage (metres CSV `timestamp,player_id,team,x,y`, with `ball` rows optional). Pass `--truth` to `autotrack_video.py`, or set `REFERENCE_CSV` in the notebook, and it writes `accuracy.json` with:

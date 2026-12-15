@@ -24,6 +24,11 @@ PL, PW = 105.0, 68.0
 SW, SH = 320, 180          # search resolution
 RW, RH = 640, 360          # refinement resolution
 KPTS = 400                 # pixels kept per dictionary view
+ACCEPT_SCORE = 0.30        # minimum frac * coverage (image space) to return a candidate fit
+STRONG_SCORE = 0.65        # a fit this good is trusted alone; weaker fits must be confirmed by a second frame
+# Measured on a real Bundesliga broadcast frame: a visually exact fit scores about 0.4 (faint far
+# touchline, advertising boards and watermarks); on clean synthetic frames correct fits score 0.8-1.0
+# and wrong fits 0.4-0.77. A single threshold cannot separate both, hence two-frame confirmation.
 
 
 def pitch_polylines():
@@ -147,7 +152,7 @@ def line_mask(frame, boxes=(), size=(RW, RH), return_field=False, overlays=()):
     keep = np.zeros(n, bool)
     for i in range(1, n):
         w_, h_, a = st[i, cv2.CC_STAT_WIDTH], st[i, cv2.CC_STAT_HEIGHT], st[i, cv2.CC_STAT_AREA]
-        keep[i] = a >= 12 and max(w_, h_) >= 10 and a < 0.6 * w_ * h_ + 40   # thin, elongated shapes only
+        keep[i] = a >= 12 and max(w_, h_) >= 18 and a < 0.6 * w_ * h_ + 40   # thin, elongated shapes only (drops text, logos, player fragments)
     m = (keep[lab]).astype(np.uint8) * 255
     if return_field:
         return m, float((field > 0).mean()), field
@@ -230,20 +235,25 @@ class AutoCalibrator:
         return sol.x, float(sol.cost)
 
     def _quality(self, p, q, dtq, fieldm):
+        """Agreement measured in image pixels (scale-invariant): share of detected line pixels within
+        3 px of the projected pitch model, and share of projected model pixels (inside the grass)
+        within 3 px of a detected line. Metre tolerances let zoomed-in wrong fits score too well."""
         Hgt, Wd = dtq.shape
         Hw = camera_h(*p[:6], Wd, Hgt, p[6])
-        pq = cv2.perspectiveTransform(q.reshape(-1, 1, 2), np.linalg.inv(Hw)).reshape(-1, 2)
-        dd, _ = self.tree.query(pq)
-        frac = float((dd < 0.8).mean())
         r = render(Hw, Wd, Hgt)
         r[fieldm == 0] = 0
-        ys, xs = np.nonzero(r)
-        cov = float((dtq[ys, xs] < 3).mean()) if len(xs) > 40 else 0.0
+        ry, rx = np.nonzero(r)
+        if len(rx) < 40:
+            return 0.0, 0.0, Hw
+        dtr = cv2.distanceTransform(255 - r, cv2.DIST_L2, 3)
+        qi = np.clip(q.astype(int), 0, [Wd - 1, Hgt - 1])
+        frac = float((dtr[qi[:, 1], qi[:, 0]] < 3).mean())
+        cov = float((dtq[ry, rx] < 3).mean())
         return frac, cov, Hw
 
     def check(self, frame, H_full, boxes=(), overlays=()):
-        """How well an existing homography (full-res pixel -> pitch) explains the visible lines.
-        Returns a 0-1 score, or None when too few lines are visible to judge."""
+        """How well an existing homography (full-res pixel -> pitch) explains the visible lines, in the
+        same image-space terms as fitting. Returns 0-1, or None when too few lines are visible to judge."""
         fh, fw = frame.shape[:2]
         mr, field_frac, fieldm = line_mask(frame, boxes, (RW, RH), return_field=True, overlays=overlays)
         if field_frac < 0.25 or (mr > 0).sum() < 150:
@@ -253,19 +263,16 @@ class AutoCalibrator:
             Hw = np.linalg.inv(Hr)
         except np.linalg.LinAlgError:
             return 0.0
-        dtq = np.minimum(cv2.distanceTransform(255 - mr, cv2.DIST_L2, 3), 15).astype(np.float32)
-        ys, xs = np.nonzero(mr)
-        q = np.column_stack([xs, ys]).astype(np.float32)
-        if len(q) > 1500:
-            q = q[np.random.default_rng(2).choice(len(q), 1500, replace=False)]
-        pq = cv2.perspectiveTransform(q.reshape(-1, 1, 2), Hr).reshape(-1, 2)
-        if not np.all(np.isfinite(pq)):
-            return 0.0
-        frac = float((self.tree.query(pq)[0] < 0.8).mean())
         r = render(Hw, RW, RH)
         r[fieldm == 0] = 0
         ry, rx = np.nonzero(r)
-        cov = float((dtq[ry, rx] < 3).mean()) if len(rx) > 40 else 0.0
+        if len(rx) < 40:
+            return 0.0
+        dtq = cv2.distanceTransform(255 - mr, cv2.DIST_L2, 3)
+        dtr = cv2.distanceTransform(255 - r, cv2.DIST_L2, 3)
+        ys, xs = np.nonzero(mr)
+        frac = float((dtr[ys, xs] < 3).mean())
+        cov = float((dtq[ry, rx] < 3).mean())
         return frac * cov
 
     def calibrate(self, frame, boxes=(), guesses=None, overlays=(), time_budget=3.0):
@@ -296,10 +303,10 @@ class AutoCalibrator:
             score = frac * cov
             if score > best[1]:
                 best = (Hw, score, p)
-            if frac > 0.85 and cov > 0.75:
+            if frac > 0.95 and cov > 0.9:
                 break
         Hw, score, p = best
-        if Hw is None or score < 0.65:
+        if Hw is None or score < ACCEPT_SCORE:
             return None, score, None
         # polish with a free homography (handles lens/stitching quirks), keep only if it fits better
         Hi = np.linalg.inv(Hw)

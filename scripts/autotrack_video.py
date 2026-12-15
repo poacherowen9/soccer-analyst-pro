@@ -30,7 +30,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import autotrack_export as ex  # noqa: E402
-from auto_pitch_calibration import AutoCalibrator, POLYS  # noqa: E402
+from auto_pitch_calibration import AutoCalibrator, POLYS, STRONG_SCORE  # noqa: E402
 
 L, W = 105.0, 68.0
 LANDMARKS = {
@@ -75,6 +75,10 @@ def static_mask(shape, overlays):
     return m
 
 
+def ctr_grid(w, h):
+    return [(w * fx, h * fy) for fx in (0.25, 0.5, 0.75) for fy in (0.55, 0.8)]
+
+
 class CameraModel:
     """Keeps a pixel->pitch homography for each analysed frame.
 
@@ -93,6 +97,7 @@ class CameraModel:
             self.keys.append((kp, des, H))
         self.H = keyframes[0][1] if (camera == "fixed" and keyframes) else None
         self.fixed_tries, self.prev, self.params = [], None, None
+        self.pending = None                         # weak automatic fit waiting for confirmation by a later frame
         self.since_check = 10 ** 9
         self.retry_wait = max(1, fps // 2)        # frames between attempts while lost; doubles after each miss
         self.stats = Counter()
@@ -118,6 +123,26 @@ class CameraModel:
         if H is not None:
             self.params = p
         return H, q
+
+    def _confirm(self, Ha, kp, des, grid):
+        """Accept a weak fit only when an independent fit from an earlier frame, carried to this frame
+        by feature matching, lands within 3 m of it (wrong fits do not repeat consistently)."""
+        prev, self.pending = self.pending, (Ha, kp, des)
+        if prev is None:
+            self.stats["awaiting-confirmation"] += 1
+            return None
+        Hp, kpp, desp = prev
+        gaps = [float(np.mean(np.linalg.norm(to_pitch(Hp, grid) - to_pitch(Ha, grid), axis=1)))]  # camera barely moved
+        M, _ = self._match(kp, des, kpp, desp, 40)
+        if M is not None:                                                                       # camera moved: carry it over
+            gaps.append(float(np.mean(np.linalg.norm(to_pitch(Hp @ M, grid) - to_pitch(Ha, grid), axis=1))))
+        gap = min(gaps)
+        if gap < 3.0:
+            self.pending = None
+            self.stats["confirmed"] += 1
+            return Ha
+        self.stats["unconfirmed"] += 1
+        return None
 
     def update(self, frame, gray, boxes):
         h, w = gray.shape
@@ -146,7 +171,7 @@ class CameraModel:
                 # pitch must still line up with the visible markings
                 if self.auto is not None and self.since_check % max(1, self.fps // 2) == 0:
                     score = self.auto.check(frame, H, boxes, self.overlays)
-                    if score is not None and score < 0.35:
+                    if score is not None and score < 0.12:
                         H = None
                         self.stats["drift-detected"] += 1
                         self.since_check = 10 ** 9          # look for the pitch again in this frame
@@ -161,8 +186,12 @@ class CameraModel:
                     best = (KH @ M, n)
             Hk = best[0]
             Ha, q = (None, 0.0) if Hk is not None else self._auto(frame, boxes)
+            if Ha is not None and H is None and q < STRONG_SCORE:
+                Ha = self._confirm(Ha, kp, des, ctr_grid(w, h))
             Hn = Hk if Hk is not None else Ha
-            if Hn is None and H is None:
+            if Hn is None and H is None and self.pending is not None and self.stats["awaiting-confirmation"]:
+                self.retry_wait = max(1, self.fps // 2)                     # confirm a promising fit quickly
+            elif Hn is None and H is None:
                 self.retry_wait = min(self.retry_wait * 2, 5 * self.fps)   # back off up to 5 s on replays / close-ups
                 self.stats["search-failed"] += 1
             if Hn is not None:
