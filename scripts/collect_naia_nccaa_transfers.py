@@ -73,8 +73,22 @@ def hosts(name, info):
 
 def toks(name): return [t for t in re.findall(r"[a-z]+", name.lower()) if t not in {"university", "college", "of", "the", "at", "institute", "state", "school"}][:2]
 
+def homepage_hosts(info):
+    """Athletics hosts linked from the school's own homepage (anchor text or URL containing 'athletic')."""
+    edu = info.get("edu")
+    if not edu: return []
+    st, final, page = base.fetch(f"https://www.{edu}/")
+    if st != 200 or not page: return []
+    out = []
+    for href, text in re.findall(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', page, re.S | re.I):
+        t = re.sub("<[^>]+>", "", text).lower()
+        if "athletic" in t or "athletic" in href.lower() or "go" + edu.split(".")[0] in href.lower():
+            host = urllib.parse.urlparse(urllib.parse.urljoin(final, href)).netloc
+            if host and host not in out and not host.endswith(("facebook.com", "twitter.com", "x.com", "instagram.com", "youtube.com")): out.append(host)
+    return out[:5]
+
 def find_site(name, info):
-    for h in hosts(name, info):
+    for h in hosts(name, info) + [x for x in homepage_hosts(info) if x not in hosts(name, info)]:
         st, final, page = base.fetch(f"https://{h}/sports/mens-soccer/roster/2026")
         title = (re.search(r"<title>(.*?)</title>", page, re.S | re.I) or [None, ""])[1]
         if st == 200 and "Soccer" in title and "Roster" in title:
@@ -109,6 +123,13 @@ if __name__ == "__main__":
     nccaa = (wiki({"action": "query", "list": "search", "srsearch": "intitle:list National Christian College Athletic Association", "srlimit": 5}).get("query") or {}).get("search") or []
     nccaa_title = nccaa[0]["title"] if nccaa else "National Christian College Athletic Association"
     print("NCCAA list page:", nccaa_title, flush=True)
+    # NCCAA members from Wikipedia categories (the list-page search above often misses)
+    cats = (wiki({"action": "query", "list": "search", "srsearch": "National Christian College Athletic Association", "srnamespace": 14, "srlimit": 20}).get("query") or {}).get("search") or []
+    for c in cats:
+        cm = (wiki({"action": "query", "list": "categorymembers", "cmtitle": c["title"], "cmlimit": 500, "cmnamespace": 0}).get("query") or {}).get("categorymembers") or []
+        ms = [m["title"] for m in cm if re.search(r"(?i)\b(university|college|institute|school)\b", m["title"])]
+        print("category", c["title"], len(ms), flush=True)
+        items += [(m, "NCCAA") for m in ms]
     for title, assoc in (("List of NAIA institutions", "NAIA"), (nccaa_title, "NCCAA")):
         ms = list_members(title); print(title, len(ms), flush=True)
         items += [(m, assoc) for m in ms]
