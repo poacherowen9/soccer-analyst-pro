@@ -16,7 +16,7 @@ os.makedirs(f"{OUT}/stats", exist_ok=True)
 SEASON = "2026"
 TWO_YEAR = [l.strip() for l in open(os.path.join(os.path.dirname(__file__), "two_year_school_names.txt")) if l.strip()]
 GEN = re.compile(r"(?i)\b(community college|junior college|\bcc\b|\bjc\b|technical college|state college of|county college)\b")
-EXCL = ("ncaa", "amazon", "google", "turner", "bit.ly", "smart.link", "wbdprivacy", "twitter", "facebook", "instagram", "youtube", "tiktok", "apple.com", "cbs", "warnermedia", "cnn", "bleacher")
+EXCL = ("ncaa", "amazon", "google", "gstatic", "fonts.", "adsystem", "turnip", "cdn", "doubleclick", "akamai", "turner", "bit.ly", "smart.link", "wbdprivacy", "twitter", "facebook", "instagram", "youtube", "tiktok", "apple.com", "cbs", "warnermedia", "cnn", "bleacher")
 
 def ncaa_programs():
     progs = {}
