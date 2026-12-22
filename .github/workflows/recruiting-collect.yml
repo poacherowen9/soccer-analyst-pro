@@ -2,7 +2,7 @@ name: recruiting-collect
 on:
   push:
     branches: [claude/recruiting-collector]
-    paths: ['scripts/recruit_data_pubkey.pem', '.github/workflows/recruiting-collect.yml', 'scripts/collect_juco_soccer_stats.py', 'scripts/recruit_probe.sh']
+    paths: ['scripts/recruit_data_pubkey.pem', '.github/workflows/recruiting-collect.yml', 'scripts/collect_juco_soccer_stats.py', 'scripts/juco_soccer_schools.csv']
   workflow_dispatch:
 permissions:
   contents: write
@@ -12,8 +12,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - name: Probe
-        run: bash scripts/recruit_probe.sh
+      - name: Collect public stats from college athletics sites
+        run: python3 scripts/collect_juco_soccer_stats.py --out-dir out --seasons 2024,2025,2026 --workers 16 > out_log.txt 2>&1; tail -5 out_log.txt; mkdir -p out; mv out_log.txt out/log.txt
       - name: Encrypt output and push to a temporary branch
         # Player stats are never committed in readable form (AGENTS.md); only the
         # holder of the private key can read this blob, and the branch is deleted after use.
