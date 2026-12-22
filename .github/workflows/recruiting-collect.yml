@@ -2,7 +2,7 @@ name: recruiting-collect
 on:
   push:
     branches: [claude/recruiting-collector]
-    paths: ['scripts/recruit_probe.sh', 'scripts/recruit_data_pubkey.pem', '.github/workflows/recruiting-collect.yml', 'scripts/collect_juco_soccer_stats.py', 'scripts/juco_soccer_schools.csv', 'scripts/collect_four_year_transfers.py', 'scripts/two_year_school_names.txt', 'scripts/collect_naia_nccaa_transfers.py']
+    paths: ['scripts/recruit_probe.sh', 'scripts/collect_juco_destinations.py', 'scripts/recruit_data_pubkey.pem', '.github/workflows/recruiting-collect.yml', 'scripts/collect_juco_soccer_stats.py', 'scripts/juco_soccer_schools.csv', 'scripts/collect_four_year_transfers.py', 'scripts/two_year_school_names.txt', 'scripts/collect_naia_nccaa_transfers.py']
   workflow_dispatch:
 permissions:
   contents: write
