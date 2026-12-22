@@ -1215,9 +1215,11 @@ const fs = require('fs');
   await page.locator('[data-page="tactics"]').click();
 
   // Training load and availability uses duration x session RPE and flags trends for coach review only.
+  // Dates are relative to today because the overview compares the last 7 days with the 7 days before.
+  const qaLocalDate=offset=>{const d=new Date();d.setDate(d.getDate()+offset);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
   await page.locator('[data-page="physical"]').click();
   await page.locator('#loadPlayer').selectOption(qaMatchdayPlayer);
-  await page.locator('#loadDate').fill('2026-12-04');
+  await page.locator('#loadDate').fill(qaLocalDate(-8));
   await page.locator('#loadActivity').selectOption('Training');
   await page.locator('#loadDuration').fill('45');
   await page.locator('#loadRpe').fill('4');
@@ -1226,7 +1228,7 @@ const fs = require('fs');
   await page.locator('#loadAvailability').selectOption('Available');
   await page.locator('#loadNotes').fill('Normal recovery response after training');
   await page.locator('#saveLoadEntry').click();
-  await page.locator('#loadDate').fill('2026-12-11');
+  await page.locator('#loadDate').fill(qaLocalDate(-1));
   await page.locator('#loadActivity').selectOption('Match');
   await page.locator('#loadDuration').fill('90');
   await page.locator('#loadRpe').fill('8');
