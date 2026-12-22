@@ -19,12 +19,13 @@ for t in targets:
     for gid in t["games"]:
         if gid in seen: continue
         seen.add(gid)
-        r = {}
-        for ten in (t.get("tenants") or []) + [t.get("tenantId"), T]:
-            if not ten: continue
-            r2 = gql({"tenantId": ten, "gameId": gid}); time.sleep(0.3)
-            if not r: r = r2
-            if ((r2.get("data") or {}).get("gameBoxscoreDetails") or {}).get("players"): r = r2; break
+        copies = []
+        for ten in (t.get("tenants") or []) or [T]:
+            r2 = gql({"tenantId": ten, "gameId": gid}); time.sleep(0.25)
+            if ((r2.get("data") or {}).get("gameBoxscoreDetails") or {}).get("players"): copies.append({"tenant": ten, "r": r2})
+        r = copies[0]["r"] if copies else {}
+        for i, c in enumerate(copies[1:], 1):
+            json.dump({"school": t["school"], "gameId": gid, "r": c["r"]}, open(f"out/box/{gid}_{i}.json", "w"))
         json.dump({"school": t["school"], "gameId": gid, "r": r}, open(f"out/box/{gid}.json", "w"))
         n += 1; ok += bool(((r.get("data") or {}).get("gameBoxscoreDetails") or {}).get("players"))
         if n <= 3 or n % 200 == 0: print(n, ok, t["school"], str(r)[:200], round(time.time() - t0), flush=True)
