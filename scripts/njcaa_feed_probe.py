@@ -19,10 +19,12 @@ for t in targets:
     for gid in t["games"]:
         if gid in seen: continue
         seen.add(gid)
-        r = gql({"tenantId": t["tenantId"] or T, "gameId": gid})
-        if not ((r.get("data") or {}).get("gameBoxscoreDetails") or {}).get("players"):
-            r2 = gql({"tenantId": T, "gameId": gid})
-            if ((r2.get("data") or {}).get("gameBoxscoreDetails") or {}).get("players"): r = r2
+        r = {}
+        for ten in (t.get("tenants") or []) + [t.get("tenantId"), T]:
+            if not ten: continue
+            r2 = gql({"tenantId": ten, "gameId": gid}); time.sleep(0.3)
+            if not r: r = r2
+            if ((r2.get("data") or {}).get("gameBoxscoreDetails") or {}).get("players"): r = r2; break
         json.dump({"school": t["school"], "gameId": gid, "r": r}, open(f"out/box/{gid}.json", "w"))
         n += 1; ok += bool(((r.get("data") or {}).get("gameBoxscoreDetails") or {}).get("players"))
         if n <= 3 or n % 200 == 0: print(n, ok, t["school"], str(r)[:200], round(time.time() - t0), flush=True)
