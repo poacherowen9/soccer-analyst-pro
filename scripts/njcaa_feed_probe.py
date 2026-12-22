@@ -24,11 +24,11 @@ def gql(v):
             err = str(e); time.sleep(10)
     return {"errors": [{"message": err}]}
 summary = []
-for season in ["2026-27", "2025-26", "2024-25"]:
+for season in ["2026-27", "2025-26"]:
     for div in ["div1", "div2", "div3"]:
         off, page = 0, 0
         while True:
-            r = gql({"tenantId": TENANT, "season": season, "sport": "msoc", "division": div, "playerOffset": off, "playerLimit": 500})
+            r = gql({"tenantId": TENANT, "season": season, "sport": "msoc", "division": div, "playerOffset": off, "playerLimit": 250})
             time.sleep(2)
             fn = f"out/raw/{season}_{div}_{page}.json"
             json.dump(r, open(fn, "w"))
@@ -37,6 +37,6 @@ for season in ["2026-27", "2025-26", "2024-25"]:
             summary.append(f"{season} {div} page{page} schools={ss.get('schoolCount')} total={ss.get('playerTotal')} got={n} err={str(r.get('errors'))[:200]}")
             print(summary[-1], flush=True)
             tot = ss.get("playerTotal") or 0
-            off += 500; page += 1
-            if not n or off >= tot or page > 20:
+            off += n; page += 1
+            if not n or off >= tot or page > 40:
                 break
