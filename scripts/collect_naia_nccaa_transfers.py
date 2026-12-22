@@ -107,7 +107,7 @@ def work(item):
         rec["roster_status"] = st
         if st != 200: return rec
         pl = four.parse_roster_any(page); rec["roster_size"] = len(pl)
-        rec["players"] = [p for p in pl if four.is_two_year(p.get("previous_school") or "") or four.is_two_year(p.get("high_school") or "")]
+        rec["players"], rec["bios_checked"] = four.select_two_year(site, pl)
         if rec["players"]:
             st2, _, sp = site.get("/sports/mens-soccer/stats/2026")
             if st2 == 200 and sp:
