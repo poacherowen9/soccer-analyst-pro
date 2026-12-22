@@ -101,6 +101,11 @@ class CameraModel:
         self.since_check = 10 ** 9
         self.retry_wait = max(1, fps // 2)        # frames between attempts while lost; doubles after each miss
         self.stats = Counter()
+        self.auto_keys = []                         # recent mapped frames (kp, des, H): fast re-acquisition after cuts
+        self.frames_since_key = 10 ** 9
+        self.frames_since_mapped = 10 ** 9
+        self.low_checks = 0                         # consecutive failed line checks; two in a row = drift
+        self.segments, self.lost = [], None         # lost-pitch segments for the report
 
     def _match(self, kp1, des1, kp2, des2, min_inliers):
         if des1 is None or des2 is None or len(kp1) < 20 or len(kp2) < 20:
@@ -144,7 +149,27 @@ class CameraModel:
         self.stats["unconfirmed"] += 1
         return None
 
-    def update(self, frame, gray, boxes):
+    def _remember(self, kp, des, H, w, h):
+        """Keep up to 8 recent, spatially different mapped frames as automatic keyframes."""
+        self.frames_since_key += 1
+        if self.frames_since_key < 3 * self.fps or des is None or len(kp) < 60:
+            return
+        c = to_pitch(H, [(w / 2, h * 0.65)])[0]
+        for i, (_, _, KH, kc) in enumerate(self.auto_keys):
+            if np.linalg.norm(c - kc) < 6:
+                self.auto_keys[i] = (kp, des, H.copy(), c)          # refresh the key for this camera view
+                self.frames_since_key = 0
+                return
+        self.auto_keys = (self.auto_keys + [(kp, des, H.copy(), c)])[-8:]
+        self.frames_since_key = 0
+
+    def finish(self, t):
+        if self.lost is not None:
+            self.segments.append({**self.lost, "end": t})
+            self.lost = None
+        return self.segments
+
+    def update(self, frame, gray, boxes, t=None):
         h, w = gray.shape
         ctr = [(w / 2, h * 0.65)]
         if self.camera == "fixed":
@@ -169,30 +194,50 @@ class CameraModel:
                 self.stats["followed"] += 1
                 # guard against following static screen content (graphics, borders): the followed
                 # pitch must still line up with the visible markings
-                if self.auto is not None and self.since_check % max(1, self.fps // 2) == 0:
+                if self.auto is not None and (self.low_checks or self.since_check % max(1, self.fps // 2) == 0):
                     score = self.auto.check(frame, H, boxes, self.overlays)
-                    if score is not None and score < 0.12:
+                    self.low_checks = self.low_checks + 1 if (score is not None and score < 0.12) else 0
+                    if self.low_checks >= 2:                # two failed checks in a row, not one crowded frame
                         H = None
+                        self.low_checks = 0
                         self.stats["drift-detected"] += 1
                         self.since_check = 10 ** 9          # look for the pitch again in this frame
+                    elif self.low_checks == 1:
+                        # doubtful frame: keep following, but record no positions until the next check agrees
+                        self.H, self.prev = H, (kp, des)
+                        self.since_check += 1
+                        self.stats["unmapped"] += 1
+                        self.stats["doubtful"] += 1
+                        self.frames_since_mapped += 1
+                        return None
         self.since_check += 1
         lost_retry = H is None and self.since_check >= self.retry_wait
         if lost_retry or self.since_check >= self.recal * self.fps:
             self.since_check = 0
             best = (None, 0)
-            for kkp, kdes, KH in self.keys:
+            for kkp, kdes, KH in [k[:3] for k in self.keys] + ([k[:3] for k in self.auto_keys] if H is None else []):
                 M, n = self._match(kp, des, kkp, kdes, 50)
                 if M is not None and n > best[1]:
                     best = (KH @ M, n)
             Hk = best[0]
+            if Hk is not None and H is None and self.auto is not None:
+                sc = self.auto.check(frame, Hk, boxes, self.overlays)   # a keyframe match must still fit the lines
+                if sc is not None and sc < 0.12:
+                    Hk = None
+                else:
+                    self.stats["recovered-from-keyframe"] += 1
             Ha, q = (None, 0.0) if Hk is not None else self._auto(frame, boxes)
+            if self.lost is not None:
+                self.lost["searches"] += 1
+                self.lost["best_score"] = max(self.lost["best_score"], round(float(q), 3))
             if Ha is not None and H is None and q < STRONG_SCORE:
                 Ha = self._confirm(Ha, kp, des, ctr_grid(w, h))
             Hn = Hk if Hk is not None else Ha
             if Hn is None and H is None and self.pending is not None and self.stats["awaiting-confirmation"]:
                 self.retry_wait = max(1, self.fps // 2)                     # confirm a promising fit quickly
             elif Hn is None and H is None:
-                self.retry_wait = min(self.retry_wait * 2, 5 * self.fps)   # back off up to 5 s on replays / close-ups
+                cap = self.fps if self.frames_since_mapped < 10 * self.fps else 5 * self.fps
+                self.retry_wait = min(self.retry_wait * 2, cap)   # back off (1 s just after losing it, up to 5 s on long replays)
                 self.stats["search-failed"] += 1
             if Hn is not None:
                 self.retry_wait = max(1, self.fps // 2)
@@ -212,6 +257,15 @@ class CameraModel:
                 H = None
         if H is None:
             self.stats["unmapped"] += 1
+            self.frames_since_mapped += 1
+            if self.lost is None and t is not None:
+                self.lost = {"start": t, "searches": 0, "best_score": 0.0, "new": True}
+        else:
+            self.frames_since_mapped = 0
+            self._remember(kp, des, H, w, h)
+            if self.lost is not None and t is not None:
+                self.segments.append({k: v for k, v in self.lost.items() if k != "new"} | {"end": t})
+                self.lost = None
         self.H = H
         self.prev = (kp, des) if H is not None else None
         return H
@@ -247,8 +301,11 @@ def assign_teams(track_cols, track_x, half1_tracks, swap=False):
     d = np.linalg.norm(feats - km.cluster_centers_[km.labels_], axis=1)
     cut = np.median(d) * 2.5 + 4
     names = ["away", "home"] if swap else ["home", "away"]
-    for t, lab, dist in zip(ids, km.labels_, d):
-        team[t] = names[lab] if dist <= cut else "other"
+    # distance to the nearest team colour; only clearly different kits become keeper/referee candidates,
+    # mild outliers (shadow, motion blur, small crops) stay with the nearest team
+    dn = np.min(np.linalg.norm(feats[:, None, :] - km.cluster_centers_[None, :, :], axis=2), axis=1)
+    for t, lab, dist, dnear in zip(ids, km.labels_, d, dn):
+        team[t] = names[lab] if (dist <= cut or dnear <= 1.6 * cut) else "other"
     mean_x = {}
     for nm in ("home", "away"):
         xs = [x for t in half1_tracks if team.get(t) == nm for x in track_x.get(t, [])]
@@ -406,6 +463,7 @@ def run(cfg):
     last = total if cfg.max_seconds is None else min(total, first + int(cfg.max_seconds * vfps))
     cap.set(cv2.CAP_PROP_POS_FRAMES, first)
     tracks, cols, ball, debug = defaultdict(list), defaultdict(list), {}, {}
+    diag = []
     print(f"Analysing {(last - first) / vfps / 60:.1f} min of video at {cfg.fps} frames per second…", flush=True)
     k, fidx, t0 = 0, first, time.time()
     batch = []
@@ -415,7 +473,10 @@ def run(cfg):
         for (f, t, fi), (boxes, scores, classes) in zip(batch, detect_frames([b[0] for b in batch], detector, cfg.tiles)):
             gray = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
             pm = classes == 0
-            H = cam.update(f, gray, boxes[pm])
+            H = cam.update(f, gray, boxes[pm], t)
+            if cam.lost is not None and cam.lost.pop("new", False) and len(diag) < 6:
+                diag.append(t)
+                save_diagnostic(f, boxes[pm], t, os.path.join(cfg.out_dir, "diagnostics"), cfg.overlay)
             dets = sv.Detections(xyxy=boxes[pm].astype(np.float32), confidence=scores[pm].astype(np.float32),
                                  class_id=np.zeros(int(pm.sum()), int))
             trk = tracker.update_with_detections(dets)
@@ -484,11 +545,14 @@ def run(cfg):
     with open(os.path.join(cfg.out_dir, "tracking_raw.json"), "w") as fh:
         json.dump(raw, fh, separators=(",", ":"))
     mapped = 100 * (1 - cam.stats["unmapped"] / max(1, k))
+    segments = cam.finish(round(last / vfps, 2))
     report = {"video": os.path.basename(cfg.video), "frames_analysed": k, "analysis_fps": cfg.fps,
               "detector": detector.name, "pitch_mapped_percent": round(mapped, 1), "camera": dict(cam.stats),
               "raw_tracks": len(tracks), "exported_tracks": Counter(m["team"] for m in meta.values()),
               "goalkeepers": [m["label"] for m in meta.values() if m["role"] == "goalkeeper"],
               "shirt_colour_clusters_lab": centres, "ball_frames": len(ball), "csv": stats,
+              "pitch_lost_segments": [{k: v for k, v in sgm.items() if k != "new"} for sgm in segments],
+              "diagnostic_images": [f"diagnostics/lost_{x:.1f}s.jpg" for x in diag],
               "limitations": ["Track labels (H1, A2 …) are anonymous; players who leave the frame can reappear under a new label.",
                               "Team split is a shirt-colour estimate; check the debug video.",
                               "Positions are only measured while the pitch is mapped; replays and close-ups are skipped.",
@@ -498,6 +562,11 @@ def run(cfg):
     print(f"Saved {csv_path}: {stats['player_rows']} player rows, {stats['ball_rows']} ball rows, {stats['timestamps']} timestamps")
     print(f"Pitch mapped in {mapped:.0f}% of analysed frames · camera {dict(cam.stats)}")
     print("Exported tracks:", dict(report["exported_tracks"]))
+    for sgm in report["pitch_lost_segments"]:
+        print(f"Pitch not found {sgm['start']:.1f}s to {sgm['end']:.1f}s · {sgm['searches']} searches · best fit score {sgm['best_score']:.2f}"
+              " (0 = no usable lines: replay, close-up or graphic; 0.2-0.3 = nearly found)")
+    if diag:
+        print(f"Saved {len(diag)} diagnostic picture(s) in {os.path.join(cfg.out_dir, 'diagnostics')}")
     if cfg.truth:
         import evaluate_autotrack_positions as evp
         argv = ["--pred", os.path.join(cfg.out_dir, "tracking_raw.json"), "--truth", cfg.truth,
@@ -511,6 +580,20 @@ def run(cfg):
     if cfg.debug_seconds > 0:
         render_debug(cfg, debug, team, root, os.path.join(cfg.out_dir, "debug.mp4"))
     return report
+
+
+def save_diagnostic(frame, boxes, t, folder, overlays):
+    """When the pitch is lost, keep a picture of that moment with the detected line pixels in red."""
+    from auto_pitch_calibration import line_mask
+    os.makedirs(folder, exist_ok=True)
+    h, w = frame.shape[:2]
+    m, field_frac = line_mask(frame, boxes, (w, h), overlays=overlays)
+    img = frame.copy()
+    img[m > 0] = (0, 0, 255)
+    cv2.putText(img, f"pitch lost at {t:.1f}s · line pixels {int((m > 0).sum())} · grass {field_frac:.0%}", (20, 40),
+                cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 255, 255), 3)
+    scale = 960 / w
+    cv2.imwrite(os.path.join(folder, f"lost_{t:.1f}s.jpg"), cv2.resize(img, (960, int(h * scale))), [cv2.IMWRITE_JPEG_QUALITY, 85])
 
 
 def render_debug(cfg, debug, team, root, path):
