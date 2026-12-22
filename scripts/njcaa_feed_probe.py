@@ -1,34 +1,42 @@
-"""Collect NJCAA men's soccer 2025 (archived season) player stats from the archive reader
-that njcaa.org's own pages use (api.ardorsportshub.com/tenant/stats, public, no key)."""
-import json, gzip, time, urllib.request, urllib.parse, os
+"""Collect NJCAA men's soccer player season stats from njcaa.org's public stats feed
+(the same open endpoint the NJCAA website loads its stats pages from; no key used)."""
+import json, time, urllib.request, os
 UA = "SoccerPerformanceLab-research/0.2 (+https://github.com/poacherowen9/soccer-analyst-pro)"
-os.makedirs("out/archive", exist_ok=True)
-def get(u):
-    req = urllib.request.Request(u, headers={"User-Agent": UA, "accept": "application/json", "accept-encoding": "gzip"})
-    for i in range(3):
+URL = "https://public-graphql-api.ardorsportshub.com/public/graphql"
+TENANT = "404933495157163011"
+os.makedirs("out/raw", exist_ok=True)
+Q = """query S($tenantId: ID!, $season: String!, $sport: String!, $division: String,
+  $playerOffset: Int, $playerLimit: Int) {
+  seasonStats(tenantId: $tenantId, season: $season, sport: $sport, division: $division,
+    playerOffset: $playerOffset, playerLimit: $playerLimit, includePlayers: true,
+    includeGames: false, useRegionLeaders: false) {
+    season sport statColumns { key label } schoolCount playerTotal playerOffset playerLimit source
+    schools { school teamId tenantId totals
+      players { playerId name number position year height weight hometown highSchool rosterStatus active stats } }
+  } }"""
+def gql(v):
+    body = json.dumps({"query": Q, "variables": v}).encode()
+    req = urllib.request.Request(URL, data=body, headers={"content-type": "application/json", "User-Agent": UA})
+    for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=120) as r:
-                b = r.read()
-                if r.headers.get("Content-Encoding") == "gzip" or b[:2] == b"\x1f\x8b": b = gzip.decompress(b)
-                return json.loads(b)
+            return json.loads(urllib.request.urlopen(req, timeout=120).read())
         except Exception as e:
-            err = e; time.sleep(10)
-    raise err
-for div in ["div1", "div2", "div3"]:
-    cursor, off, page = None, 0, 0
-    while page < 200:
-        p = {"tenant_id": "404933495157163011", "season": "2025-26", "sport": "msoc", "sport_id": "14", "gender_id": "1",
-             "include_players": "true", "include_games": "false", "division": div, "player_offset": str(off),
-             "player_limit": "500", "limit": "50"}
-        if cursor: p["cursor"] = cursor
-        r = get("https://api.ardorsportshub.com/tenant/stats?" + urllib.parse.urlencode(p))
-        json.dump(r, open(f"out/archive/{div}_{page}.json", "w"))
-        np_ = sum(len(s.get("players") or []) for s in r.get("schools") or []) + len(r.get("players") or [])
-        print(div, page, "schools", len(r.get("schools") or []), "players", np_, "hasMore", r.get("hasMore"), "hasMorePlayers", r.get("hasMorePlayers"), "total", r.get("playerTotal"), flush=True)
-        page += 1; time.sleep(2)
-        if r.get("hasMore") and r.get("nextCursor"):
-            cursor = r["nextCursor"]
-        if r.get("hasMorePlayers"):
-            off = r.get("nextPlayerOffset") or off + 500
-        if not r.get("hasMore") and not r.get("hasMorePlayers"):
-            break
+            err = str(e); time.sleep(10)
+    return {"errors": [{"message": err}]}
+summary = []
+for season in ["2026-27"]:
+    for div in ["div1", "div2", "div3"]:
+        off, page = 0, 0
+        while True:
+            r = gql({"tenantId": TENANT, "season": season, "sport": "msoc", "division": div, "playerOffset": off, "playerLimit": 250})
+            time.sleep(2)
+            fn = f"out/raw/{season}_{div}_{page}.json"
+            json.dump(r, open(fn, "w"))
+            ss = (r.get("data") or {}).get("seasonStats") or {}
+            n = sum(len(s.get("players") or []) for s in ss.get("schools") or [])
+            summary.append(f"{season} {div} page{page} schools={ss.get('schoolCount')} total={ss.get('playerTotal')} got={n} err={str(r.get('errors'))[:200]}")
+            print(summary[-1], flush=True)
+            tot = ss.get("playerTotal") or 0
+            off += n; page += 1
+            if not n or off >= tot or page > 40:
+                break
