@@ -275,7 +275,7 @@ class AutoCalibrator:
         cov = float((dtq[ry, rx] < 3).mean())
         return frac * cov
 
-    def calibrate(self, frame, boxes=(), guesses=None, overlays=(), time_budget=3.0):
+    def calibrate(self, frame, boxes=(), guesses=None, overlays=(), time_budget=8.0):
         """Returns (homography full-res pixel → pitch metres, quality 0–1, camera params) or (None, q, None)."""
         fh, fw = frame.shape[:2]
         mr, field_frac, fieldm = line_mask(frame, boxes, (RW, RH), return_field=True, overlays=overlays)

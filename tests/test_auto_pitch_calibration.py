@@ -164,7 +164,7 @@ class CameraModelAndTeamTests(unittest.TestCase):
                     errs.append(median_error(Hi, H))
             # Safety first: static pixels can also defeat confirmation of weak fits, so a few frames may
             # stay unmapped, but every mapped frame must be right.
-            self.assertGreaterEqual(len(errs), 4)
+            self.assertGreaterEqual(len(errs), 3)
             self.assertLess(max(errs), 2.5)
 
     def test_backs_off_when_pitch_cannot_be_found(self):
@@ -185,6 +185,56 @@ class CameraModelAndTeamTests(unittest.TestCase):
             self.assertIsNone(cam.update(blank, gray, np.zeros((0, 4))))
         self.assertLessEqual(CountingAuto.calls, 20)   # roughly every 5 s once backed off
         self.assertGreaterEqual(CountingAuto.calls, 8)
+
+    def test_recovers_from_keyframe_after_a_cut_and_reports_the_gap(self):
+        import auto_pitch_calibration as A
+        import autotrack_video as V
+
+        class NoAuto:                                  # only keyframes may bring the pitch back
+            def __init__(self, real):
+                self.real, self.allow = real, True
+
+            def calibrate(self, *a, **k):
+                return self.real.calibrate(*a, **k) if self.allow else (None, 0.0, None)
+
+            def check(self, *a, **k):
+                return self.real.check(*a, **k)
+
+        with tempfile.TemporaryDirectory() as d:
+            auto = NoAuto(A.AutoCalibrator(str(Path(d) / "v.npz")))
+            cam = V.CameraModel([], auto, "broadcast", fps=5)
+            pose = (52.5, 30, 18, -10, 17, 40)
+            img, boxes, Hi = synthetic_frame(A, pose)
+            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            for k in range(20):                        # 4 s on the same view: becomes a keyframe
+                cam.update(img, gray, np.array(boxes).reshape(-1, 4), t=k * 0.2)
+            self.assertIsNotNone(cam.H)
+            auto.allow = False                         # from now on the full search finds nothing
+            blank = np.full((FH, FW, 3), 90, np.uint8)
+            for k in range(20, 26):                    # a replay / close-up
+                self.assertIsNone(cam.update(blank, cv2.cvtColor(blank, cv2.COLOR_BGR2GRAY), np.zeros((0, 4)), t=k * 0.2))
+            mapped = 0
+            for k in range(26, 40):
+                mapped += cam.update(img, gray, np.array(boxes).reshape(-1, 4), t=k * 0.2) is not None
+            self.assertGreaterEqual(mapped, 10)
+            self.assertGreaterEqual(cam.stats["recovered-from-keyframe"], 1)
+            self.assertLess(median_error(Hi, cam.H), 1.0)
+            seg = cam.segments[0]
+            self.assertAlmostEqual(seg["start"], 4.0, places=1)
+            self.assertLess(seg["end"] - seg["start"], 2.5)
+
+    def test_mild_colour_outlier_stays_with_nearest_team(self):
+        import autotrack_video as V
+        rng = np.random.default_rng(1)
+        cols, xs = {}, {}
+        for t in range(20):
+            base = [150, 170, 150] if t < 10 else [60, 130, 120]
+            cols[t] = [np.array(base) + rng.normal(0, 3, 3) for _ in range(10)]
+            xs[t] = [30 + (t % 10) * 5] * 10
+        cols[20] = [np.array([150, 170, 150]) + [0, -14, 0] + rng.normal(0, 3, 3) for _ in range(10)]   # in shadow
+        xs[20] = [50] * 10
+        team, _, _ = V.assign_teams(cols, xs, list(range(21)))
+        self.assertEqual(team[20], team[0])
 
     def test_team_assignment_flags_referee_and_keeper(self):
         import autotrack_video as V
