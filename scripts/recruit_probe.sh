@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 set -u
-mkdir -p out/tpl
+mkdir -p out
 UA="SoccerPerformanceLab-research/0.1 (+https://github.com/poacherowen9/soccer-analyst-pro)"
-B=https://media.ardorsportshub.com/_assets/site-template/releases/99f34bf6ec782f4cc52c0e46e3cda49babfe9d48
-while read p; do curl -sSL -A "$UA" -o "out/tpl/$(basename $p)" "$B/$p"; sleep 0.2; done < scripts/recruit_tpl_js.txt
-# try a few static stats asset names for men's soccer
-M=https://media.ardorsportshub.com/404933495157163011/templates/njcaa/assets
-for n in stats-msoc-2026-27-di stats-msoc-2026-27-div1 stats-msoc-2025-26-di stats-msoc-2026-27-d1; do curl -sSL -A "$UA" -o "out/$n.json" -w "$n %{http_code} %{size_download}\n" "$M/$n.json" >> out/status.txt; done
+get(){ curl -sSL -A "$UA" -o "out/$1" -w "$1 %{http_code} %{size_download}\n" "$2" >> out/status.txt; sleep 3; }
+get csi_robots.txt https://athletics.csi.edu/robots.txt
+get csi_2025.html https://athletics.csi.edu/sports/mens-soccer/stats/2025
+get nwcc_2025.html https://nwccrangers.com/sports/mens-soccer/stats/2025
+get monroe.html https://www.monroeumustangs.com/sports/mens-soccer/stats
+get cccsca_saddleback.html https://cccsca.prestosports.com/sports/msoc/2024-25/teams/saddleback
+get region9.html https://region9.prestosports.com/sports/msoc/D1/2024-25/teams/northwestcollege
+get cccneb.html https://cccneb.prestosports.com/sports/msoc/2024-25/teams
 cat out/status.txt
