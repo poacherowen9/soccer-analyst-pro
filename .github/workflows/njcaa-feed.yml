@@ -1,0 +1,25 @@
+name: njcaa-feed
+on:
+  push:
+    branches: [claude/njcaa-feed]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/njcaa_feed_probe.py > log.txt 2>&1; cat log.txt; mkdir -p out; mv log.txt out/
+      - run: |
+          tar czf data.tgz out
+          openssl rand -hex 32 > k.txt
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in data.tgz -out data.enc -pass file:k.txt
+          openssl pkeyutl -encrypt -pubin -inkey scripts/recruit_data_pubkey.pem -in k.txt -out k.enc
+          rm -f k.txt data.tgz
+          git config user.name github-actions; git config user.email actions@users.noreply.github.com
+          git checkout --orphan njcaa-data-tmp
+          git rm -rfq --cached .
+          git add -f data.enc k.enc
+          git commit -qm "encrypted (temporary)"
+          git push -f origin njcaa-data-tmp
