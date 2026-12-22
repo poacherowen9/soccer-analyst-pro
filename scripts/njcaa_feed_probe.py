@@ -1,22 +1,37 @@
-"""Fetch the NJCAA site template code to find the archive-stats query."""
-import json, re, urllib.request, os
+"""Find NJCAA's archive stats reader settings (public site config) and test one archive request."""
+import json, re, urllib.request, urllib.parse, os
 UA = "SoccerPerformanceLab-research/0.2 (+https://github.com/poacherowen9/soccer-analyst-pro)"
 os.makedirs("out", exist_ok=True)
-def get(u): return urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}), timeout=60).read().decode("utf-8", "replace")
+def get(u, data=None, h=None):
+    hh = {"User-Agent": UA, **(h or {})}
+    return urllib.request.urlopen(urllib.request.Request(u, data=data, headers=hh), timeout=90).read().decode("utf-8", "replace")
 site = json.loads(get("https://www.njcaa.org/data/site.json"))
-man_url = site["remoteEntry"]; base = man_url.rsplit("/", 1)[0]
-m = json.loads(get(man_url))
-for e in m["exposes"]:
-    if e["name"] == "SiteTemplate":
-        for p in e["assets"]["js"]["sync"]:
-            open("out/SiteTemplate.js", "w").write(get(f"{base}/{p}"))
-s = open("out/SiteTemplate.js").read()
-for name in ["n1e", "i1e", "o1e"]:
-    for mm in re.finditer(r"(async )?function %s\(" % name, s):
-        open(f"out/{name}.txt", "w").write(s[mm.start(): mm.start() + 6000])
-qs = sorted(set(re.findall(r"query (\w+)", s)))
-open("out/queries.txt", "w").write("\n".join(qs))
-for q in qs:
-    if re.search(r"(?i)archiv|histor|generation", q):
-        i = s.find("query " + q); open(f"out/q_{q}.txt", "w").write(s[i - 3000: i + 3000])
-print(len(s), [q for q in qs if re.search(r"(?i)archiv|histor|generation", q)])
+hits = {}
+def walk(o, p=""):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if re.search(r"(?i)histor|archive|readapi|scope", k): hits[p + k] = v if not isinstance(v, (dict, list)) else json.dumps(v)[:400]
+            walk(v, p + k + ".")
+    elif isinstance(o, list):
+        for v in o[:50]: walk(v, p)
+walk(site)
+print(json.dumps(hits, indent=1)[:3000])
+G = "https://public-graphql-api.ardorsportshub.com/public/graphql"
+q = {"query": "query($t: ID!, $s: String){ listTeamSports(tenantId: $t, season: $s){ groups { sport sportName gender sportId genderId } } }",
+     "variables": {"t": "404933495157163011", "s": "2025-26"}}
+r = json.loads(get(G, json.dumps(q).encode(), {"content-type": "application/json"}))
+groups = [g for g in r["data"]["listTeamSports"]["groups"] if g["sport"] == "msoc"]
+print("groups", groups)
+base = None
+for k, v in hits.items():
+    if isinstance(v, str) and v.startswith("http") and re.search(r"(?i)read|histor|archive", k): base = v.rstrip("/")
+print("base", base)
+if base and groups:
+    g = groups[0]
+    params = {"tenant_id": "404933495157163011", "season": "2025-26", "sport": "msoc", "sport_id": g["sportId"], "gender_id": g["genderId"],
+              "include_players": "true", "include_games": "false", "division": "div1", "player_offset": "0", "player_limit": "5", "limit": "2"}
+    try:
+        t = get(f"{base}/tenant/stats?{urllib.parse.urlencode(params)}", h={"accept": "application/json"})
+        open("out/archive_sample.json", "w").write(t); print("archive ok", t[:1500])
+    except Exception as e:
+        print("archive err", e)
