@@ -31,29 +31,40 @@ def list_members(title):
     links = [l["title"] for l in (r.get("parse") or {}).get("links", []) if l.get("ns") == 0 and l.get("exists", True)]
     return [l for l in links if re.search(r"(?i)\b(university|college|institute|school)\b", l)]
 
-def infobox(title):
+def _wikitext(title):
     r = wiki({"action": "query", "prop": "revisions", "rvprop": "content", "rvslots": "main", "titles": title, "redirects": 1})
     pages = (r.get("query") or {}).get("pages") or []
-    if not pages or "revisions" not in pages[0]: return {}
-    txt = pages[0]["revisions"][0]["slots"]["main"]["content"]
+    if not pages or "revisions" not in pages[0]: return ""
+    return pages[0]["revisions"][0]["slots"]["main"]["content"]
+
+def _site(field_txt):
+    u = re.search(r"(?:https?://)?(?:www\.)?([a-z0-9.-]+\.[a-z]{2,})", (field_txt or "").lower())
+    return u.group(1) if u else None
+
+def infobox(title):
+    txt = _wikitext(title)
     out = {}
     m = re.search(r"\|\s*website\s*=\s*(.*)", txt)
+    if m: out["edu"] = _site(m.group(1))
+    m = re.search(r"\|\s*(?:sports_nickname|nickname|athletics_nickname)\s*=\s*(.*)", txt)
     if m:
-        u = re.search(r"(?:https?://)?(?:www\.)?([a-z0-9.-]+\.[a-z]{2,})", m.group(1).lower())
-        if u: out["edu"] = u.group(1)
-    m = re.search(r"\|\s*nickname\s*=\s*(.*)", txt)
-    if m: out["nick"] = re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]*)\]\]", r"\1", m.group(1)).split("<")[0].split("{")[0].strip()
-    m = re.search(r"\|\s*athletics_website\s*=\s*(.*)", txt) or re.search(r"\|\s*athletics\s*=.*?(https?://[^\s|\]]+)", txt)
-    if m:
-        u = re.search(r"(?:https?://)?(?:www\.)?([a-z0-9.-]+\.[a-z]{2,})", m.group(1).lower())
-        if u: out["athletics"] = u.group(1)
+        raw = m.group(1)
+        link = re.search(r"\[\[([^|\]]+)", raw)
+        out["nick"] = re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]*)\]\]", r"\1", raw).split("<")[0].split("{")[0].strip()
+        if link:
+            at = _wikitext(link.group(1))
+            m2 = re.search(r"\|\s*(?:website|athletics_website|url)\s*=\s*(.*)", at)
+            if m2: out["athletics"] = _site(m2.group(1))
+    if not out.get("athletics"):
+        m = re.search(r"\|\s*athletics_website\s*=\s*(.*)", txt) or re.search(r"\|\s*athletics\s*=.*?(https?://[^\s|\]]+)", txt)
+        if m: out["athletics"] = _site(m.group(1))
     return out
 
 def hosts(name, info):
     edu = info.get("edu", ""); root = edu.split(".")[0] if edu else ""
     nick = re.sub(r"[^a-z]", "", (info.get("nick") or "").lower().split(" and ")[0])
     c = [info.get("athletics")] if info.get("athletics") else []
-    if edu: c += [f"athletics.{edu}", f"{root}athletics.com", f"go{root}.com", f"{root}sports.com"]
+    if edu: c += [f"athletics.{edu}", f"{root}athletics.com", f"go{root}.com", f"{root}sports.com", f"www.{root}athletics.com", f"{root}athletics.net", f"sports.{edu}"]
     if nick: c += [f"go{nick}.com", f"{root}{nick}.com", f"{nick}athletics.com"]
     seen, out = set(), []
     for h in c:
@@ -65,7 +76,8 @@ def toks(name): return [t for t in re.findall(r"[a-z]+", name.lower()) if t not 
 def find_site(name, info):
     for h in hosts(name, info):
         st, final, page = base.fetch(f"https://{h}/sports/mens-soccer/roster/2026")
-        if st == 200 and "Soccer" in page[:20000] and all(t in page[:40000].lower() for t in toks(name)):
+        title = (re.search(r"<title>(.*?)</title>", page, re.S | re.I) or [None, ""])[1]
+        if st == 200 and "Soccer" in title and "Roster" in title:
             return urllib.parse.urlparse(final).netloc or h
     return None
 
@@ -94,7 +106,10 @@ def work(item):
 
 if __name__ == "__main__":
     items = []
-    for title, assoc in (("List of NAIA institutions", "NAIA"), ("List of National Christian College Athletic Association institutions", "NCCAA")):
+    nccaa = (wiki({"action": "query", "list": "search", "srsearch": "intitle:list National Christian College Athletic Association", "srlimit": 5}).get("query") or {}).get("search") or []
+    nccaa_title = nccaa[0]["title"] if nccaa else "National Christian College Athletic Association"
+    print("NCCAA list page:", nccaa_title, flush=True)
+    for title, assoc in (("List of NAIA institutions", "NAIA"), (nccaa_title, "NCCAA")):
         ms = list_members(title); print(title, len(ms), flush=True)
         items += [(m, assoc) for m in ms]
     seen = set(); items = [i for i in items if not (i[0] in seen or seen.add(i[0]))]
