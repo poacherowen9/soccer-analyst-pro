@@ -3,9 +3,11 @@ set -u
 mkdir -p out
 UA="SoccerPerformanceLab-research/0.2 (+https://github.com/poacherowen9/soccer-analyst-pro)"
 get(){ curl -sSL -A "$UA" -o "out/$1" -w "$1 %{http_code} %{size_download}\n" "$2" >> out/status.txt; sleep 2; }
-get ncaacom_robots.txt https://www.ncaa.com/robots.txt
-get d1_team.html "https://www.ncaa.com/stats/soccer-men/d1/current/team/575"
-get d2_team.html "https://www.ncaa.com/stats/soccer-men/d2/current/team/575"
-get school.html "https://www.ncaa.com/schools/memphis"
-get sidearm_roster.html "https://gotigersgo.com/sports/mens-soccer/roster/2026"
+get ivc.html "https://ivclasers.com/sports/msoc/2025-26/teams"
+get marin.html "https://athletics.marin.edu/sports/msoc/2025-26/teams"
+get pcc.html "https://pcclancers.com/sports/msoc/2025-26/teams"
+get cabrillo.html "https://athletics.cabrillo.edu/sports/msoc/2024-25/teams/cabrillo"
+get nccaa.html "https://thenccaa.org/sports/mens-soccer"
+get nccaa_robots.txt "https://thenccaa.org/robots.txt"
+for f in out/*.html; do echo "$f $(grep -c 'Human Verification\|awswaf\|challenge' $f)" >> out/status.txt; done
 cat out/status.txt
