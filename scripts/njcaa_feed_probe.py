@@ -14,7 +14,7 @@ QT = """query S($tenantId: ID!, $season: String!, $sport: String!, $division: St
     schools { school teamId tenantId totals } } }"""
 QS = """query TS($tenantId: ID!, $teamId: ID!, $sportId: ID!, $seasonId: ID!, $genderId: ID, $limit: Int) {
   schedule(tenantId: $tenantId, teamSeasonId: $teamId, sportId: $sportId, seasonId: $seasonId, genderId: $genderId, limit: $limit) {
-    games { gameId date opponent opponentTeamId opponentTenantId homeAway teamScore oppScore result isNeutralSite seasonPhase isPostseason isTournament isAssociation isRegion isConference } } }"""
+    games { gameId: id entryKind title date opponentName homeTeamName awayTeamName isHome homeScore awayScore status result isNeutralSite seasonPhase isPostseason isTournament isAssociation isRegion isConference } } }"""
 teams = []
 for div in ["div1", "div2", "div3"]:
     r = gql(QT, {"tenantId": T, "season": "2026-27", "sport": "msoc", "division": div}); time.sleep(1)
